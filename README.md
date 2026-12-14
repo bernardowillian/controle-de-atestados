@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc5 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc6 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -182,3 +182,9 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 - Vários CIDs por atestado, sem multiplicar afastamentos. Código e descrição históricos mantidos por vínculo. Banco migra para esquema 6; backups v3–v5 são migrados.
 - Fonte alternativa de CSV: https://www.wandersonepidemiologista.com/en/cid10 . Baixe CID-10-CATEGORIAS.CSV e CID-10-SUBCATEGORIAS.CSV; compacte os dois em CID10CSV.zip antes de importar. Fonte externa não validada integralmente neste ambiente.
 - Build Windows continua manual. Testes com dados fictícios.
+
+## RC6 — Usabilidade de formulários
+
+- Observações do atestado são o último campo de preenchimento, depois do CID e médico e antes das ações de salvar. Fundo cinza #E0E3E2, borda #929A96 e texto escuro para aumentar a distinção do formulário.
+- Seletores readonly dos cadastros, atestados, CAT, relatórios e modais abrem ao clicar no texto, fundo ou seta. Campos desabilitados permanecem bloqueados; campos editáveis mantêm a digitação. Suporte a teclado nos seletores readonly.
+- Sem migração de banco ou novas dependências. Build Windows continua exclusivamente manual; homologar no Ubuntu.

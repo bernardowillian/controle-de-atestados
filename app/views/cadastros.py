@@ -6,7 +6,7 @@ from app.services.cadastros import (list_catalog, save_catalog, list_employees,
                                     save_employee, format_cpf)
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
-from app.views.form_fields import CPFEntry, field_label, required_hint
+from app.views.form_fields import CPFEntry, field_label, required_hint, FullClickComboBox
 from app.views.progress import saved_card
 
 class CadastroView(ctk.CTkFrame):
@@ -70,7 +70,7 @@ class CadastroView(ctk.CTkFrame):
 
     def combo(self, label, row, column):
         field_label(self.form,label,True).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
-        field = ctk.CTkComboBox(self.form, values=[""], state="readonly", height=34)
+        field = FullClickComboBox(self.form, values=[""], state="readonly", height=34)
         field.grid(row=row, column=column+1, padx=(0,14), pady=6, sticky="ew")
         return field
 

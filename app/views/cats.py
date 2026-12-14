@@ -3,7 +3,7 @@ import customtkinter as ctk
 from tkinter import messagebox, Listbox, StringVar, ttk
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
-from app.views.form_fields import field_label, set_required, required_hint
+from app.views.form_fields import field_label, set_required, required_hint, FullClickComboBox
 from app.views.progress import saved_card
 from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
@@ -30,7 +30,7 @@ class CatsView(ctk.CTkFrame):
         self.query.configure(textvariable=self.query_var)
         self.query.bind("<Return>", self.choose_unique_result)
         field_label(form,"Atestado",True).grid(row=2,column=0,sticky="w",padx=12)
-        self.record = ctk.CTkComboBox(form,values=[""],state="readonly",command=self.record_changed)
+        self.record = FullClickComboBox(form,values=[""],state="readonly",command=self.record_changed)
         self.record.grid(row=2,column=1,sticky="ew",padx=12,pady=4)
         self.detail = ctk.CTkLabel(form,text="",text_color=C["muted"],wraplength=310,justify="left")
         self.detail.grid(row=3,column=0,columnspan=2,sticky="w",padx=12)
@@ -84,7 +84,7 @@ class CatsView(ctk.CTkFrame):
 
     def combo(self,label,row,col,values,command=None):
         field_label(self.form,label,True).grid(row=row,column=col,sticky="w",padx=12,pady=4)
-        widget = ctk.CTkComboBox(self.form,values=values,state="readonly",command=command)
+        widget = FullClickComboBox(self.form,values=values,state="readonly",command=command)
         widget.grid(row=row,column=col+1,sticky="ew",padx=12,pady=4)
         return widget
 

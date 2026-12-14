@@ -9,7 +9,7 @@ from app.services.atestados import (TIPOS, MOTIVOS, period, format_date,
                                     matching_employees, infer_period_mode)
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
-from app.views.form_fields import field_label, set_required, required_hint
+from app.views.form_fields import field_label, set_required, required_hint, FullClickComboBox
 from app.views.anexos import AttachmentsDialog
 from app.services.anexos import list_attachments
 from app.services.medicos import list_doctors, doctor_label
@@ -78,11 +78,8 @@ class AtestadosView(ctk.CTkFrame):
         self.value.bind("<KeyRelease>", lambda _: self.preview())
         self.calculation = ctk.CTkLabel(self.form, text="", text_color=C["primary"], wraplength=620, justify="left")
         self.calculation.grid(row=7, column=0, columnspan=4, sticky="w", padx=12, pady=4)
-        ctk.CTkLabel(self.form, text="Observações (evite diagnósticos desnecessários)").grid(row=8, column=0, columnspan=4, sticky="w", padx=12)
-        self.notes = ctk.CTkTextbox(self.form, height=65)
-        self.notes.grid(row=9, column=0, columnspan=4, sticky="ew", padx=12, pady=4)
         medical = ctk.CTkFrame(self.form,fg_color=C["surface"],border_width=1,border_color=C["border"])
-        medical.grid(row=10,column=0,columnspan=4,sticky="ew",padx=12,pady=8)
+        medical.grid(row=8,column=0,columnspan=4,sticky="ew",padx=12,pady=8)
         medical.grid_columnconfigure(1,weight=1)
         field_label(medical,"CID (opcional)").grid(row=0,column=0,sticky="w",padx=8,pady=5)
         self.cids = []
@@ -93,12 +90,17 @@ class AtestadosView(ctk.CTkFrame):
         ctk.CTkButton(cid_actions,text="Dicionário CID",width=125,command=self.pick_cid,fg_color=C["primary"]).pack(side="left",padx=(0,4))
         ctk.CTkButton(cid_actions,text="Remover",width=75,command=self.remove_cid,fg_color=C["muted"]).pack(side="left")
         field_label(medical,"Médico (opcional)").grid(row=1,column=0,sticky="w",padx=8,pady=5)
-        self.doctor = ctk.CTkComboBox(medical,values=["Não informado"],state="readonly")
+        self.doctor = FullClickComboBox(medical,values=["Não informado"],state="readonly")
         self.doctor.grid(row=1,column=1,sticky="ew",padx=8,pady=5)
         ctk.CTkButton(medical,text="+ Cadastrar médico",command=self.add_doctor,fg_color=C["primary"]).grid(row=1,column=2,sticky="ew",padx=8,pady=5)
         self.doctor_map = {"Não informado":None}
         self.doctor.set("Não informado")
         self.fill_doctors()
+        ctk.CTkLabel(self.form, text="Observações (opcional; evite diagnósticos desnecessários)",
+                     text_color=C["text"]).grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(4,0))
+        self.notes = ctk.CTkTextbox(self.form,height=80,fg_color=C["notes_background"],
+                                    text_color=C["text"],border_width=1,border_color=C["notes_border"])
+        self.notes.grid(row=10,column=0,columnspan=4,sticky="ew",padx=12,pady=(4,8))
         actions = ctk.CTkFrame(self.form, fg_color="transparent")
         actions.grid(row=11, column=0, columnspan=4, sticky="w", padx=12, pady=(4,12))
         ctk.CTkButton(actions, text="Salvar atestado", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
@@ -183,7 +185,7 @@ class AtestadosView(ctk.CTkFrame):
     def combo(self, label, row, col, values, command=None):
         caption = field_label(self.form,label,True)
         caption.grid(row=row, column=col, padx=(12,6), pady=4, sticky="w")
-        field = ctk.CTkComboBox(self.form, values=values, command=command, state="readonly", height=33)
+        field = FullClickComboBox(self.form, values=values, command=command, state="readonly", height=33)
         field.grid(row=row, column=col+1, padx=(0,12), pady=4, sticky="ew")
         field.required_label = caption
         return field
@@ -298,7 +300,7 @@ class AtestadosView(ctk.CTkFrame):
         win.transient(self.winfo_toplevel())
         win.geometry("430x210")
         options={r["codigo"]:r for r in self.cids}
-        combo=ctk.CTkComboBox(win,values=list(options),state="readonly")
+        combo=FullClickComboBox(win,values=list(options),state="readonly")
         combo.pack(padx=16,pady=16)
         combo.set(next(iter(options)))
         def remove():

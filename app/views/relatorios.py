@@ -3,7 +3,7 @@ import sqlite3
 import customtkinter as ctk
 from tkinter import filedialog, messagebox
 from app.theme import COLORS as C
-from app.views.form_fields import field_label, required_hint
+from app.views.form_fields import field_label, required_hint, FullClickComboBox
 from app.services.text_rules import search_key
 from app.services.atestados import list_records, parse_date, TIPOS, MOTIVOS
 from app.services.relatorios import report, table_data, export_excel, export_pdf
@@ -56,7 +56,7 @@ class RelatoriosView(ctk.CTkFrame):
 
     def combo(self,label,row,col,values):
         ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=10,pady=5)
-        widget = ctk.CTkComboBox(self.form,values=values,state="readonly")
+        widget = FullClickComboBox(self.form,values=values,state="readonly")
         widget.set(values[0])
         widget.grid(row=row,column=col+1,sticky="ew",padx=10,pady=5)
         return widget

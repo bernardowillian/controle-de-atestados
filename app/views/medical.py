@@ -7,7 +7,7 @@ from app.theme import COLORS as C, FONT
 from app.services.cid import SOURCE_URL, ALTERNATIVE_URL, catalog_count, import_catalog, search_cid, save_manual_cid
 from app.services.medicos import HomonymError, list_doctors, save_doctor, doctor_label
 from app.services.text_rules import search_key
-from app.views.form_fields import field_label, required_hint
+from app.views.form_fields import field_label, required_hint, FullClickComboBox
 from app.views.report_widgets import DataTable
 from app.views.progress import saved_card
 
@@ -160,7 +160,7 @@ class DoctorForm(ctk.CTkFrame):
         ctk.CTkLabel(win,text="Já existe médico com este nome. Escolha um cadastro ou confirme outro profissional.",
                      wraplength=460,justify="left").pack(padx=12,pady=12)
         labels={doctor_label(r):r for r in rows}
-        combo=ctk.CTkComboBox(win,values=list(labels),state="readonly",width=450)
+        combo=FullClickComboBox(win,values=list(labels),state="readonly",width=450)
         combo.pack(padx=12,pady=8)
         combo.set(next(iter(labels)))
         result=[]
