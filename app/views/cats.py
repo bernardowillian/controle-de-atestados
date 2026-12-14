@@ -4,6 +4,7 @@ from tkinter import messagebox, Listbox, StringVar, ttk
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
 from app.views.form_fields import field_label, set_required, required_hint
+from app.views.progress import saved_card
 from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
 from app.views.report_widgets import DataTable
@@ -183,6 +184,9 @@ class CatsView(ctk.CTkFrame):
         r = next((r for r in self.rows if str(r["id"])==selection[0]),None)
         if not r:
             return
+        self.load_record(r)
+
+    def load_record(self,r):
         self.selected = r["id"]
         self.heading.configure(text=f'Editar CAT #{r["id"]}')
         self.set_entry(self.query,"")
@@ -205,7 +209,7 @@ class CatsView(ctk.CTkFrame):
             kind = next(k for k,v in TIPOS_CAT.items() if v==self.kind.get())
             status = next(k for k,v in STATUS_CAT.items() if v==self.status.get())
             issued = parse_date(self.issued.get()) if status=="emitida" else None
-            save_cat(self.path,r["id"],kind,status,self.number.get() if issued else "",issued,self.selected)
+            key = save_cat(self.path,r["id"],kind,status,self.number.get() if issued else "",issued,self.selected)
         except (ValueError,StopIteration) as exc:
             messagebox.showwarning("CAT",str(exc) or "Confira os campos.",parent=self)
             return
@@ -213,5 +217,24 @@ class CatsView(ctk.CTkFrame):
             messagebox.showerror("CAT","Não foi possível salvar o registro local.",parent=self)
             return
         self.refresh()
-        self.clear()
-        messagebox.showinfo("CAT","Registro salvo.",parent=self)
+        self.load_record(next(r for r in self.rows if r["id"]==key))
+        if not saved_card(self,"CAT salva com sucesso."):
+            self.clear()
+
+    def resume(self):
+        current=self.record_map.get(self.record.get())
+        key=current["id"] if current else None
+        self.records=[r for r in list_records(self.path) if r["motivo"] in MOTIVOS_CAT]
+        self.filter_records()
+        if key is not None:
+            label=next((k for k,r in self.record_map.items() if r["id"]==key),None)
+            if label is None:
+                self.set_entry(self.query,"")
+                self.filter_records()
+                if self.selected is not None:
+                    self.query.configure(state="disabled")
+                label=next((k for k,r in self.record_map.items() if r["id"]==key),None)
+            if label:
+                self.record.set(label)
+                self.record_changed()
+        self.refresh()

@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Gaúcha - Controle de Atestados"
-#define MyAppVersion "1.0.0-rc3"
+#define MyAppVersion "1.0.0-rc4"
 #define MyAppExeName "GauchaControle.exe"
 
 [Setup]
@@ -16,14 +16,14 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\dist\installer
-OutputBaseFilename=GauchaControle-Setup-1.0.0-rc3-x64
+OutputBaseFilename=GauchaControle-Setup-1.0.0-rc4-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#MyAppExeName}
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.0.0.3
+VersionInfoVersion=1.0.0.4
 VersionInfoDescription=Gaúcha Controle de Atestados - Homologação
 VersionInfoProductName={#MyAppName}
 SetupLogging=yes

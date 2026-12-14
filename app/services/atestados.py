@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from app.database.connection import connect
 from app.services.text_rules import normalize_text, normalize_name
+from app.services.cid import format_code
 from app.services.dates import count_days, end_date, expected_return
 
 TIPOS = {
@@ -104,7 +105,7 @@ def list_records(path):
         return result
 
 def save_record(path, employee_id, start, end, kind, reason, absence=True,
-                minutes=None, notes="", record_id=None, allow_overlap=False):
+                minutes=None, notes="", record_id=None, allow_overlap=False, *, cid_code=None, doctor_id=None):
     if type(start) is not date or type(end) is not date:
         raise ValueError("Datas inválidas.")
     if kind not in TIPOS or reason not in MOTIVOS:
@@ -140,6 +141,25 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
             JOIN cargos c ON c.id=f.cargo_id WHERE f.id=?""", (employee_id,)).fetchone()
         if emp is None:
             raise ValueError("Selecione um funcionário.")
+        cid = (None,None)
+        if cid_code:
+            code = format_code(cid_code)
+            if old is not None and old["cid_codigo"] == code:
+                cid = (code,old["cid_descricao"])
+            else:
+                found = db.execute("SELECT descricao FROM cid_catalogo WHERE codigo=?",(code,)).fetchone()
+                if not found:
+                    raise ValueError("Selecione um CID do dicionário.")
+                cid = (code,found["descricao"])
+        doctor = (None,None,None,None)
+        if doctor_id is not None:
+            if old is not None and old["medico_id"] == doctor_id:
+                doctor = (doctor_id,old["medico_nome"],old["medico_crm"],old["medico_uf"])
+            else:
+                found = db.execute("SELECT * FROM medicos WHERE id=? AND ativo=1",(doctor_id,)).fetchone()
+                if not found:
+                    raise ValueError("Selecione um médico ativo.")
+                doctor = (doctor_id,found["nome"],found["crm"],found["uf"])
         # Inativos podem ter documentos históricos lançados; não alteramos o vínculo.
         if absence and not allow_overlap:
             conflicts = db.execute(f"""SELECT id FROM atestados
@@ -148,13 +168,14 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
                 ORDER BY id""", (employee_id, end.isoformat(), start.isoformat(), record_id or 0)).fetchall()
             if conflicts:
                 raise OverlapError([r["id"] for r in conflicts])
-        values = (start.isoformat(), end.isoformat(), kind, reason, normalize_text(notes) or None, int(absence), minutes)
+        values = (start.isoformat(), end.isoformat(), kind, reason, normalize_text(notes) or None, int(absence), minutes, *cid, *doctor)
         if old is None:
             return db.execute("""INSERT INTO atestados(funcionario_id,unidade_historica,cargo_historico,
-                inicio,termino,tipo,motivo,observacoes,afastamento,minutos)
-                VALUES (?,?,?,?,?,?,?,?,?,?)""", (employee_id, normalize_name(emp["unidade"]), normalize_name(emp["cargo"]), *values)).lastrowid
+                inicio,termino,tipo,motivo,observacoes,afastamento,minutos,
+                cid_codigo,cid_descricao,medico_id,medico_nome,medico_crm,medico_uf)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (employee_id, normalize_name(emp["unidade"]), normalize_name(emp["cargo"]), *values)).lastrowid
         db.execute("""UPDATE atestados SET inicio=?,termino=?,tipo=?,motivo=?,observacoes=?,
-            afastamento=?,minutos=? WHERE id=?""", (*values, record_id))
+            afastamento=?,minutos=?,cid_codigo=?,cid_descricao=?,medico_id=?,medico_nome=?,medico_crm=?,medico_uf=? WHERE id=?""", (*values, record_id))
         return record_id
 
 def monthly_days(path, today=None):

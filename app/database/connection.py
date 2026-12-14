@@ -86,6 +86,33 @@ def migrate_attachments(db):
         COMMIT;
     """)
 
+def migrate_medical(db):
+    """Schema 4 -> 5. Optional CID and physician; preserve all old records."""
+    statements = ["""CREATE TABLE medicos (
+        id INTEGER PRIMARY KEY,
+        nome TEXT NOT NULL CHECK(length(trim(nome))>0),
+        crm TEXT NOT NULL CHECK(length(crm)>0 AND crm NOT GLOB '*[^0-9]*'),
+        uf TEXT NOT NULL CHECK(length(uf)=2),
+        especialidade TEXT,
+        ativo INTEGER NOT NULL DEFAULT 1 CHECK(ativo IN (0,1)),
+        UNIQUE(uf,crm)
+    );""",
+    """CREATE TABLE cid_catalogo (
+        codigo TEXT PRIMARY KEY NOT NULL,
+        descricao TEXT NOT NULL CHECK(length(trim(descricao))>0)
+    );""",
+    "ALTER TABLE atestados ADD COLUMN cid_codigo TEXT;",
+    "ALTER TABLE atestados ADD COLUMN cid_descricao TEXT;",
+    "ALTER TABLE atestados ADD COLUMN medico_id INTEGER REFERENCES medicos(id);",
+    "ALTER TABLE atestados ADD COLUMN medico_nome TEXT;",
+    "ALTER TABLE atestados ADD COLUMN medico_crm TEXT;",
+    "ALTER TABLE atestados ADD COLUMN medico_uf TEXT;"]
+    for action, ref in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+        statements.append(f"""CREATE TRIGGER audit_medicos_{action.lower()} AFTER {action} ON medicos
+            BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id)
+            VALUES (audit_actor(),'{action}','medicos',{ref}.id); END;""")
+    db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=5;\nCOMMIT;")
+
 def initialize(path: Path):
     with connect(path) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -117,5 +144,8 @@ def initialize(path: Path):
             version = 3
         if version == 3:
             migrate_attachments(db)
-        elif version != 4:
+            version = 4
+        if version == 4:
+            migrate_medical(db)
+        elif version != 5:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")

@@ -9,10 +9,10 @@ def test_initialize(tmp_path):
     initialize(path)
     initialize(path)
     with connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
         assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert {"unidades", "cargos", "funcionarios", "atestados", "cats", "anexos"} <= names
+        assert {"unidades", "cargos", "funcionarios", "atestados", "cats", "anexos", "medicos", "cid_catalogo"} <= names
 
 def test_empty_dashboard(tmp_path):
     path = tmp_path / "controle.db"

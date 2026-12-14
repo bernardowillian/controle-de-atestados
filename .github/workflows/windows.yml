@@ -1,8 +1,6 @@
 name: Compilar Windows
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +35,7 @@ jobs:
         with:
           name: GauchaControle-Instalador-Windows-x64
           path: |
-            dist/installer/GauchaControle-Setup-1.0.0-rc3-x64.exe
+            dist/installer/GauchaControle-Setup-1.0.0-rc4-x64.exe
             dist/installer/SHA256.txt
             docs/HOMOLOGACAO.md
           if-no-files-found: error

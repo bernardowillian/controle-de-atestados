@@ -53,3 +53,33 @@ def test_fullscreen_controls(window, monkeypatch):
     assert window.exit_fullscreen() is None
     assert window.sidebar_visible
     assert tuple(window.content.winfo_children()) == original
+
+
+def test_draft_survives_navigation(window):
+    window.navigate("Unidades")
+    view=window.draft_views["Unidades"]
+    view.name.insert(0,"Unidade ainda não salva")
+    window.navigate("Cargos")
+    window.navigate("Unidades")
+    assert window.draft_views["Unidades"] is view
+    assert view.name.get()=="Unidade ainda não salva"
+
+def test_continue_edits_instead_of_creating_duplicate(window,monkeypatch):
+    from app.views import cadastros
+    from app.services.cadastros import list_catalog
+    monkeypatch.setattr(cadastros,"saved_card",lambda *_:True)
+    window.navigate("Unidades")
+    view=window.draft_views["Unidades"]
+    view.name.insert(0,"São José")
+    view.save()
+    assert view.selected is not None
+    assert view.name.get()=="SAO JOSE"
+    key=view.selected
+    view.name.delete(0,"end")
+    view.name.insert(0,"Outra unidade")
+    view.save()
+    assert len(list_catalog(window.path,"unidades"))==1
+    assert list_catalog(window.path,"unidades")[0]["id"]==key
+    monkeypatch.setattr(cadastros,"saved_card",lambda *_:False)
+    view.save()
+    assert view.selected is None and view.name.get()==""

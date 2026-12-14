@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc3 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc4 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -162,3 +162,14 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 - Novos registros e edições: nomes, matrículas, observações, números CAT e novos usuários em maiúsculas sem acentos. Senhas e arquivos não são transformados. Dados antigos não são reescritos em massa; cadastros equivalentes são bloqueados e devem ser conciliados manualmente. Buscas e filtros textuais toleram acentos e maiúsculas/minúsculas. Filtros de unidade/cargo agrupam variantes de grafia equivalentes, sem mesclar IDs.
 - CPF com máscara progressiva, colagem e limite de 11 dígitos, preservando validação e zeros à esquerda.
 - Campos obrigatórios com asterisco e cor vermelha; emissão de CAT e duração de afastamento marcadas conforme a situação. Sem mudança no esquema.
+
+
+## Etapa de desenvolvimento local (1.0.0-rc4)
+
+- Compilação Windows somente manual (`workflow_dispatch`); não gera instalador a cada push. Homologar no Ubuntu antes da build final.
+- Novo módulo Médicos: nome, CRM e UF obrigatórios, especialidade opcional, situação ativa/inativa; CRM único por UF.
+- Atestados: médico e CID-10 opcionais. Cadastro de médico em modal, preservando os campos preenchidos; descrição CID e identificação do médico preservadas como snapshot.
+- Dicionário local CID-10: obtenha o arquivo oficial `CID10CSV.zip` (DATASUS, versão 2008) em https://www2.datasus.gov.br/cid10/V2008/downloads/CID10CSV.zip e importe pelo modal. A tabela ainda não é distribuída com o código; depois da importação a consulta funciona offline. Pesquisa por código (com/sem ponto) e termos da descrição. Não sugere diagnósticos. Códigos sem nenhuma descrição na fonte não são importados. Não inclui atualizações posteriores da CID-10 automaticamente.
+- Após salvar, o cartão permite Continuar (editar o mesmo registro, sem duplicá-lo) ou Limpar progresso (iniciar outro). Formulários permanecem em memória ao alternar módulos; seleção de outro registro, fechamento e restauração não preservam rascunhos.
+- Banco migra do esquema 4 para 5; registros antigos permanecem com CID e médico vazios. Backups v3/v4 são migrados na restauração; novos backups incluem médicos e catálogo.
+- CID é dado sensível, não exportado nos relatórios gerais. Registrar somente se informado e se houver autorização/base legal apropriada; somente dados fictícios até homologação de segurança.

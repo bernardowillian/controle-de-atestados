@@ -1,0 +1,97 @@
+"""Local CID-10 dictionary from the official DATASUS V2008 CSV archive."""
+import csv
+import io
+import re
+import zipfile
+from pathlib import Path
+from app.database.connection import connect
+from app.services.text_rules import normalize_text, search_key
+
+SOURCE_URL = "https://www2.datasus.gov.br/cid10/V2008/downloads/CID10CSV.zip"
+MAX_ARCHIVE = 8 * 1024 * 1024
+MAX_CSV = 16 * 1024 * 1024
+
+def format_code(value):
+    raw = normalize_text(value)
+    if not re.fullmatch(r"[A-Z][0-9]{2}(?:\.?[0-9])?",raw):
+        raise ValueError("Informe um código CID-10 válido (ex.: A00 ou A00.0).")
+    raw=raw.replace(".","")
+    return raw[:3]+("."+raw[3:] if len(raw)==4 else "")
+
+def _parse(raw, key):
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    reader = csv.DictReader(io.StringIO(text),delimiter=";")
+    if not reader.fieldnames:
+        raise ValueError("Tabela CID sem cabeçalho.")
+    fields = {search_key(k):k for k in reader.fieldnames}
+    if key not in fields or "DESCRICAO" not in fields:
+        raise ValueError("Cabeçalho da tabela DATASUS incompatível.")
+    result = {}
+    for row in reader:
+        raw_code=(row.get(fields[key]) or "").strip()
+        if not raw_code:
+            continue
+        code = format_code(raw_code)
+        description = normalize_text(row.get(fields["DESCRICAO"]) or "")
+        if not description and "DESCRABREV" in fields:
+            description=normalize_text(row.get(fields["DESCRABREV"]) or "")
+        if not description:
+            continue  # Do not fabricate a description absent from the source.
+        if len(description)>1000:
+            raise ValueError("Descrição CID inválida.")
+        result[code]=description
+    return result
+
+def read_archive(source):
+    source = Path(source)
+    if source.stat().st_size>MAX_ARCHIVE:
+        raise ValueError("Arquivo CID excede o limite de 8 MiB.")
+    result = {}
+    try:
+        with zipfile.ZipFile(source) as archive:
+            for name,key in (("CID-10-CATEGORIAS.CSV","CAT"),("CID-10-SUBCATEGORIAS.CSV","SUBCAT")):
+                matches=[i for i in archive.infolist() if Path(i.filename.replace("\\","/")).name.upper()==name]
+                if len(matches)!=1 or matches[0].file_size>MAX_CSV:
+                    raise ValueError("ZIP deve conter as tabelas oficiais de categorias e subcategorias.")
+                with archive.open(matches[0]) as stream:
+                    raw=stream.read(MAX_CSV+1)
+                if len(raw)>MAX_CSV:
+                    raise ValueError("Tabela CID muito grande.")
+                result.update(_parse(raw,key))
+    except (zipfile.BadZipFile,KeyError,UnicodeError,csv.Error,TypeError) as exc:
+        raise ValueError("Arquivo CID10CSV.zip inválido.") from exc
+    if len(result)<10000:
+        raise ValueError("Tabela CID incompleta. Utilize o ZIP completo do DATASUS.")
+    return result
+
+def import_catalog(path,source):
+    rows=read_archive(source)
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM cid_catalogo")
+        db.executemany("INSERT INTO cid_catalogo(codigo,descricao) VALUES (?,?)",rows.items())
+        db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_importado','cid_catalogo')")
+    return len(rows)
+
+def catalog_count(path):
+    with connect(path) as db:
+        return db.execute("SELECT count(*) FROM cid_catalogo").fetchone()[0]
+
+def search_cid(path,query="",limit=200):
+    q=search_key(query)
+    terms=q.split()
+    code=q.replace(".","")
+    with connect(path) as db:
+        rows=db.execute("SELECT codigo,descricao FROM cid_catalogo ORDER BY codigo").fetchall()
+    matches=[]
+    for row in rows:
+        k=row["codigo"].replace(".","")
+        desc=search_key(row["descricao"])
+        if not q or k.startswith(code) or all(t in desc for t in terms):
+            matches.append(dict(row))
+    matches.sort(key=lambda r:(r["codigo"].replace(".","")!=code,
+                               not r["codigo"].replace(".","").startswith(code),r["codigo"]))
+    return matches[:limit],len(matches)

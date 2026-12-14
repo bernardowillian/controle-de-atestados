@@ -7,6 +7,7 @@ from app.services.cadastros import (list_catalog, save_catalog, list_employees,
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
 from app.views.form_fields import CPFEntry, field_label, required_hint
+from app.views.progress import saved_card
 
 class CadastroView(ctk.CTkFrame):
     def __init__(self, master, path, kind):
@@ -125,6 +126,9 @@ class CadastroView(ctk.CTkFrame):
         row = next((r for r in self.rows if str(r["id"]) == selection[0]), None)
         if row is None:
             return
+        self.load_record(row)
+
+    def load_record(self,row):
         self.selected = row["id"]
         self.heading.configure(text="Editar cadastro")
         self.set_entry(self.name, row["nome"])
@@ -137,12 +141,12 @@ class CadastroView(ctk.CTkFrame):
     def save(self):
         try:
             if self.employee:
-                save_employee(self.path, self.name.get(), self.cpf.get(),
+                key = save_employee(self.path, self.name.get(), self.cpf.get(),
                               self.maps["unidade_id"].get(self.unit.get()),
                               self.maps["cargo_id"].get(self.role.get()),
                               self.registration.get(), bool(self.active.get()), self.selected)
             else:
-                save_catalog(self.path, self.kind, self.name.get(), bool(self.active.get()), self.selected)
+                key = save_catalog(self.path, self.kind, self.name.get(), bool(self.active.get()), self.selected)
         except ValueError as exc:
             messagebox.showwarning("Cadastro", str(exc), parent=self)
             return
@@ -150,5 +154,13 @@ class CadastroView(ctk.CTkFrame):
             messagebox.showerror("Cadastro", "Não foi possível salvar o registro no banco local.", parent=self)
             return
         self.refresh()
-        self.clear()
-        messagebox.showinfo("Cadastro", "Registro salvo com sucesso.", parent=self)
+        self.load_record(next(r for r in self.rows if r["id"]==key))
+        if not saved_card(self,"Cadastro salvo com sucesso."):
+            self.clear()
+
+    def resume(self):
+        if self.employee:
+            current={fk:self.maps[fk].get(field.get()) for fk,field in
+                     (("unidade_id",self.unit),("cargo_id",self.role))}
+            self.fill_choices(current)
+        self.refresh()

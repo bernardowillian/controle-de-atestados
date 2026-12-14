@@ -8,6 +8,7 @@ from app.services.dashboard import summary
 from app.theme import APP_NAME, COLORS as C, FONT
 from app.views.cadastros import CadastroView
 from app.views.atestados import AtestadosView
+from app.views.medical import DoctorsView
 from app.views.cats import CatsView
 from app.views.relatorios import RelatoriosView
 from app.services.atestados import monthly_days
@@ -17,7 +18,7 @@ from app.services.audit import event
 from app.services.storage import prepare_storage
 from app.services.startup_log import log_event
 
-NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
+NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Médicos", "Atestados",
        "Controle de CAT", "Relatórios", "Backup", "Configurações")
 
 class MainWindow(ctk.CTk):
@@ -65,7 +66,7 @@ class MainWindow(ctk.CTk):
         self.sidebar.grid(row=0, column=0, rowspan=2, sticky="nsew")
         self.sidebar.grid_propagate(False)
         self.sidebar.grid_columnconfigure(0, weight=1)
-        self.sidebar.grid_rowconfigure(12, weight=1)
+        self.sidebar.grid_rowconfigure(3+len(NAV), weight=1)
         ctk.CTkLabel(self.sidebar, text="Gaúcha", font=(FONT, 32, "bold"),
                      text_color=C["sidebar_text"], anchor="w").grid(row=0, column=0, padx=20, pady=(24, 0), sticky="ew")
         ctk.CTkLabel(self.sidebar, text="ALIMENTAÇÃO COLETIVA", font=(FONT, 11),
@@ -81,7 +82,7 @@ class MainWindow(ctk.CTk):
             button.grid(row=row, column=0, sticky="ew", padx=12, pady=2)
             self.buttons[name] = button
         ctk.CTkLabel(self.sidebar, text=f"Uso interno • v{__version__}", font=(FONT, 12),
-                     text_color=C["sidebar_text"]).grid(row=13, column=0, pady=16)
+                     text_color=C["sidebar_text"]).grid(row=4+len(NAV), column=0, pady=16)
         self.toolbar = ctk.CTkFrame(self, fg_color=C["background"], corner_radius=0)
         self.toolbar.grid(row=0, column=1, sticky="ew", padx=30, pady=(12, 0))
         self.toolbar.grid_columnconfigure(1, weight=1)
@@ -104,6 +105,7 @@ class MainWindow(ctk.CTk):
         if sys.platform.startswith("linux"):
             self.bind("<Button-4>", self.linux_page_wheel, add="+")
             self.bind("<Button-5>", self.linux_page_wheel, add="+")
+        self.draft_views = {}
         self.navigate("Visão geral")
         self.deiconify()
         self.update_idletasks()
@@ -166,7 +168,10 @@ class MainWindow(ctk.CTk):
                              hover_color=C["accent_hover"] if selected else C["primary_hover"],
                              text_color=C["text"] if selected else C["sidebar_text"])
         for child in self.content.winfo_children():
-            child.destroy()
+            if child in self.draft_views.values():
+                child.grid_remove()
+            else:
+                child.destroy()
         canvas = getattr(self.content, "_parent_canvas", None)
         if canvas is not None:
             canvas.yview_moveto(0)
@@ -175,28 +180,44 @@ class MainWindow(ctk.CTk):
         ctk.CTkLabel(self.content, text="AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.",
                      font=(FONT, 13, "bold"), text_color=C["danger"],
                      wraplength=550, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", padx=12, pady=(0, 20))
+        if name in self.draft_views:
+            view=self.draft_views[name]
+            view.resume()
+            view.grid()
+            return
         if name == "Visão geral":
             self.dashboard()
         elif name in ("Funcionários", "Unidades", "Cargos"):
             kind = {"Funcionários": "funcionarios", "Unidades": "unidades", "Cargos": "cargos"}[name]
             try:
                 view = CadastroView(self.content, self.path, kind)
+                self.draft_views[name]=view
                 view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
             except Exception:
                 ctk.CTkLabel(self.content, text="Não foi possível abrir o cadastro.",
                              text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
-        elif name == "Atestados":
-            view = AtestadosView(self.content, self.path)
+        elif name in ("Atestados","Médicos"):
+            view = (AtestadosView if name=="Atestados" else DoctorsView)(self.content,self.path)
+            self.draft_views[name]=view
             view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
         elif name in ("Controle de CAT", "Relatórios"):
             view = (CatsView if name == "Controle de CAT" else RelatoriosView)(self.content, self.path)
+            if name=="Controle de CAT":
+                self.draft_views[name]=view
             view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
         elif name in ("Backup", "Configurações"):
             view = (BackupView if name == "Backup" else SecurityView)(self.content,self.path)
+            if name=="Backup":
+                view.on_restored=self.discard_drafts
             view.grid(row=2,column=0,columnspan=2,sticky="ew",padx=12)
         else:
             ctk.CTkLabel(self.content, text="Módulo previsto para uma próxima versão.",
                          font=(FONT, 16), text_color=C["muted"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
+
+    def discard_drafts(self):
+        for view in self.draft_views.values():
+            view.destroy()
+        self.draft_views.clear()
 
     def dashboard(self):
         try:

@@ -158,6 +158,7 @@ class BackupView(ctk.CTkFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["surface"])
         self.path = path
+        self.on_restored = None
         self.grid_columnconfigure(0,weight=1)
         ctk.CTkLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
         ctk.CTkLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui os anexos armazenados no banco; a conta de acesso não é incluída.",
@@ -214,7 +215,7 @@ class BackupView(ctk.CTkFrame):
 
     def restore(self):
         source = filedialog.askopenfilename(parent=self,filetypes=[("Backup do sistema","*.sstbackup")])
-        if not source or not messagebox.askyesno("Restaurar backup","Substituir os dados atuais? Uma cópia anterior será criada com a mesma proteção do backup escolhido.",parent=self):
+        if not source or not messagebox.askyesno("Restaurar backup","Substituir os dados atuais? O progresso dos formulários abertos será limpo. Uma cópia anterior será criada com a mesma proteção do backup escolhido.",parent=self):
             return
         try:
             previous = restore_backup(self.path,source,self.password.get())
@@ -224,5 +225,7 @@ class BackupView(ctk.CTkFrame):
         except Exception:
             messagebox.showerror("Backup","Não foi possível restaurar. Verifique a integridade e as permissões.",parent=self)
             return
+        if self.on_restored:
+            self.on_restored()
         self.clear()
         messagebox.showinfo("Backup",f"Dados restaurados.\nCópia anterior: {previous}",parent=self)

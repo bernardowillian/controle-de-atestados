@@ -12,6 +12,9 @@ from app.services.text_rules import search_key
 from app.views.form_fields import field_label, set_required, required_hint
 from app.views.anexos import AttachmentsDialog
 from app.services.anexos import list_attachments
+from app.services.medicos import list_doctors, doctor_label
+from app.views.medical import choose_cid, new_doctor
+from app.views.progress import saved_card
 
 class AtestadosView(ctk.CTkFrame):
     def __init__(self, master, path):
@@ -78,15 +81,34 @@ class AtestadosView(ctk.CTkFrame):
         ctk.CTkLabel(self.form, text="Observações (evite diagnósticos desnecessários)").grid(row=8, column=0, columnspan=4, sticky="w", padx=12)
         self.notes = ctk.CTkTextbox(self.form, height=65)
         self.notes.grid(row=9, column=0, columnspan=4, sticky="ew", padx=12, pady=4)
+        medical = ctk.CTkFrame(self.form,fg_color=C["surface"],border_width=1,border_color=C["border"])
+        medical.grid(row=10,column=0,columnspan=4,sticky="ew",padx=12,pady=8)
+        medical.grid_columnconfigure(1,weight=1)
+        field_label(medical,"CID-10 (opcional)").grid(row=0,column=0,sticky="w",padx=8,pady=5)
+        self.cid_code = None
+        self.cid_description = None
+        self.cid_label = ctk.CTkLabel(medical,text="Não informado",wraplength=400,justify="left",anchor="w")
+        self.cid_label.grid(row=0,column=1,sticky="ew",padx=8)
+        cid_actions=ctk.CTkFrame(medical,fg_color="transparent")
+        cid_actions.grid(row=0,column=2,sticky="e",padx=8)
+        ctk.CTkButton(cid_actions,text="Dicionário CID",width=125,command=self.pick_cid,fg_color=C["primary"]).pack(side="left",padx=(0,4))
+        ctk.CTkButton(cid_actions,text="Limpar",width=65,command=lambda:self.set_cid(None,None),fg_color=C["muted"]).pack(side="left")
+        field_label(medical,"Médico (opcional)").grid(row=1,column=0,sticky="w",padx=8,pady=5)
+        self.doctor = ctk.CTkComboBox(medical,values=["Não informado"],state="readonly")
+        self.doctor.grid(row=1,column=1,sticky="ew",padx=8,pady=5)
+        ctk.CTkButton(medical,text="+ Cadastrar médico",command=self.add_doctor,fg_color=C["primary"]).grid(row=1,column=2,sticky="ew",padx=8,pady=5)
+        self.doctor_map = {"Não informado":None}
+        self.doctor.set("Não informado")
+        self.fill_doctors()
         actions = ctk.CTkFrame(self.form, fg_color="transparent")
-        actions.grid(row=10, column=0, columnspan=4, sticky="w", padx=12, pady=(4,12))
+        actions.grid(row=11, column=0, columnspan=4, sticky="w", padx=12, pady=(4,12))
         ctk.CTkButton(actions, text="Salvar atestado", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
         ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
         ctk.CTkButton(actions, text="Salvar e anexar", command=lambda: self.save(True),
                       fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=8)
         self.attachment_button = ctk.CTkButton(self.form, text="Anexos do registro", command=self.manage_attachments,
                                                 fg_color=C["primary"], hover_color=C["primary_hover"], state="disabled")
-        self.attachment_button.grid(row=11,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
+        self.attachment_button.grid(row=12,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
         self.search = ctk.CTkEntry(self, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
         self.search.grid(row=2, column=0, sticky="ew", pady=4)
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
@@ -96,10 +118,10 @@ class AtestadosView(ctk.CTkFrame):
         area.grid(row=4, column=0, sticky="ew")
         self.history_area = area
         area.grid_columnconfigure(0, weight=1)
-        columns = ("nome","cpf","unidade","cargo","inicio","termino","dias","tipo","motivo","situacao")
+        columns = ("nome","cpf","unidade","cargo","inicio","termino","dias","tipo","motivo","situacao","cid","medico")
         self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=13)
-        titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação")
-        widths = (170,125,140,130,105,105,60,180,190,120)
+        titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação","CID","Médico / CRM")
+        widths = (170,125,140,130,105,105,60,180,190,120,85,230)
         for key, title, width in zip(columns, titles, widths):
             self.table.heading(key, text=title)
             self.table.column(key, width=width, minwidth=60, stretch=False)
@@ -260,6 +282,49 @@ class AtestadosView(ctk.CTkFrame):
             return
         self.calculation.configure(text=text, text_color=C["primary"])
 
+    def set_cid(self,code,description):
+        self.cid_code,self.cid_description=code,description
+        self.cid_label.configure(text=f"{code} — {description}" if code else "Não informado")
+
+    def pick_cid(self):
+        row=choose_cid(self,self.path)
+        if row:
+            self.set_cid(row["codigo"],row["descricao"])
+
+    def fill_doctors(self,doctor_id=None):
+        doctors=list_doctors(self.path)
+        self.doctor_map={"Não informado":None}
+        self.doctor_map.update((doctor_label(r),r["id"]) for r in doctors if r["ativo"] or r["id"]==doctor_id)
+        self.doctor.configure(values=list(self.doctor_map))
+        self.doctor.set(next((k for k,v in self.doctor_map.items() if v==doctor_id),"Não informado"))
+
+    def add_doctor(self):
+        selected=self.doctor_map.get(self.doctor.get())
+        row=new_doctor(self,self.path)
+        self.fill_doctors(row["id"] if row and row["ativo"] else selected)
+        if row and not row["ativo"]:
+            messagebox.showwarning("Médicos","O médico cadastrado está inativo e não foi vinculado ao atestado.",parent=self)
+
+    def resume(self):
+        current=self.employee_map.get(self.employee.get())
+        key=current["id"] if current else None
+        doctor_id=self.doctor_map.get(self.doctor.get())
+        self.employees=list_employees(self.path)
+        self.filter_employees()
+        if key is not None:
+            label=next((k for k,e in self.employee_map.items() if e["id"]==key),None)
+            if label is None:
+                self.set_entry(self.employee_search,"")
+                self.filter_employees()
+                if self.selected is not None:
+                    self.employee_search.configure(state="disabled")
+                label=next((k for k,e in self.employee_map.items() if e["id"]==key),None)
+            if label:
+                self.employee.set(label)
+                self.employee_changed()
+        self.fill_doctors(doctor_id)
+        self.refresh()
+
     def clear(self):
         self.selected = None
         for item in self.table.selection():
@@ -279,6 +344,8 @@ class AtestadosView(ctk.CTkFrame):
         self.set_entry(self.value, "1")
         self.set_entry(self.minutes, "")
         self.notes.delete("1.0","end")
+        self.set_cid(None,None)
+        self.fill_doctors()
         self.mode_changed()
 
     def refresh(self):
@@ -294,8 +361,9 @@ class AtestadosView(ctk.CTkFrame):
         for r in self.rows:
             values = (r["nome"], format_cpf(r["cpf"]), r["unidade_historica"], r["cargo_historico"],
                       format_date(r["inicio"]), format_date(r["termino"]), r["dias"],
-                      TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"])
-            if q and q not in search_key(" ".join(map(str, (*values, r["cpf"])))):
+                      TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"], r["cid_codigo"] or "",
+                      f'{r["medico_nome"]} | CRM-{r["medico_uf"]} {r["medico_crm"]}' if r["medico_id"] else "")
+            if q and q not in search_key(" ".join(map(str, (*values, r["cpf"], r["cid_descricao"] or "")))):
                 continue
             self.table.insert("", "end", iid=str(r["id"]), values=values)
             n += 1
@@ -308,6 +376,9 @@ class AtestadosView(ctk.CTkFrame):
         row = next((r for r in self.rows if str(r["id"]) == sel[0]), None)
         if row is None:
             return
+        self.load_record(row)
+
+    def load_record(self,row):
         self.selected = row["id"]
         self.heading.configure(text=f'Editar atestado #{row["id"]}')
         self.update_attachment_button()
@@ -329,6 +400,8 @@ class AtestadosView(ctk.CTkFrame):
         self.set_entry(self.minutes, row["minutos"])
         self.notes.delete("1.0","end")
         self.notes.insert("1.0", row["observacoes"] or "")
+        self.set_cid(row["cid_codigo"],row["cid_descricao"])
+        self.fill_doctors(row["medico_id"])
         self.kind_changed()
         self.show_form()
 
@@ -358,12 +431,13 @@ class AtestadosView(ctk.CTkFrame):
             reason = next(k for k,v in MOTIVOS.items() if v == self.reason.get())
             args = (self.path, emp["id"], start, end, kind, reason, absence, minutes,
                     self.notes.get("1.0","end-1c"), self.selected)
+            medical = {"cid_code":self.cid_code,"doctor_id":self.doctor_map.get(self.doctor.get())}
             try:
-                record_id = save_record(*args)
+                record_id = save_record(*args,**medical)
             except OverlapError as exc:
                 if not messagebox.askyesno("Período sobreposto", str(exc) + ".\nDeseja registrar mesmo assim? Os dias coincidentes não serão duplicados no painel.", parent=self):
                     return
-                record_id = save_record(*args, allow_overlap=True)
+                record_id = save_record(*args, allow_overlap=True,**medical)
         except (ValueError, StopIteration) as exc:
             messagebox.showwarning("Atestado", str(exc) or "Confira os campos do documento.", parent=self)
             return
@@ -371,10 +445,12 @@ class AtestadosView(ctk.CTkFrame):
             messagebox.showerror("Atestado", "Não foi possível salvar o documento no banco local.", parent=self)
             return
         self.refresh()
-        self.clear()
-        self.show_history()
+        row=next(r for r in self.rows if r["id"]==record_id)
+        self.load_record(row)
         if open_attachments:
             dialog = AttachmentsDialog(self,self.path,record_id)
             self.wait_window(dialog)
-        else:
-            messagebox.showinfo("Atestado", "Documento salvo com sucesso.", parent=self)
+            self.update_attachment_button()
+        if not saved_card(self,"Atestado salvo com sucesso."):
+            self.clear()
+            self.show_form()
