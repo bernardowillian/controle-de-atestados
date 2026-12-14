@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.9.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -139,6 +139,13 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Workflow Compilar Windows executa os testes, gera um pacote portátil com PyInstaller e roda um autoteste do executável isolado dos dados do usuário.
 - Após uma execução bem-sucedida, baixe o artefato GauchaControle-Windows-x64 na aba Actions, extraia tudo e execute GauchaControle.exe. Mantenha _internal junto ao executável.
 - Consulte [instruções de homologação](docs/WINDOWS.md). Pacote de desenvolvimento sem assinatura digital; não é instalador nem autorização de uso com dados reais.
+
+## Instalador Windows (1.0.0-rc1)
+
+- O workflow Compilar Windows gera também o instalador Inno Setup em português, por usuário, sem exigência de administrador por padrão.
+- O instalador cria atalhos, permite desinstalação pelo Windows e não apaga a pasta de dados. O workflow testa instalação silenciosa, autoteste, reinstalação e desinstalação com verificação de preservação de arquivo fictício.
+- Após execução bem-sucedida, baixe GauchaControle-Instalador-Windows-x64 nos artefatos. Consulte [roteiro de homologação](docs/HOMOLOGACAO.md).
+- Candidato de testes não assinado digitalmente, sem autorização para dados reais.
 
 ## Privacidade
 

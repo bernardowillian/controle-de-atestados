@@ -1,4 +1,6 @@
-# Gaúcha – Controle de Atestados 0.9.0
+# Gaúcha – Controle de Atestados 1.0.0-rc1
+
+Para o instalador e o roteiro de testes, consulte [HOMOLOGACAO.md](HOMOLOGACAO.md).
 
 ## Pacote portátil de homologação (Windows x64)
 
@@ -29,4 +31,4 @@ Resultado em dist\GauchaControle. A automação executa testes e um autoteste do
 
 ## Antes de produção
 
-Não introduza dados reais neste pacote. A empresa deve validar o armazenamento, ACLs, criptografia do disco, backups, política de acesso, retenção e restauração. O PIN de seis dígitos sem bloqueio e backups sem senha são preferências de desenvolvimento e oferecem proteção limitada. O instalador e a homologação de segurança ficam para a etapa seguinte.
+Não introduza dados reais neste pacote. A empresa deve validar o armazenamento, ACLs, criptografia do disco, backups, política de acesso, retenção e restauração. O PIN de seis dígitos sem bloqueio e backups sem senha são preferências de desenvolvimento e oferecem proteção limitada. O instalador candidato está disponível após compilação bem-sucedida; a homologação de segurança permanece pendente.

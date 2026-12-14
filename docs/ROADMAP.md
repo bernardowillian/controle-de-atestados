@@ -8,6 +8,7 @@
 - 0.6.0: anexos internos e backup integrado.
 - 0.7.0: diagnóstico, verificação não destrutiva de backups e permissões POSIX.
 - 0.9.0: workflow de compilação Windows x64, autoteste do executável, pacote portátil e homologação manual.
+- 1.0.0-rc1: instalador Windows por usuário, autoteste de instalação e roteiro de homologação.
 - 1.0.0: homologação de segurança e funcional no Windows, instalador e manual de uso.
 
 ## Decisões pendentes

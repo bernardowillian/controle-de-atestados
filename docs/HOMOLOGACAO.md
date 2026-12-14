@@ -1,0 +1,30 @@
+# Gaúcha – Controle de Atestados 1.0.0-rc1
+
+Versão candidata para testes no computador Windows da empresa. Não introduzir dados reais até homologação de segurança.
+
+## Instalação
+
+1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc1-x64.exe para o computador autorizado.
+2. Abra o instalador. Siga as instruções em português e escolha se deseja o atalho na área de trabalho.
+3. Abra o programa pelo menu Iniciar ou pelo atalho. Crie a conta local com PIN de seis dígitos.
+4. Não é necessário instalar Python ou ter internet para usar o programa.
+5. O instalador não é assinado digitalmente. Se o Windows ou a política da empresa impedir a execução, solicite avaliação da TI. Não desative as proteções.
+
+A instalação padrão é por usuário em %LOCALAPPDATA%\Programs\GauchaControle. O banco e a conta ficam em %LOCALAPPDATA%\SSTControl\Desenvolvimento\dados. O instalador não os apaga ao atualizar ou desinstalar. Faça backup antes de atualizar.
+
+## Roteiro de testes
+
+- Abrir e fechar; conferir resolução, rolagem e menu recolhível.
+- Criar conta, errar senha e entrar com a senha correta.
+- Cadastrar unidade, cargo, funcionário e atestado fictícios.
+- Testar busca dinâmica, períodos, CAT, relatórios XLSX e PDF.
+- Adicionar PDF/imagem fictícia, salvar cópia e verificar anexos.
+- Criar e verificar backups com e sem senha. Restaurar e conferir os registros.
+- Conferir auditoria e diagnóstico.
+- Fechar e reabrir. Confirmar persistência.
+- Reinstalar a mesma versão; verificar preservação dos registros. Desinstalar apenas se autorizado; reinstalar e conferir os dados.
+- Comunicar versão do Windows, resolução e eventual erro sem enviar dados pessoais.
+
+## Liberação para produção
+
+O instalador é candidato, não uma homologação de segurança. A empresa deve aprovar proteção do dispositivo e do perfil Windows, criptografia de disco, permissões, backups, retenção, acesso e restauração. PIN curto sem bloqueio e backup sem senha oferecem proteção limitada; banco e anexos não têm criptografia própria. Até essa aprovação, somente dados fictícios.

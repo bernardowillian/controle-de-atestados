@@ -29,6 +29,19 @@ jobs:
       - name: Compilar e testar executavel
         shell: pwsh
         run: ./scripts/build-windows.ps1
+      - name: Gerar instalador e testar instalacao
+        shell: pwsh
+        run: ./scripts/build-installer.ps1
+      - name: Publicar instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: GauchaControle-Instalador-Windows-x64
+          path: |
+            dist/installer/GauchaControle-Setup-1.0.0-rc1-x64.exe
+            dist/installer/SHA256.txt
+            docs/HOMOLOGACAO.md
+          if-no-files-found: error
+          retention-days: 30
       - name: Publicar pacote de homologacao
         uses: actions/upload-artifact@v4
         with:
