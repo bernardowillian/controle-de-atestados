@@ -84,15 +84,14 @@ class AtestadosView(ctk.CTkFrame):
         medical = ctk.CTkFrame(self.form,fg_color=C["surface"],border_width=1,border_color=C["border"])
         medical.grid(row=10,column=0,columnspan=4,sticky="ew",padx=12,pady=8)
         medical.grid_columnconfigure(1,weight=1)
-        field_label(medical,"CID-10 (opcional)").grid(row=0,column=0,sticky="w",padx=8,pady=5)
-        self.cid_code = None
-        self.cid_description = None
+        field_label(medical,"CID (opcional)").grid(row=0,column=0,sticky="w",padx=8,pady=5)
+        self.cids = []
         self.cid_label = ctk.CTkLabel(medical,text="Não informado",wraplength=400,justify="left",anchor="w")
         self.cid_label.grid(row=0,column=1,sticky="ew",padx=8)
         cid_actions=ctk.CTkFrame(medical,fg_color="transparent")
         cid_actions.grid(row=0,column=2,sticky="e",padx=8)
         ctk.CTkButton(cid_actions,text="Dicionário CID",width=125,command=self.pick_cid,fg_color=C["primary"]).pack(side="left",padx=(0,4))
-        ctk.CTkButton(cid_actions,text="Limpar",width=65,command=lambda:self.set_cid(None,None),fg_color=C["muted"]).pack(side="left")
+        ctk.CTkButton(cid_actions,text="Remover",width=75,command=self.remove_cid,fg_color=C["muted"]).pack(side="left")
         field_label(medical,"Médico (opcional)").grid(row=1,column=0,sticky="w",padx=8,pady=5)
         self.doctor = ctk.CTkComboBox(medical,values=["Não informado"],state="readonly")
         self.doctor.grid(row=1,column=1,sticky="ew",padx=8,pady=5)
@@ -120,7 +119,7 @@ class AtestadosView(ctk.CTkFrame):
         area.grid_columnconfigure(0, weight=1)
         columns = ("nome","cpf","unidade","cargo","inicio","termino","dias","tipo","motivo","situacao","cid","medico")
         self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=13)
-        titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação","CID","Médico / CRM")
+        titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação","CID","Médico")
         widths = (170,125,140,130,105,105,60,180,190,120,85,230)
         for key, title, width in zip(columns, titles, widths):
             self.table.heading(key, text=title)
@@ -282,14 +281,34 @@ class AtestadosView(ctk.CTkFrame):
             return
         self.calculation.configure(text=text, text_color=C["primary"])
 
-    def set_cid(self,code,description):
-        self.cid_code,self.cid_description=code,description
-        self.cid_label.configure(text=f"{code} — {description}" if code else "Não informado")
+    def render_cids(self):
+        self.cid_label.configure(text="\n".join(f'{r["codigo"]} — {r["descricao"]}' for r in self.cids) or "Não informado")
 
     def pick_cid(self):
         row=choose_cid(self,self.path)
-        if row:
-            self.set_cid(row["codigo"],row["descricao"])
+        if row and not any(r["codigo"]==row["codigo"] for r in self.cids):
+            self.cids.append(row)
+            self.render_cids()
+
+    def remove_cid(self):
+        if not self.cids:
+            return
+        win=ctk.CTkToplevel(self)
+        win.title("Remover CID")
+        win.transient(self.winfo_toplevel())
+        win.geometry("430x210")
+        options={r["codigo"]:r for r in self.cids}
+        combo=ctk.CTkComboBox(win,values=list(options),state="readonly")
+        combo.pack(padx=16,pady=16)
+        combo.set(next(iter(options)))
+        def remove():
+            self.cids=[r for r in self.cids if r["codigo"]!=combo.get()]
+            self.render_cids()
+            win.destroy()
+        ctk.CTkButton(win,text="Remover selecionado",command=remove,fg_color=C["danger"]).pack(pady=4)
+        ctk.CTkButton(win,text="Cancelar",command=win.destroy).pack(pady=4)
+        from app.views.medical import wait_modal
+        wait_modal(self,win)
 
     def fill_doctors(self,doctor_id=None):
         doctors=list_doctors(self.path)
@@ -344,7 +363,8 @@ class AtestadosView(ctk.CTkFrame):
         self.set_entry(self.value, "1")
         self.set_entry(self.minutes, "")
         self.notes.delete("1.0","end")
-        self.set_cid(None,None)
+        self.cids = []
+        self.render_cids()
         self.fill_doctors()
         self.mode_changed()
 
@@ -361,9 +381,9 @@ class AtestadosView(ctk.CTkFrame):
         for r in self.rows:
             values = (r["nome"], format_cpf(r["cpf"]), r["unidade_historica"], r["cargo_historico"],
                       format_date(r["inicio"]), format_date(r["termino"]), r["dias"],
-                      TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"], r["cid_codigo"] or "",
-                      f'{r["medico_nome"]} | CRM-{r["medico_uf"]} {r["medico_crm"]}' if r["medico_id"] else "")
-            if q and q not in search_key(" ".join(map(str, (*values, r["cpf"], r["cid_descricao"] or "")))):
+                      TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"], ", ".join(c["codigo"] for c in r["cids"]),
+                      f'{r["medico_nome"]} [#{r["medico_id"]}]' if r["medico_id"] else "")
+            if q and q not in search_key(" ".join(map(str, (*values, r["cpf"], " ".join(c["descricao"] for c in r["cids"]))))):
                 continue
             self.table.insert("", "end", iid=str(r["id"]), values=values)
             n += 1
@@ -400,7 +420,8 @@ class AtestadosView(ctk.CTkFrame):
         self.set_entry(self.minutes, row["minutos"])
         self.notes.delete("1.0","end")
         self.notes.insert("1.0", row["observacoes"] or "")
-        self.set_cid(row["cid_codigo"],row["cid_descricao"])
+        self.cids = list(row["cids"])
+        self.render_cids()
         self.fill_doctors(row["medico_id"])
         self.kind_changed()
         self.show_form()
@@ -431,7 +452,7 @@ class AtestadosView(ctk.CTkFrame):
             reason = next(k for k,v in MOTIVOS.items() if v == self.reason.get())
             args = (self.path, emp["id"], start, end, kind, reason, absence, minutes,
                     self.notes.get("1.0","end-1c"), self.selected)
-            medical = {"cid_code":self.cid_code,"doctor_id":self.doctor_map.get(self.doctor.get())}
+            medical = {"cid_codes":[r["codigo"] for r in self.cids],"doctor_id":self.doctor_map.get(self.doctor.get())}
             try:
                 record_id = save_record(*args,**medical)
             except OverlapError as exc:

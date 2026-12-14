@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc4 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc5 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -173,3 +173,12 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 - Após salvar, o cartão permite Continuar (editar o mesmo registro, sem duplicá-lo) ou Limpar progresso (iniciar outro). Formulários permanecem em memória ao alternar módulos; seleção de outro registro, fechamento e restauração não preservam rascunhos.
 - Banco migra do esquema 4 para 5; registros antigos permanecem com CID e médico vazios. Backups v3/v4 são migrados na restauração; novos backups incluem médicos e catálogo.
 - CID é dado sensível, não exportado nos relatórios gerais. Registrar somente se informado e se houver autorização/base legal apropriada; somente dados fictícios até homologação de segurança.
+
+
+## RC5 — Médico por nome e CID manual
+
+- Apenas nome obrigatório; o identificador interno distingue homônimos. A confirmação permite reutilizar cadastro existente ou criar outro profissional. CRM/UF/especialidade históricos preservados, não exigidos na interface.
+- CID manual pode ser cadastrado mesmo com catálogo vazio, código e descrição conferida obrigatórios, origem manual identificada. Sintaxe CID-10 e códigos-base CID-11 aceitos; não é validação clínica nem cobertura completa de CID-11. Importações não sobrescrevem entradas manuais.
+- Vários CIDs por atestado, sem multiplicar afastamentos. Código e descrição históricos mantidos por vínculo. Banco migra para esquema 6; backups v3–v5 são migrados.
+- Fonte alternativa de CSV: https://www.wandersonepidemiologista.com/en/cid10 . Baixe CID-10-CATEGORIAS.CSV e CID-10-SUBCATEGORIAS.CSV; compacte os dois em CID10CSV.zip antes de importar. Fonte externa não validada integralmente neste ambiente.
+- Build Windows continua manual. Testes com dados fictícios.

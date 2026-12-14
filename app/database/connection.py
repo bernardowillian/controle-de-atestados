@@ -113,6 +113,50 @@ def migrate_medical(db):
             VALUES (audit_actor(),'{action}','medicos',{ref}.id); END;""")
     db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=5;\nCOMMIT;")
 
+def migrate_simple_medical(db):
+    """Schema 5 -> 6: keep historical CRM, allow name-only physicians and multiple CIDs."""
+    db.execute("PRAGMA foreign_keys=OFF")
+    try:
+        db.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE medicos_novo (
+                id INTEGER PRIMARY KEY,
+                nome TEXT NOT NULL CHECK(length(trim(nome))>0),
+                crm TEXT,
+                uf TEXT,
+                especialidade TEXT,
+                ativo INTEGER NOT NULL DEFAULT 1 CHECK(ativo IN (0,1)),
+                UNIQUE(uf,crm)
+            );
+            INSERT INTO medicos_novo SELECT * FROM medicos;
+            DROP TABLE medicos;
+            ALTER TABLE medicos_novo RENAME TO medicos;
+            CREATE TRIGGER audit_medicos_insert AFTER INSERT ON medicos
+                BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id) VALUES (audit_actor(),'INSERT','medicos',NEW.id); END;
+            CREATE TRIGGER audit_medicos_update AFTER UPDATE ON medicos
+                BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id) VALUES (audit_actor(),'UPDATE','medicos',NEW.id); END;
+            CREATE TRIGGER audit_medicos_delete AFTER DELETE ON medicos
+                BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id) VALUES (audit_actor(),'DELETE','medicos',OLD.id); END;
+            ALTER TABLE cid_catalogo ADD COLUMN origem TEXT NOT NULL DEFAULT 'importado' CHECK(origem IN ('importado','manual'));
+            CREATE TABLE atestado_cids (
+                atestado_id INTEGER NOT NULL REFERENCES atestados(id),
+                codigo TEXT NOT NULL,
+                descricao TEXT NOT NULL,
+                ordem INTEGER NOT NULL,
+                PRIMARY KEY(atestado_id,codigo)
+            );
+            INSERT INTO atestado_cids SELECT id,cid_codigo,COALESCE(cid_descricao,''),0 FROM atestados WHERE cid_codigo IS NOT NULL;
+            PRAGMA user_version=6;
+        """)
+        if db.execute("PRAGMA foreign_key_check").fetchone():
+            raise RuntimeError("Migração médica contém vínculos inválidos.")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.execute("PRAGMA foreign_keys=ON")
+
 def initialize(path: Path):
     with connect(path) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -147,5 +191,8 @@ def initialize(path: Path):
             version = 4
         if version == 4:
             migrate_medical(db)
-        elif version != 5:
+            version = 5
+        if version == 5:
+            migrate_simple_medical(db)
+        elif version != 6:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")

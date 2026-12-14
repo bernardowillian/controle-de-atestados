@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from app.database.connection import connect
 from app.services.text_rules import normalize_text, normalize_name
-from app.services.cid import format_code
+from app.services.cid import manual_code
 from app.services.dates import count_days, end_date, expected_return
 
 TIPOS = {
@@ -94,9 +94,13 @@ def list_records(path):
             JOIN funcionarios f ON f.id = a.funcionario_id
             ORDER BY a.inicio DESC, a.id DESC
         """)
+        codes=defaultdict(list)
+        for linked in db.execute("SELECT * FROM atestado_cids ORDER BY ordem"):
+            codes[linked["atestado_id"]].append({"codigo":linked["codigo"],"descricao":linked["descricao"]})
         result = []
         for row in rows:
             item = dict(row)
+            item["cids"] = codes[item["id"]]
             if item["afastamento"] is None:
                 item["afastamento"] = int(item["tipo"] not in ("comparecimento", "acompanhamento"))
             item["dias"] = count_days(date.fromisoformat(item["inicio"]), date.fromisoformat(item["termino"])) if item["afastamento"] else 0
@@ -105,7 +109,7 @@ def list_records(path):
         return result
 
 def save_record(path, employee_id, start, end, kind, reason, absence=True,
-                minutes=None, notes="", record_id=None, allow_overlap=False, *, cid_code=None, doctor_id=None):
+                minutes=None, notes="", record_id=None, allow_overlap=False, *, cid_code=None, doctor_id=None, cid_codes=None):
     if type(start) is not date or type(end) is not date:
         raise ValueError("Datas inválidas.")
     if kind not in TIPOS or reason not in MOTIVOS:
@@ -141,16 +145,19 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
             JOIN cargos c ON c.id=f.cargo_id WHERE f.id=?""", (employee_id,)).fetchone()
         if emp is None:
             raise ValueError("Selecione um funcionário.")
-        cid = (None,None)
-        if cid_code:
-            code = format_code(cid_code)
-            if old is not None and old["cid_codigo"] == code:
-                cid = (code,old["cid_descricao"])
+        previous={r["codigo"]:r["descricao"] for r in db.execute("SELECT codigo,descricao FROM atestado_cids WHERE atestado_id=?",(record_id,))} if old else {}
+        requested=cid_codes if cid_codes is not None else ([cid_code] if cid_code else [])
+        linked=[]
+        for code in dict.fromkeys(manual_code(x) for x in requested):
+            if code in previous:
+                description=previous[code]
             else:
-                found = db.execute("SELECT descricao FROM cid_catalogo WHERE codigo=?",(code,)).fetchone()
+                found=db.execute("SELECT descricao FROM cid_catalogo WHERE codigo=?",(code,)).fetchone()
                 if not found:
-                    raise ValueError("Selecione um CID do dicionário.")
-                cid = (code,found["descricao"])
+                    raise ValueError("Selecione ou cadastre o CID no dicionário.")
+                description=found["descricao"]
+            linked.append((code,description))
+        cid=linked[0] if linked else (None,None)
         doctor = (None,None,None,None)
         if doctor_id is not None:
             if old is not None and old["medico_id"] == doctor_id:
@@ -170,12 +177,15 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
                 raise OverlapError([r["id"] for r in conflicts])
         values = (start.isoformat(), end.isoformat(), kind, reason, normalize_text(notes) or None, int(absence), minutes, *cid, *doctor)
         if old is None:
-            return db.execute("""INSERT INTO atestados(funcionario_id,unidade_historica,cargo_historico,
+            record_id = db.execute("""INSERT INTO atestados(funcionario_id,unidade_historica,cargo_historico,
                 inicio,termino,tipo,motivo,observacoes,afastamento,minutos,
                 cid_codigo,cid_descricao,medico_id,medico_nome,medico_crm,medico_uf)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (employee_id, normalize_name(emp["unidade"]), normalize_name(emp["cargo"]), *values)).lastrowid
-        db.execute("""UPDATE atestados SET inicio=?,termino=?,tipo=?,motivo=?,observacoes=?,
+        else:
+            db.execute("""UPDATE atestados SET inicio=?,termino=?,tipo=?,motivo=?,observacoes=?,
             afastamento=?,minutos=?,cid_codigo=?,cid_descricao=?,medico_id=?,medico_nome=?,medico_crm=?,medico_uf=? WHERE id=?""", (*values, record_id))
+        db.execute("DELETE FROM atestado_cids WHERE atestado_id=?",(record_id,))
+        db.executemany("INSERT INTO atestado_cids(atestado_id,codigo,descricao,ordem) VALUES (?,?,?,?)",((record_id,code,desc,index) for index,(code,desc) in enumerate(linked)))
         return record_id
 
 def monthly_days(path, today=None):

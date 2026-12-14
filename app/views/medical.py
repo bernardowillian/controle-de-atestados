@@ -4,8 +4,8 @@ import webbrowser
 from tkinter import StringVar, messagebox, filedialog
 import customtkinter as ctk
 from app.theme import COLORS as C, FONT
-from app.services.cid import SOURCE_URL, catalog_count, import_catalog, search_cid
-from app.services.medicos import UFS, list_doctors, save_doctor, doctor_label
+from app.services.cid import SOURCE_URL, ALTERNATIVE_URL, catalog_count, import_catalog, search_cid, save_manual_cid
+from app.services.medicos import HomonymError, list_doctors, save_doctor, doctor_label
 from app.services.text_rules import search_key
 from app.views.form_fields import field_label, required_hint
 from app.views.report_widgets import DataTable
@@ -43,12 +43,12 @@ def choose_cid(master,path):
     win.grid_rowconfigure(3,weight=1)
     result=[]
     ctk.CTkLabel(win,text="Dicionário CID-10",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,0))
-    ctk.CTkLabel(win,text="DATASUS • versão 2008 • selecione somente o CID informado no documento; não atribua diagnóstico.",
+    ctk.CTkLabel(win,text="CID-10 importado / códigos manuais • registre apenas o CID do documento. Não atribua diagnóstico.",
                  wraplength=740,justify="left").grid(row=1,column=0,sticky="w",padx=16,pady=4)
     query=StringVar(master=win)
     field=ctk.CTkEntry(win,textvariable=query,placeholder_text="Pesquisar código ou condição")
     field.grid(row=2,column=0,sticky="ew",padx=16,pady=4)
-    table=DataTable(win,["CID","Descrição"],[100,640],height=12)
+    table=DataTable(win,["CID","Descrição","Origem"],[90,520,110],height=12)
     table.grid(row=3,column=0,sticky="nsew",padx=16,pady=4)
     detail=ctk.CTkLabel(win,text="",wraplength=730,justify="left",anchor="w")
     detail.grid(row=4,column=0,sticky="ew",padx=16)
@@ -59,10 +59,10 @@ def choose_cid(master,path):
         found,total=search_cid(path,query.get())
         rows.clear()
         rows.update((r["codigo"],r) for r in found)
-        table.populate((r["codigo"],(r["codigo"],r["descricao"])) for r in found)
+        table.populate((r["codigo"],(r["codigo"],r["descricao"],r["origem"])) for r in found)
         count=catalog_count(path)
         detail.configure(text=(f"{total} resultado(s) • exibindo até 200 de {count} códigos" if count else
-            "Dicionário ainda não importado. Baixe o ZIP oficial e clique em Importar tabela."))
+            "Dicionário vazio. Importe a tabela ou cadastre um CID manualmente."))
     def selected(_=None):
         keys=table.tree.selection()
         if keys and keys[0] in rows:
@@ -86,10 +86,35 @@ def choose_cid(master,path):
             return
         refresh()
         messagebox.showinfo("CID",f"{count} códigos importados. Consulta disponível offline.",parent=win)
-    ctk.CTkButton(footer,text="Selecionar CID",command=confirm,fg_color=C["primary"]).pack(side="left",padx=(0,6))
-    ctk.CTkButton(footer,text="Importar tabela",command=import_zip,fg_color=C["primary"]).pack(side="left",padx=6)
-    ctk.CTkButton(footer,text="Baixar tabela",command=lambda:webbrowser.open(SOURCE_URL),fg_color=C["muted"]).pack(side="left",padx=6)
-    ctk.CTkButton(footer,text="Cancelar",command=win.destroy,fg_color=C["muted"]).pack(side="right")
+    def manual():
+        dialog=modal(win,"Gaúcha | Cadastrar CID manualmente",500,360)
+        field_label(dialog,"Código conforme documento",True).pack(anchor="w",padx=16,pady=(12,2))
+        code=ctk.CTkEntry(dialog)
+        code.pack(fill="x",padx=16)
+        code.insert(0,query.get())
+        field_label(dialog,"Descrição conferida na fonte",True).pack(anchor="w",padx=16,pady=(12,2))
+        description=ctk.CTkTextbox(dialog,height=80)
+        description.pack(fill="x",padx=16)
+        ctk.CTkLabel(dialog,text="Cadastro manual, não validado pelo catálogo oficial.",wraplength=450,text_color=C["danger"]).pack(pady=8)
+        def save():
+            try:
+                key=save_manual_cid(path,code.get(),description.get("1.0","end-1c"))
+            except (ValueError,sqlite3.Error) as exc:
+                messagebox.showwarning("CID",str(exc),parent=dialog)
+                return
+            dialog.destroy()
+            query.set(key)
+            if table.tree.exists(key):
+                table.tree.selection_set(key)
+                table.tree.see(key)
+        ctk.CTkButton(dialog,text="Salvar CID",command=save,fg_color=C["primary"]).pack(pady=4)
+        ctk.CTkButton(dialog,text="Cancelar",command=dialog.destroy,fg_color=C["muted"]).pack(pady=4)
+        wait_modal(win,dialog)
+    ctk.CTkButton(footer,text="Cadastrar CID",command=manual,width=105,fg_color=C["primary"]).pack(side="left",padx=(0,4))
+    ctk.CTkButton(footer,text="Selecionar CID",width=110,command=confirm,fg_color=C["primary"]).pack(side="left",padx=(0,6))
+    ctk.CTkButton(footer,text="Importar tabela",width=105,command=import_zip,fg_color=C["primary"]).pack(side="left",padx=6)
+    ctk.CTkButton(footer,text="Fonte alternativa",width=110,command=lambda:webbrowser.open(ALTERNATIVE_URL),fg_color=C["muted"]).pack(side="left",padx=6)
+    ctk.CTkButton(footer,text="Cancelar",width=80,command=win.destroy,fg_color=C["muted"]).pack(side="right")
     table.tree.bind("<<TreeviewSelect>>",selected)
     table.tree.bind("<Double-1>",confirm)
     # StringVar also catches clipboard edits, without requiring a key event.
@@ -108,44 +133,60 @@ class DoctorForm(ctk.CTkFrame):
         self.selected=None
         self.grid_columnconfigure(1,weight=1)
         required_hint(self).grid(row=0,column=0,columnspan=2,sticky="w",padx=12,pady=6)
-        self.fields={}
-        for i,(key,label,required) in enumerate((("nome","Nome do médico",True),("crm","CRM",True),
-                 ("uf","UF do CRM",True),("especialidade","Especialidade (opcional)",False)),1):
-            field_label(self,label,required).grid(row=i,column=0,sticky="w",padx=12,pady=5)
-            widget=ctk.CTkComboBox(self,values=UFS,state="readonly") if key=="uf" else ctk.CTkEntry(self)
-            widget.grid(row=i,column=1,sticky="ew",padx=12,pady=5)
-            self.fields[key]=widget
+        field_label(self,"Nome do médico",True).grid(row=1,column=0,sticky="w",padx=12,pady=5)
+        self.name=ctk.CTkEntry(self)
+        self.name.grid(row=1,column=1,sticky="ew",padx=12,pady=5)
         self.active=ctk.CTkCheckBox(self,text="Ativo",fg_color=C["primary"])
-        self.active.grid(row=5,column=0,columnspan=2,sticky="w",padx=12,pady=6)
+        self.active.grid(row=2,column=0,columnspan=2,sticky="w",padx=12,pady=6)
         actions=ctk.CTkFrame(self,fg_color="transparent")
-        actions.grid(row=6,column=0,columnspan=2,sticky="w",padx=12,pady=8)
+        actions.grid(row=3,column=0,columnspan=2,sticky="w",padx=12,pady=8)
         ctk.CTkButton(actions,text="Salvar médico",command=self.save,fg_color=C["primary"]).pack(side="left",padx=(0,6))
         ctk.CTkButton(actions,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
         self.clear()
 
     def clear(self):
         self.selected=None
-        for key,widget in self.fields.items():
-            if key=="uf":
-                widget.set("MG")
-            else:
-                widget.delete(0,"end")
+        self.name.delete(0,"end")
         self.active.select()
 
     def load(self,row):
         self.selected=row["id"]
-        for key,widget in self.fields.items():
-            if key=="uf":
-                widget.set(row[key])
-            else:
-                widget.delete(0,"end")
-                widget.insert(0,row[key] or "")
+        self.name.delete(0,"end")
+        self.name.insert(0,row["nome"])
         self.active.select() if row["ativo"] else self.active.deselect()
+
+    def choose_homonym(self,rows):
+        win=modal(self,"Gaúcha | Nome já cadastrado",520,300)
+        ctk.CTkLabel(win,text="Já existe médico com este nome. Escolha um cadastro ou confirme outro profissional.",
+                     wraplength=460,justify="left").pack(padx=12,pady=12)
+        labels={doctor_label(r):r for r in rows}
+        combo=ctk.CTkComboBox(win,values=list(labels),state="readonly",width=450)
+        combo.pack(padx=12,pady=8)
+        combo.set(next(iter(labels)))
+        result=[]
+        def choose(value):
+            result.append(value)
+            win.destroy()
+        ctk.CTkButton(win,text="Usar cadastro existente",command=lambda:choose(labels[combo.get()]),fg_color=C["primary"]).pack(pady=4)
+        ctk.CTkButton(win,text="É outro profissional",command=lambda:choose(True),fg_color=C["accent"],text_color=C["text"]).pack(pady=4)
+        ctk.CTkButton(win,text="Cancelar",command=win.destroy,fg_color=C["muted"]).pack(pady=4)
+        wait_modal(self,win)
+        return result[0] if result else None
 
     def save(self):
         try:
-            key=save_doctor(self.path,*(self.fields[k].get() for k in ("nome","crm","uf","especialidade")),
-                            bool(self.active.get()),self.selected)
+            try:
+                key=save_doctor(self.path,self.name.get(),bool(self.active.get()),self.selected)
+            except HomonymError as exc:
+                choice=self.choose_homonym(exc.rows)
+                if choice is None:
+                    return
+                if choice is not True:
+                    self.load(choice)
+                    if self.on_saved is not None:
+                        self.on_saved(choice)
+                    return
+                key=save_doctor(self.path,self.name.get(),bool(self.active.get()),self.selected,allow_homonym=True)
         except (ValueError,sqlite3.Error) as exc:
             messagebox.showwarning("Médicos",str(exc),parent=self)
             return
@@ -161,10 +202,10 @@ class DoctorsView(ctk.CTkFrame):
         self.grid_columnconfigure(0,weight=1)
         self.form=DoctorForm(self,path,self.saved)
         self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
-        self.search=ctk.CTkEntry(self,placeholder_text="Buscar nome, CRM, UF ou especialidade")
+        self.search=ctk.CTkEntry(self,placeholder_text="Buscar nome do médico ou identificador")
         self.search.grid(row=1,column=0,sticky="ew",pady=4)
         self.search.bind("<KeyRelease>",lambda _:self.refresh())
-        self.table=DataTable(self,["Nome","CRM","UF","Especialidade","Situação"],[235,110,65,170,100],height=10)
+        self.table=DataTable(self,["Nome","Identificador","Situação"],[360,110,100],height=10)
         self.table.grid(row=2,column=0,sticky="ew")
         self.table.tree.bind("<<TreeviewSelect>>",self.select)
         self.refresh()
@@ -172,9 +213,9 @@ class DoctorsView(ctk.CTkFrame):
     def refresh(self):
         q=search_key(self.search.get())
         self.rows=list_doctors(self.path)
-        self.table.populate((r["id"],(r["nome"],r["crm"],r["uf"],r["especialidade"] or "",
+        self.table.populate((r["id"],(r["nome"],f'#{r["id"]}',
              "Ativo" if r["ativo"] else "Inativo")) for r in self.rows if not q or q in
-             search_key(doctor_label(r)+" "+(r["especialidade"] or "")))
+             search_key(doctor_label(r)))
 
     def select(self,_=None):
         keys=self.table.tree.selection()
@@ -192,7 +233,7 @@ class DoctorsView(ctk.CTkFrame):
         self.refresh()
 
 def new_doctor(master,path):
-    win=modal(master,"Gaúcha | Cadastrar médico",540,390)
+    win=modal(master,"Gaúcha | Cadastrar médico",540,250)
     result=[]
     def saved(row):
         result[:] = [row]

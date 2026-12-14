@@ -8,6 +8,7 @@ from app.database.connection import connect
 from app.services.text_rules import normalize_text, search_key
 
 SOURCE_URL = "https://www2.datasus.gov.br/cid10/V2008/downloads/CID10CSV.zip"
+ALTERNATIVE_URL = "https://www.wandersonepidemiologista.com/en/cid10"
 MAX_ARCHIVE = 8 * 1024 * 1024
 MAX_CSV = 16 * 1024 * 1024
 
@@ -71,10 +72,34 @@ def import_catalog(path,source):
     rows=read_archive(source)
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
-        db.execute("DELETE FROM cid_catalogo")
-        db.executemany("INSERT INTO cid_catalogo(codigo,descricao) VALUES (?,?)",rows.items())
+        db.executemany("""INSERT INTO cid_catalogo(codigo,descricao,origem) VALUES (?,?,'importado')
+            ON CONFLICT(codigo) DO UPDATE SET descricao=excluded.descricao,origem='importado'
+            WHERE cid_catalogo.origem='importado'""",rows.items())
         db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_importado','cid_catalogo')")
     return len(rows)
+
+def manual_code(value):
+    """Recognize CID-10 format and basic CID-11 stem syntax; not clinical validation."""
+    raw=normalize_text(value)
+    try:
+        return format_code(raw)
+    except ValueError:
+        if re.fullmatch(r"[0-9A-Z][A-Z][0-9][0-9A-Z](?:\.[0-9A-Z]{1,2})?",raw):
+            return raw
+        raise ValueError("Informe o código CID-10 ou CID-11 como consta no documento.") from None
+
+def save_manual_cid(path,code,description):
+    code=manual_code(code)
+    description=normalize_text(description)
+    if not description or len(description)>1000:
+        raise ValueError("Informe uma descrição de até 1000 caracteres, conferida na fonte.")
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM cid_catalogo WHERE codigo=?",(code,)).fetchone():
+            raise ValueError("Código já cadastrado. Pesquise e selecione o existente.")
+        db.execute("INSERT INTO cid_catalogo(codigo,descricao,origem) VALUES (?,?,'manual')",(code,description))
+        db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_manual','cid_catalogo')")
+    return code
 
 def catalog_count(path):
     with connect(path) as db:
@@ -85,7 +110,7 @@ def search_cid(path,query="",limit=200):
     terms=q.split()
     code=q.replace(".","")
     with connect(path) as db:
-        rows=db.execute("SELECT codigo,descricao FROM cid_catalogo ORDER BY codigo").fetchall()
+        rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo").fetchall()
     matches=[]
     for row in rows:
         k=row["codigo"].replace(".","")
