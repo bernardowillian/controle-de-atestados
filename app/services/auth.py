@@ -17,6 +17,10 @@ def validate_password(password):
     if not 12 <= len(password) <= 256 or not password.strip():
         raise ValueError("Use uma senha de 12 a 256 caracteres.")
 
+def validate_pin(password):
+    if len(password) != 6 or not password.isascii() or not password.isdecimal():
+        raise ValueError("Informe uma senha de exatamente 6 dígitos numéricos.")
+
 def _initialize(path):
     with connect(account_path(path)) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS conta (
@@ -34,7 +38,7 @@ def create_account(path,username,password):
     username = username.strip()
     if not 3 <= len(username) <= 80 or not username.isprintable():
         raise ValueError("Informe um usuário de 3 a 80 caracteres.")
-    validate_password(password)
+    validate_pin(password)
     _initialize(path)
     salt = secrets.token_bytes(16)
     digest = _hash(password,salt)
@@ -65,7 +69,7 @@ def authenticate(path,username,password,now=None):
     return None
 
 def change_password(path,username,old,new):
-    validate_password(new)
+    validate_pin(new)
     if not authenticate(path,username,old):
         raise ValueError("Senha atual incorreta.")
     salt = secrets.token_bytes(16)

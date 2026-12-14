@@ -17,22 +17,22 @@ def path(tmp_path):
 def test_authentication(path):
     with pytest.raises(ValueError):
         create_account(path,"teste","curta")
-    create_account(path,"teste","senha ficticia 123")
-    assert authenticate(path,"TESTE","senha ficticia 123")=="teste"
+    create_account(path,"teste","083619")
+    assert authenticate(path,"TESTE","083619")=="teste"
     assert authenticate(path,"teste","incorreta") is None
-    change_password(path,"teste","senha ficticia 123","nova senha ficticia")
-    assert authenticate(path,"teste","nova senha ficticia")=="teste"
+    change_password(path,"teste","083619","927405")
+    assert authenticate(path,"teste","927405")=="teste"
     with connect(account_path(path)) as db:
         row=db.execute("SELECT salt,hash FROM conta").fetchone()
         assert len(row["salt"])==16 and len(row["hash"])==32
 
 def test_lockout(path):
-    create_account(path,"teste","senha ficticia 123")
+    create_account(path,"teste","083619")
     for _ in range(5):
         assert authenticate(path,"teste","incorreta",now=1000) is None
     with pytest.raises(ValueError):
-        authenticate(path,"teste","senha ficticia 123",now=1001)
-    assert authenticate(path,"teste","senha ficticia 123",now=1301)=="teste"
+        authenticate(path,"teste","083619",now=1001)
+    assert authenticate(path,"teste","083619",now=1301)=="teste"
 
 def test_audit(path):
     token=actor.set("operador teste")
@@ -46,7 +46,7 @@ def test_audit(path):
         ("operador teste","UPDATE",key),("operador teste","INSERT",key)]
 
 def test_backup_restore(path,tmp_path):
-    create_account(path,"teste","senha ficticia 123")
+    create_account(path,"teste","083619")
     save_catalog(path,"unidades","Unidade original")
     backup=tmp_path/"copia.sstbackup"
     create_backup(path,backup,"senha backup ficticia")
@@ -58,7 +58,7 @@ def test_backup_restore(path,tmp_path):
     previous=restore_backup(path,backup,"senha backup ficticia")
     assert previous.exists()
     assert len(list_catalog(path,"unidades"))==1
-    assert authenticate(path,"teste","senha ficticia 123")=="teste"
+    assert authenticate(path,"teste","083619")=="teste"
     assert recent(path)[0]["acao"]=="backup_restaurado"
 
 def test_tampered_backup(path,tmp_path):
@@ -69,3 +69,26 @@ def test_tampered_backup(path,tmp_path):
     dest.write_bytes(raw)
     with pytest.raises(ValueError):
         restore_backup(path,dest,"senha backup ficticia")
+
+
+@pytest.mark.parametrize("pin", ["12345","1234567","12345a","１２３４５６","123 45","senha ficticia"])
+def test_pin_invalid(pin):
+    from app.services.auth import validate_pin
+    with pytest.raises(ValueError):
+        validate_pin(pin)
+
+def test_backup_rejects_short_pin(path,tmp_path):
+    with pytest.raises(ValueError):
+        create_backup(path,tmp_path/"copia.sstbackup","083619")
+
+def test_existing_password_remains_valid(path):
+    from app.services.auth import _initialize, _hash
+    import secrets
+    _initialize(path)
+    salt = secrets.token_bytes(16)
+    with connect(account_path(path)) as db:
+        db.execute("INSERT INTO conta(id,usuario,salt,hash) VALUES (1,?,?,?)",
+                   ("teste",salt,_hash("senha antiga ficticia",salt)))
+    assert authenticate(path,"teste","senha antiga ficticia")=="teste"
+    change_password(path,"teste","senha antiga ficticia","083619")
+    assert authenticate(path,"teste","083619")=="teste"

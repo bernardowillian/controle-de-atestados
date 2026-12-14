@@ -23,7 +23,7 @@ def login(root,path):
                  font=(FONT,18,"bold")).pack(pady=(0,10))
     user = ctk.CTkEntry(dialog,placeholder_text="Usuário",width=320,height=36)
     user.pack(pady=5)
-    password = ctk.CTkEntry(dialog,placeholder_text="Senha (mín. 12 caracteres)",show="*",width=320,height=36)
+    password = ctk.CTkEntry(dialog,placeholder_text="Senha (6 dígitos)" if first else "Senha",show="*",width=320,height=36)
     password.pack(pady=5)
     confirmation = None
     if first:
@@ -72,7 +72,7 @@ class SecurityView(ctk.CTkFrame):
         form.grid(row=0,column=0,sticky="ew",pady=(0,12))
         ctk.CTkLabel(form,text=f"Conta local: {actor.get()}",font=(FONT,17,"bold")).pack(anchor="w",padx=14,pady=8)
         self.fields = []
-        for label in ("Senha atual","Nova senha (mín. 12 caracteres)","Confirmar nova senha"):
+        for label in ("Senha atual","Nova senha (6 dígitos)","Confirmar nova senha"):
             field = ctk.CTkEntry(form,placeholder_text=label,show="*",width=330,height=35)
             field.pack(anchor="w",padx=14,pady=4)
             self.fields.append(field)

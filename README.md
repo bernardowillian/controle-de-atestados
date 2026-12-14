@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.5.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.5.1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups criptografados, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -95,6 +95,13 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Backup manual criptografado e autenticado com Fernet e chave derivada por scrypt; senha exclusiva de pelo menos 12 caracteres. A conta local e anexos externos não são incluídos. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia criptografada anterior automaticamente. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
 - A migração 2 para 3 cria auditoria e mantém cadastros. Antes de atualizar, feche o aplicativo e copie o banco fictício. Instale as novas dependências.
 - Banco operacional e exportações continuam sem criptografia própria. Antes de dados reais, exigir conta Windows individual, permissões de arquivo, proteção do disco e dos backups externos, bloqueio de sessão e política de retenção. Backup automático periódico e anexos ainda pendentes.
+
+## Senha numérica de acesso (0.5.1)
+
+- Novas contas e alterações de senha exigem exatamente seis dígitos ASCII, incluindo zeros à esquerda. Não há PIN padrão.
+- Contas existentes mantêm a senha anterior até que seja alterada em Configurações. O bloqueio de cinco minutos após cinco erros permanece.
+- A senha de backup continua independente e exige de 12 a 256 caracteres.
+- PIN de seis dígitos é uma opção provisória de desenvolvimento e não protege contra ataque offline ao arquivo de credenciais. Reavaliar antes da produção.
 
 ## Privacidade
 
