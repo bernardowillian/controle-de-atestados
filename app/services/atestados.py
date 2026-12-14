@@ -1,5 +1,6 @@
 """Registro local e regras de afastamento. Sem dependência da interface."""
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from app.database.connection import connect
@@ -33,6 +34,22 @@ def parse_date(value):
 
 def format_date(value):
     return date.fromisoformat(value).strftime("%d/%m/%Y")
+
+def infer_period_mode(value, mode):
+    """A slash signals a date when the user is typing in days mode."""
+    return "termino" if mode == "dias" and "/" in value else mode
+
+def matching_employees(employees, query):
+    def normalized(value):
+        return "".join(c for c in unicodedata.normalize("NFKD", value.casefold())
+                       if not unicodedata.combining(c))
+    q = " ".join(normalized(query).split())
+    if not q:
+        return list(employees)
+    if re.fullmatch(r"[0-9.\-\s]+", q):
+        digits = re.sub(r"[^0-9]", "", q)
+        return [e for e in employees if digits and digits in e["cpf"]]
+    return [e for e in employees if q in normalized(e["nome"])]
 
 def period(start, value, mode, absence=True):
     start = parse_date(start)

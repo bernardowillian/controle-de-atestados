@@ -1,3 +1,4 @@
+import sys
 import customtkinter as ctk
 from tkinter import messagebox
 from app import __version__
@@ -52,7 +53,22 @@ class MainWindow(ctk.CTk):
         self.content = ctk.CTkScrollableFrame(self, fg_color=C["background"], corner_radius=0)
         self.content.grid(row=0, column=1, sticky="nsew", padx=18, pady=16)
         self.content.grid_columnconfigure((0, 1), weight=1)
+        if sys.platform.startswith("linux"):
+            self.bind("<Button-4>", self.linux_page_wheel, add="+")
+            self.bind("<Button-5>", self.linux_page_wheel, add="+")
         self.navigate("Visão geral")
+
+    def linux_page_wheel(self, event):
+        # Linux/X11 often reports wheel movement as buttons 4 and 5.
+        widget = event.widget
+        if not str(widget).startswith(str(self.content) + ".") and widget is not self.content:
+            return
+        if widget.winfo_class() in ("Treeview", "Listbox", "Text"):
+            return  # Native scrollable controls retain their own wheel behavior.
+        canvas = getattr(self.content, "_parent_canvas", None)
+        if canvas is not None:
+            canvas.yview_scroll(-1 if event.num == 4 else 1, "units")
+            return "break"
 
     def navigate(self, name):
         for label, button in self.buttons.items():
@@ -62,6 +78,9 @@ class MainWindow(ctk.CTk):
                              text_color=C["text"] if selected else C["sidebar_text"])
         for child in self.content.winfo_children():
             child.destroy()
+        canvas = getattr(self.content, "_parent_canvas", None)
+        if canvas is not None:
+            canvas.yview_moveto(0)
         ctk.CTkLabel(self.content, text=name, font=(FONT, 28, "bold"),
                      text_color=C["text"]).grid(row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(8, 4))
         ctk.CTkLabel(self.content, text="AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.",

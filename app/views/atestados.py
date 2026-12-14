@@ -2,10 +2,11 @@
 import sqlite3
 from datetime import date
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, Listbox, StringVar
 from app.services.cadastros import list_employees, format_cpf
 from app.services.atestados import (TIPOS, MOTIVOS, period, format_date,
-                                    list_records, save_record, OverlapError)
+                                    list_records, save_record, OverlapError,
+                                    matching_employees, infer_period_mode)
 from app.theme import COLORS as C, FONT
 
 class AtestadosView(ctk.CTkFrame):
@@ -16,25 +17,54 @@ class AtestadosView(ctk.CTkFrame):
         self.employees = list_employees(path)
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.grid(row=0, column=0, sticky="ew", pady=(0,10))
+        self.form_button = ctk.CTkButton(toolbar, text="Formulário", command=self.show_form,
+                                         fg_color=C["primary"], hover_color=C["primary_hover"])
+        self.form_button.pack(side="left", padx=(0,8))
+        self.history_button = ctk.CTkButton(toolbar, text="Histórico de atestados", command=self.show_history,
+                                            fg_color=C["primary"], hover_color=C["primary_hover"])
+        self.history_button.pack(side="left")
         self.form = ctk.CTkFrame(self, fg_color=C["surface"], border_width=1, border_color=C["border"])
-        self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        self.form.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         self.form.grid_columnconfigure(1, weight=1)
         self.form.grid_columnconfigure(3, weight=1)
         self.heading = ctk.CTkLabel(self.form, text="Novo atestado", font=(FONT, 17, "bold"))
         self.heading.grid(row=0, column=0, columnspan=4, sticky="w", padx=12, pady=(12,6))
         self.employee_search = self.entry("Buscar funcionário", 1, 0)
-        self.employee_search.bind("<KeyRelease>", lambda _: self.filter_employees())
+        self.employee_query = StringVar(master=self)
+        self.employee_search.configure(textvariable=self.employee_query)
         self.employee = self.combo("Funcionário", 1, 2, [""], self.employee_changed)
-        self.lot = ctk.CTkLabel(self.form, text="", text_color=C["muted"], wraplength=600, justify="left")
-        self.lot.grid(row=2, column=0, columnspan=4, sticky="w", padx=12)
+        self.lot = ctk.CTkLabel(self.form, text="", text_color=C["muted"], wraplength=320, justify="left")
+        self.lot.grid(row=2, column=0, columnspan=2, sticky="nw", padx=12)
+        self.result_frame = ctk.CTkFrame(self.form, fg_color=C["surface"])
+        self.result_frame.grid(row=2, column=2, columnspan=2, sticky="ew", padx=(12,14), pady=(0,5))
+        self.result_frame.grid_columnconfigure(0, weight=1)
+        self.result_caption = ctk.CTkLabel(self.result_frame, text="Resultados da busca • clique para selecionar",
+                                            text_color=C["muted"], anchor="w")
+        self.result_caption.grid(row=0, column=0, columnspan=2, sticky="ew")
+        self.result_list = Listbox(self.result_frame, height=3, exportselection=False,
+                                   font=(FONT, 10), bg=C["surface"], fg=C["text"],
+                                   selectbackground=C["primary"], selectforeground="#FFFFFF",
+                                   highlightthickness=1, highlightbackground=C["border"], relief="flat")
+        self.result_list.grid(row=1, column=0, sticky="ew")
+        result_scroll = ttk.Scrollbar(self.result_frame, orient="vertical", command=self.result_list.yview)
+        result_scroll.grid(row=1, column=1, sticky="ns")
+        self.result_list.configure(yscrollcommand=result_scroll.set)
+        self.result_list.bind("<<ListboxSelect>>", self.choose_result)
+        self.employee_search.bind("<Return>", self.choose_unique_result)
+        self.employee_results = []
         self.kind = self.combo("Tipo", 3, 0, list(TIPOS.values()), self.kind_changed)
         self.reason = self.combo("Motivo", 3, 2, list(MOTIVOS.values()))
         self.absence = ctk.CTkCheckBox(self.form, text="Gera afastamento em dias", command=self.mode_changed,
                                         fg_color=C["primary"], hover_color=C["primary_hover"])
         self.absence.grid(row=4, column=0, columnspan=4, sticky="w", padx=12, pady=6)
         self.start = self.entry("Início (DD/MM/AAAA)", 5, 0)
-        self.mode = self.combo("Calcular por", 5, 2, ["Quantidade de dias", "Data de término"], self.mode_changed)
-        self.value = self.entry("Dias ou término", 6, 0)
+        self.mode = self.combo("Calcular por", 5, 2, ["Quantidade de dias", "Data de término"], self.calculation_mode_changed)
+        self.value_label = ctk.CTkLabel(self.form, text="Quantidade de dias")
+        self.value_label.grid(row=6, column=0, padx=(12,6), pady=4, sticky="w")
+        self.value = ctk.CTkEntry(self.form, height=33)
+        self.value.grid(row=6, column=1, padx=(0,12), pady=4, sticky="ew")
         self.minutes = self.entry("Minutos (opcional)", 6, 2)
         self.start.bind("<KeyRelease>", lambda _: self.preview())
         self.value.bind("<KeyRelease>", lambda _: self.preview())
@@ -48,15 +78,16 @@ class AtestadosView(ctk.CTkFrame):
         ctk.CTkButton(actions, text="Salvar atestado", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
         ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
         self.search = ctk.CTkEntry(self, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
-        self.search.grid(row=1, column=0, sticky="ew", pady=4)
+        self.search.grid(row=2, column=0, sticky="ew", pady=4)
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
         self.info = ctk.CTkLabel(self, text="", text_color=C["muted"])
-        self.info.grid(row=2, column=0, sticky="w")
+        self.info.grid(row=3, column=0, sticky="w")
         area = ctk.CTkFrame(self, fg_color=C["surface"])
-        area.grid(row=3, column=0, sticky="ew")
+        area.grid(row=4, column=0, sticky="ew")
+        self.history_area = area
         area.grid_columnconfigure(0, weight=1)
         columns = ("nome","cpf","unidade","cargo","inicio","termino","dias","tipo","motivo","situacao")
-        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=9)
+        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=13)
         titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação")
         widths = (170,125,140,130,105,105,60,180,190,120)
         for key, title, width in zip(columns, titles, widths):
@@ -69,8 +100,48 @@ class AtestadosView(ctk.CTkFrame):
         x.grid(row=1, column=0, sticky="ew")
         self.table.configure(yscrollcommand=y.set, xscrollcommand=x.set)
         self.table.bind("<<TreeviewSelect>>", self.select)
+        for sequence in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
+            self.table.bind(sequence, self.table_wheel)
+        for sequence in ("<Shift-Button-4>", "<Shift-Button-5>", "<Shift-MouseWheel>"):
+            self.table.bind(sequence, lambda event: self.table_wheel(event, horizontal=True))
+        self.employee_trace = self.employee_query.trace_add("write", lambda *_: self.filter_employees())
         self.refresh()
         self.clear()
+        self.show_form()
+
+    def destroy(self):
+        self.employee_query.trace_remove("write", self.employee_trace)
+        super().destroy()
+
+    def scroll_to_top(self):
+        # CustomTkinter 5.2.2 exposes the canvas as a private attribute.
+        canvas = getattr(self.master, "_parent_canvas", None)
+        if canvas is not None:
+            canvas.yview_moveto(0)
+
+    def show_form(self):
+        self.search.grid_remove()
+        self.info.grid_remove()
+        self.history_area.grid_remove()
+        self.form.grid()
+        self.form_button.configure(fg_color=C["accent"], text_color=C["text"])
+        self.history_button.configure(fg_color=C["primary"], text_color="#FFFFFF")
+        self.scroll_to_top()
+
+    def show_history(self):
+        self.form.grid_remove()
+        self.search.grid()
+        self.info.grid()
+        self.history_area.grid()
+        self.form_button.configure(fg_color=C["primary"], text_color="#FFFFFF")
+        self.history_button.configure(fg_color=C["accent"], text_color=C["text"])
+        self.scroll_to_top()
+
+    def table_wheel(self, event, horizontal=False):
+        direction = -1 if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0 else 1
+        scroll = self.table.xview_scroll if horizontal else self.table.yview_scroll
+        scroll(direction, "units")
+        return "break"
 
     def entry(self, label, row, col):
         ctk.CTkLabel(self.form, text=label).grid(row=row, column=col, padx=(12,6), pady=4, sticky="w")
@@ -95,19 +166,44 @@ class AtestadosView(ctk.CTkFrame):
         return f'{emp["nome"]} | {format_cpf(emp["cpf"])}' + (" (inativo)" if not emp["ativo"] else "")
 
     def filter_employees(self):
-        q = self.employee_search.get().strip().casefold()
-        self.employee_map = {self.employee_label(e): e for e in self.employees
-                             if not q or q in (self.employee_label(e) + " " + e["cpf"]).casefold()}
+        self.employee_results = matching_employees(self.employees, self.employee_search.get())
+        self.employee_map = {self.employee_label(e): e for e in self.employee_results}
         current = self.employee.get()
         self.employee.configure(values=list(self.employee_map) or [""])
         self.employee.set(current if current in self.employee_map else "")
+        self.result_list.configure(state="normal")
+        self.result_list.delete(0, "end")
+        for emp in self.employee_results:
+            self.result_list.insert("end", self.employee_label(emp))
+        self.result_caption.configure(text=f"{len(self.employee_results)} resultado(s) • clique para selecionar" if self.employee_results else "Nenhum funcionário encontrado")
+        if self.selected is not None:
+            self.result_list.configure(state="disabled")
         self.employee_changed()
+
+    def choose_result(self, _event=None):
+        if self.selected is not None:
+            return
+        selection = self.result_list.curselection()
+        if selection:
+            self.employee.set(self.employee_label(self.employee_results[selection[0]]))
+            self.employee_changed()
+
+    def choose_unique_result(self, _event=None):
+        if self.selected is None and len(self.employee_results) == 1:
+            self.employee.set(self.employee_label(self.employee_results[0]))
+            self.employee_changed()
+        return "break"
 
     def employee_changed(self, _=None):
         if self.selected is not None:
             return
         emp = self.employee_map.get(self.employee.get())
-        self.lot.configure(text=f'Unidade: {emp["unidade"]}  |  Cargo: {emp["cargo"]}' if emp else "Cadastre ou selecione um funcionário.")
+        self.result_list.selection_clear(0, "end")
+        if emp:
+            index = next(i for i, item in enumerate(self.employee_results) if item["id"] == emp["id"])
+            self.result_list.selection_set(index)
+            self.result_list.see(index)
+        self.lot.configure(text=f'Unidade: {emp["unidade"]}  |  Cargo: {emp["cargo"]}' if emp else "Selecione um resultado à direita." if self.employee_results else "Cadastre um funcionário ou ajuste a busca.")
 
     def kind_changed(self, _=None):
         if self.kind.get() == TIPOS["comparecimento"]:
@@ -115,6 +211,13 @@ class AtestadosView(ctk.CTkFrame):
             self.absence.configure(state="disabled")
         else:
             self.absence.configure(state="normal")
+        self.mode_changed()
+
+    def calculation_mode_changed(self, _=None):
+        # Uma troca explícita de modo descarta entradas incompatíveis.
+        raw = self.value.get().strip()
+        if (self.mode.get() == "Quantidade de dias" and "/" in raw) or (self.mode.get() == "Data de término" and raw and "/" not in raw):
+            self.set_entry(self.value, "")
         self.mode_changed()
 
     def mode_changed(self, _=None):
@@ -126,7 +229,13 @@ class AtestadosView(ctk.CTkFrame):
 
     def read_period(self):
         mode = "dias" if self.mode.get() == "Quantidade de dias" else "termino"
-        return period(self.start.get(), self.value.get(), mode, bool(self.absence.get()))
+        absence = bool(self.absence.get())
+        if absence:
+            mode = infer_period_mode(self.value.get(), mode)
+            if mode == "termino":
+                self.mode.set("Data de término")
+        self.value_label.configure(text="Data de término" if mode == "termino" else "Quantidade de dias")
+        return period(self.start.get(), self.value.get(), mode, absence)
 
     def preview(self):
         try:
@@ -134,8 +243,9 @@ class AtestadosView(ctk.CTkFrame):
             text = (f"Término: {end:%d/%m/%Y}  |  {days} dia(s) corrido(s)  |  Retorno previsto: {ret:%d/%m/%Y}"
                     if ret else "Sem afastamento em dias • duração opcional em minutos")
         except ValueError as exc:
-            text = str(exc)
-        self.calculation.configure(text=text)
+            self.calculation.configure(text=str(exc), text_color=C["danger"])
+            return
+        self.calculation.configure(text=text, text_color=C["primary"])
 
     def clear(self):
         self.selected = None
@@ -192,6 +302,7 @@ class AtestadosView(ctk.CTkFrame):
         self.employee.set(label)
         self.employee.configure(state="disabled")
         self.employee_search.configure(state="disabled")
+        self.result_list.configure(state="disabled")
         self.lot.configure(text=f'Unidade no registro: {row["unidade_historica"]}  |  Cargo: {row["cargo_historico"]}')
         self.kind.set(TIPOS[row["tipo"]])
         self.reason.set(MOTIVOS[row["motivo"]])
@@ -204,6 +315,7 @@ class AtestadosView(ctk.CTkFrame):
         self.notes.delete("1.0","end")
         self.notes.insert("1.0", row["observacoes"] or "")
         self.kind_changed()
+        self.show_form()
 
     def save(self):
         try:
@@ -234,4 +346,5 @@ class AtestadosView(ctk.CTkFrame):
             return
         self.refresh()
         self.clear()
+        self.show_history()
         messagebox.showinfo("Atestado", "Documento salvo com sucesso.", parent=self)

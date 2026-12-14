@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.3.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.3.1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
 
@@ -56,6 +56,14 @@ Os testes usam pastas temporárias, não o banco local.
 - Telas dos demais módulos identificadas como não implementadas.
 
 Próximas etapas: CAT; relatórios; proteção de dados, backups, homologação e instalador.
+
+## Ajustes de usabilidade (0.3.1)
+
+- Formulário e histórico de atestados separados por botões. Selecionar um documento no histórico abre a edição.
+- Busca de funcionários mostra resultados enquanto se digita, por nome (sem distinguir acentos) ou CPF. Clique em um resultado ou pressione Enter se houver uma única correspondência; nenhum funcionário é salvo sem seleção.
+- O campo de dias identifica a barra de uma data e muda para data de término. Exemplo: 14/12/2026 a 30/03/2027 = 107 dias corridos, retorno previsto 31/03/2027.
+- Tratamento de rolagem Linux/X11 e rolagem da tabela; Shift + roda do mouse para rolagem horizontal da tabela.
+- Sem alteração no esquema SQLite.
 
 ## Privacidade
 

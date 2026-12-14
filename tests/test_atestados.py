@@ -80,3 +80,28 @@ def test_migration(tmp_path):
     assert list_records(p)[0]["afastamento"] == 0
     with connect(p) as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+
+
+def test_next_year_long_period(fixture):
+    from app.services.atestados import infer_period_mode
+    p, u, c, f = fixture
+    mode = infer_period_mode("30/03/2027", "dias")
+    assert mode == "termino"
+    start, end, days, ret = period("14/12/2026", "30/03/2027", mode)
+    assert (days, ret) == (107, date(2027, 3, 31))
+    assert period("14/12/2026", "107", "dias") == (start, end, days, ret)
+    save_record(p, f, start, end, "medico", "doenca_comum")
+    assert list_records(p)[0]["dias"] == 107
+    assert [monthly_days(p, date(y,m,1)) for y,m in ((2026,12),(2027,1),(2027,2),(2027,3))] == [18,31,28,30]
+
+def test_employee_search():
+    from app.services.atestados import matching_employees
+    people = [
+        {"id": 1, "nome": "João Exemplo", "cpf": "00000000191"},
+        {"id": 2, "nome": "Maria Exemplo", "cpf": "00000000272"},
+    ]
+    assert matching_employees(people, "joao") == [people[0]]
+    assert matching_employees(people, "000.000.002-72") == [people[1]]
+    assert matching_employees(people, "Exemplo") == people
+    assert matching_employees(people, "inexistente") == []
+    assert matching_employees(people, "") == people
