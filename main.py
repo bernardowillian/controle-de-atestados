@@ -1,10 +1,24 @@
 import sys
 
 def main():
-    from app.views.main_window import MainWindow
-    app = MainWindow()
-    if app.authenticated:
-        app.mainloop()
+    from app.services.startup_log import log_event, log_path
+    log_event("inicio_executavel")
+    try:
+        from app.views.main_window import MainWindow
+        app = MainWindow()
+        if app.authenticated:
+            app.mainloop()
+        log_event("fim_executavel")
+        return 0
+    except Exception as exc:
+        log_event("falha_inicializacao",exc)
+        text = "Não foi possível iniciar o Gaúcha Controle. Consulte:\n" + str(log_path())
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None,text,"Gaúcha - Controle de Atestados",0x10)
+        else:
+            print(text,file=sys.stderr)
+        return 1
 
 def self_test(destination):
     from pathlib import Path
@@ -22,4 +36,4 @@ def self_test(destination):
 if __name__ == "__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--self-test":
         raise SystemExit(self_test(sys.argv[2]))
-    main()
+    raise SystemExit(main())

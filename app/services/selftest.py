@@ -42,14 +42,5 @@ def run():
         assert attachment_data(path,record,attachment)[1] == pdf.read_bytes()
         info = diagnose(path)
         assert info["integrity"] and info["foreign_keys"] and info["invalid_attachments"] == 0
-        # Load the actual GUI toolkit and theme assets in the frozen runtime.
-        import customtkinter as ctk
-        from app.theme import COLORS
-        ctk.set_appearance_mode("light")
-        window = ctk.CTk(fg_color=COLORS["background"])
-        try:
-            window.withdraw()
-            ctk.CTkButton(window,text="Teste fictício").pack()
-            window.update_idletasks()
-        finally:
-            window.destroy()
+        from app.services.gui_smoke import run_login_flow
+        run_login_flow(root/"interface"/"dados"/"controle.db")

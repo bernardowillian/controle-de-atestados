@@ -37,7 +37,7 @@ jobs:
         with:
           name: GauchaControle-Instalador-Windows-x64
           path: |
-            dist/installer/GauchaControle-Setup-1.0.0-rc1-x64.exe
+            dist/installer/GauchaControle-Setup-1.0.0-rc2-x64.exe
             dist/installer/SHA256.txt
             docs/HOMOLOGACAO.md
           if-no-files-found: error

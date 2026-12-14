@@ -2,45 +2,60 @@
 from datetime import datetime
 from pathlib import Path
 import customtkinter as ctk
-from tkinter import messagebox, filedialog
+from tkinter import messagebox, filedialog, StringVar
 from app.theme import COLORS as C, FONT
 from app.services.auth import account_exists, create_account, authenticate, change_password
 from app.services.session import actor
 from app.services.audit import event, recent
 from app.services.backups import create_backup, restore_backup, verify_backup
 from app.services.diagnostics import diagnose
+from app.services.startup_log import log_event
 from app.views.report_widgets import DataTable
 
 def login(root,path):
+    """Show authentication in the actual main window, not a secondary dialog."""
     first = not account_exists(path)
-    dialog = ctk.CTkToplevel(root)
-    dialog.title("Gaúcha | Primeiro acesso" if first else "Gaúcha | Acesso ao sistema")
-    dialog.geometry("440x430" if first else "440x365")
-    dialog.resizable(False,False)
-    dialog.configure(fg_color=C["background"])
+    root.title("Gaúcha | Primeiro acesso" if first else "Gaúcha | Acesso ao sistema")
+    root.minsize(400,340)
+    root.resizable(False,False)
+    width,height = (480,450) if first else (480,390)
+    x = max(0,(root.winfo_screenwidth()-width)//2)
+    y = max(0,(root.winfo_screenheight()-height)//2)
+    root.geometry(f"{width}x{height}+{x}+{y}")
+    panel = ctk.CTkFrame(root,fg_color=C["background"],corner_radius=0)
+    panel.pack(fill="both",expand=True)
+    root.login_panel = panel
+    done = StringVar(master=root,value="pending")
     result = []
-    ctk.CTkLabel(dialog,text="Gaúcha",font=(FONT,32,"bold"),text_color=C["primary"]).pack(pady=(24,4))
-    ctk.CTkLabel(dialog,text="Crie sua conta local" if first else "Controle de Atestados",
+    ctk.CTkLabel(panel,text="Gaúcha",font=(FONT,32,"bold"),text_color=C["primary"]).pack(pady=(20,4))
+    ctk.CTkLabel(panel,text="Crie sua conta local" if first else "Controle de Atestados",
                  font=(FONT,18,"bold")).pack(pady=(0,10))
-    user = ctk.CTkEntry(dialog,placeholder_text="Usuário",width=320,height=36)
+    user = ctk.CTkEntry(panel,placeholder_text="Usuário",width=320,height=36)
     user.pack(pady=5)
-    password = ctk.CTkEntry(dialog,placeholder_text="Senha (6 dígitos)" if first else "Senha",show="*",width=320,height=36)
+    password = ctk.CTkEntry(panel,placeholder_text="Senha (6 dígitos)" if first else "Senha",show="*",width=320,height=36)
     password.pack(pady=5)
     confirmation = None
     if first:
-        confirmation = ctk.CTkEntry(dialog,placeholder_text="Confirme a senha",show="*",width=320,height=36)
+        confirmation = ctk.CTkEntry(panel,placeholder_text="Confirme a senha",show="*",width=320,height=36)
         confirmation.pack(pady=5)
-    info = ctk.CTkLabel(dialog,text="Somente dados fictícios nesta versão.",wraplength=320,text_color=C["danger"])
+    info = ctk.CTkLabel(panel,text="Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
     info.pack(pady=8)
+
+    def cancel():
+        done.set("cancelled")
+
     def submit(_=None):
+        if done.get()!="pending":
+            return
         try:
-            if first:
-                if password.get()!=confirmation.get():
+            if not account_exists(path):
+                if confirmation is None or password.get()!=confirmation.get():
                     raise ValueError("As senhas não coincidem.")
                 create_account(path,user.get(),password.get())
             name = authenticate(path,user.get(),password.get())
             if not name:
                 event(path,"login_falhou")
+                log_event("login_recusado",database=path)
                 raise ValueError("Usuário ou senha incorretos.")
             token = actor.set(name)
             try:
@@ -48,20 +63,38 @@ def login(root,path):
             finally:
                 actor.reset(token)
             result.append(name)
-            dialog.destroy()
+            log_event("login_autorizado",database=path)
+            done.set("accepted")
         except ValueError as exc:
             info.configure(text=str(exc))
-        except Exception:
-            info.configure(text="Falha no acesso local. Feche e tente novamente.")
-    ctk.CTkButton(dialog,text="Criar conta e entrar" if first else "Entrar",command=submit,
+        except Exception as exc:
+            log_event("falha_login",exc,database=path)
+            info.configure(text="Falha no acesso local. Consulte o log de inicialização.")
+
+    panel.user_field = user
+    panel.password_field = password
+    panel.confirmation_field = confirmation
+    panel.info_label = info
+    panel.login_state = done
+    panel.submit = submit
+    panel.cancel = cancel
+    ctk.CTkButton(panel,text="Criar conta e entrar" if first else "Entrar",command=submit,
                   width=320,height=36,fg_color=C["primary"]).pack(pady=8)
-    ctk.CTkButton(dialog,text="Cancelar",command=dialog.destroy,fg_color=C["muted"]).pack(pady=4)
-    dialog.bind("<Return>",submit)
-    dialog.protocol("WM_DELETE_WINDOW",dialog.destroy)
-    dialog.lift()
-    dialog.grab_set()
+    ctk.CTkButton(panel,text="Cancelar",command=cancel,fg_color=C["muted"]).pack(pady=4)
+    binding = root.bind("<Return>",submit,add="+")
+    root.protocol("WM_DELETE_WINDOW",cancel)
+    root.deiconify()
+    root.update_idletasks()
+    root.lift()
     user.focus_set()
-    root.wait_window(dialog)
+    log_event("janela_login_exibida",database=path)
+    try:
+        if done.get()=="pending":
+            root.wait_variable(done)
+    finally:
+        root.unbind("<Return>",binding)
+        panel.destroy()
+        del root.login_panel
     return result[0] if result else None
 
 class SecurityView(ctk.CTkFrame):

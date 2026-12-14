@@ -1,4 +1,4 @@
-# Gaúcha – Controle de Atestados 1.0.0-rc1
+# Gaúcha – Controle de Atestados 1.0.0-rc2
 
 Para o instalador e o roteiro de testes, consulte [HOMOLOGACAO.md](HOMOLOGACAO.md).
 

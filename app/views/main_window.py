@@ -15,6 +15,7 @@ from app.views.security import login, SecurityView, BackupView
 from app.services.session import actor
 from app.services.audit import event
 from app.services.storage import prepare_storage
+from app.services.startup_log import log_event
 
 NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
        "Controle de CAT", "Relatórios", "Backup", "Configurações")
@@ -23,29 +24,36 @@ class MainWindow(ctk.CTk):
     def __init__(self):
         ctk.set_appearance_mode("light")
         super().__init__(fg_color=C["background"])
-        self.withdraw()
         self.authenticated = False
         self.title(APP_NAME)
-        self.geometry("1200x760")
-        self.minsize(960, 640)
+        self.geometry("480x450")
         self.path = database_path()
+        log_event("janela_principal_criada",database=self.path)
         try:
             prepare_storage(self.path)
             initialize(self.path)
+            log_event("banco_inicializado",database=self.path)
         except Exception as exc:
+            log_event("falha_banco",exc,database=self.path)
             messagebox.showerror(APP_NAME, "Não foi possível iniciar o banco local. Verifique as permissões e a versão.")
             self.destroy()
             raise RuntimeError("Falha ao inicializar banco local") from exc
         try:
             username = login(self, self.path)
-        except Exception:
-            messagebox.showerror(APP_NAME, "Não foi possível iniciar a autenticação local.")
+        except Exception as exc:
+            log_event("falha_janela_login",exc,database=self.path)
+            messagebox.showerror(APP_NAME, "Não foi possível iniciar a autenticação local. Consulte o log de inicialização.",parent=self)
             self.destroy()
             return
         if username is None:
             self.destroy()
             return
         actor.set(username)
+        log_event("montando_painel",database=self.path)
+        self.title(APP_NAME)
+        self.resizable(True,True)
+        self.minsize(960,640)
+        self.geometry("1200x760+0+0")
         self.authenticated = True
         self.protocol("WM_DELETE_WINDOW", self.close_session)
         self.grid_columnconfigure(1, weight=1)
@@ -98,6 +106,13 @@ class MainWindow(ctk.CTk):
             self.bind("<Button-5>", self.linux_page_wheel, add="+")
         self.navigate("Visão geral")
         self.deiconify()
+        self.update_idletasks()
+        self.lift()
+        log_event("painel_exibido",database=self.path)
+
+    def report_callback_exception(self,exc_type,exc_value,exc_traceback):
+        log_event("falha_interface",exc_value,database=getattr(self,"path",None))
+        messagebox.showerror(APP_NAME,"Ocorreu um erro na interface. Consulte o log de inicialização.",parent=self)
 
     def close_session(self):
         try:
