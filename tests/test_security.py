@@ -26,13 +26,21 @@ def test_authentication(path):
         row=db.execute("SELECT salt,hash FROM conta").fetchone()
         assert len(row["salt"])==16 and len(row["hash"])==32
 
-def test_lockout(path):
+def test_no_lockout(path):
     create_account(path,"teste","083619")
-    for _ in range(5):
-        assert authenticate(path,"teste","incorreta",now=1000) is None
-    with pytest.raises(ValueError):
-        authenticate(path,"teste","083619",now=1001)
-    assert authenticate(path,"teste","083619",now=1301)=="teste"
+    for _ in range(10):
+        assert authenticate(path,"teste","incorreta") is None
+    assert authenticate(path,"teste","083619")=="teste"
+
+def test_legacy_lockout_cleared(path):
+    create_account(path,"teste","083619")
+    with connect(account_path(path)) as db:
+        db.execute("UPDATE conta SET falhas=5,bloqueado_ate=9999999999 WHERE id=1")
+    assert authenticate(path,"teste","083619")=="teste"
+    with connect(account_path(path)) as db:
+        row=db.execute("SELECT falhas,bloqueado_ate FROM conta").fetchone()
+        assert tuple(row)==(0,0)
+
 
 def test_audit(path):
     token=actor.set("operador teste")

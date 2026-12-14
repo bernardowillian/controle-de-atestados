@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.5.1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.5.2 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups criptografados, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -90,7 +90,7 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 
 ## Segurança e backup (0.5.0)
 
-- Primeiro acesso cria uma única conta local em seguranca.db (separada do banco operacional). Senhas com scrypt e salt; cinco erros bloqueiam por cinco minutos. Não existe senha padrão. Não há recuperação automática da senha de acesso.
+- Primeiro acesso cria uma única conta local em seguranca.db (separada do banco operacional). Senhas com scrypt e salt; tentativas incorretas não bloqueiam o acesso a partir da v0.5.2. Não existe senha padrão. Não há recuperação automática da senha de acesso.
 - Configurações permite alterar senha e consultar os últimos 300 eventos de auditoria. Triggers registram inclusão, alteração e exclusão nas tabelas de negócio; login, logout, exportações e backups também são registrados. Não há conteúdo clínico ou CPF no log. A auditoria não é inviolável.
 - Backup manual criptografado e autenticado com Fernet e chave derivada por scrypt; senha exclusiva de pelo menos 12 caracteres. A conta local e anexos externos não são incluídos. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia criptografada anterior automaticamente. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
 - A migração 2 para 3 cria auditoria e mantém cadastros. Antes de atualizar, feche o aplicativo e copie o banco fictício. Instale as novas dependências.
@@ -99,9 +99,16 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 ## Senha numérica de acesso (0.5.1)
 
 - Novas contas e alterações de senha exigem exatamente seis dígitos ASCII, incluindo zeros à esquerda. Não há PIN padrão.
-- Contas existentes mantêm a senha anterior até que seja alterada em Configurações. O bloqueio de cinco minutos após cinco erros permanece.
+- Contas existentes mantêm a senha anterior até que seja alterada em Configurações. A partir da v0.5.2, não há bloqueio por tentativas incorretas.
 - A senha de backup continua independente e exige de 12 a 256 caracteres.
 - PIN de seis dígitos é uma opção provisória de desenvolvimento e não protege contra ataque offline ao arquivo de credenciais. Reavaliar antes da produção.
+
+## Acesso sem bloqueio (0.5.2)
+
+- Sem limite de tentativas nem espera obrigatória; a senha correta continua exigida.
+- Bloqueios antigos são limpos na primeira tentativa após a atualização, sem apagar credenciais ou dados.
+- Falhas de login continuam registradas na auditoria pela interface.
+- A retirada do bloqueio reduz a proteção contra adivinhação do PIN. Somente dados fictícios até a homologação de segurança.
 
 ## Privacidade
 

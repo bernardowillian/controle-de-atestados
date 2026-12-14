@@ -2,7 +2,6 @@
 import hashlib
 import hmac
 import secrets
-import time
 from pathlib import Path
 from app.database.connection import connect
 
@@ -48,24 +47,20 @@ def create_account(path,username,password):
             raise ValueError("A conta local já existe.")
         db.execute("INSERT INTO conta(id,usuario,salt,hash) VALUES (1,?,?,?)",(username,salt,digest))
 
-def authenticate(path,username,password,now=None):
+def authenticate(path,username,password):
     _initialize(path)
-    now = time.time() if now is None else now
     with connect(account_path(path)) as db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT * FROM conta WHERE id=1").fetchone()
         if not row:
             return None
-        if row["bloqueado_ate"] > now:
-            raise ValueError("Acesso temporariamente bloqueado. Aguarde alguns minutos.")
+        # Clear legacy lockout state, even for accounts blocked by an older version.
+        if row["falhas"] or row["bloqueado_ate"]:
+            db.execute("UPDATE conta SET falhas=0,bloqueado_ate=0 WHERE id=1")
         valid = (len(password)<=256 and hmac.compare_digest(_hash(password,row["salt"]),row["hash"]))
         valid = valid and username.strip().casefold()==row["usuario"].casefold()
         if valid:
-            db.execute("UPDATE conta SET falhas=0,bloqueado_ate=0 WHERE id=1")
             return row["usuario"]
-        failures = (0 if row["bloqueado_ate"] else row["falhas"])+1
-        db.execute("UPDATE conta SET falhas=?,bloqueado_ate=? WHERE id=1",
-                   (failures,now+300 if failures>=5 else 0))
     return None
 
 def change_password(path,username,old,new):
