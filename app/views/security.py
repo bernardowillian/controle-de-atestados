@@ -110,7 +110,7 @@ class BackupView(ctk.CTkFrame):
         self.path = path
         self.grid_columnconfigure(0,weight=1)
         ctk.CTkLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
-        ctk.CTkLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. A conta de acesso não é incluída.",
+        ctk.CTkLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui os anexos armazenados no banco; a conta de acesso não é incluída.",
                      wraplength=610,justify="left").pack(anchor="w",padx=16,pady=6)
         self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup (opcional)",show="*",width=340,height=35)
         self.password.pack(anchor="w",padx=16,pady=5)

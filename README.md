@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.5.3 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.6.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -92,9 +92,9 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 
 - Primeiro acesso cria uma única conta local em seguranca.db (separada do banco operacional). Senhas com scrypt e salt; tentativas incorretas não bloqueiam o acesso a partir da v0.5.2. Não existe senha padrão. Não há recuperação automática da senha de acesso.
 - Configurações permite alterar senha e consultar os últimos 300 eventos de auditoria. Triggers registram inclusão, alteração e exclusão nas tabelas de negócio; login, logout, exportações e backups também são registrados. Não há conteúdo clínico ou CPF no log. A auditoria não é inviolável.
-- Backup manual com criptografia opcional usando Fernet e chave derivada por scrypt; senha independente de pelo menos 6 caracteres quando informada (desde 0.5.3). A conta local e anexos externos não são incluídos. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia anterior automaticamente com a mesma proteção do arquivo restaurado. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
+- Backup manual com criptografia opcional usando Fernet e chave derivada por scrypt; senha independente de pelo menos 6 caracteres quando informada (desde 0.5.3). A conta local não é incluída. Desde 0.6.0, anexos internos integram o banco e o backup. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia anterior automaticamente com a mesma proteção do arquivo restaurado. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
 - A migração 2 para 3 cria auditoria e mantém cadastros. Antes de atualizar, feche o aplicativo e copie o banco fictício. Instale as novas dependências.
-- Banco operacional e exportações continuam sem criptografia própria. Antes de dados reais, exigir conta Windows individual, permissões de arquivo, proteção do disco e dos backups externos, bloqueio de sessão e política de retenção. Backup automático periódico e anexos ainda pendentes.
+- Banco operacional e exportações continuam sem criptografia própria. Antes de dados reais, exigir conta Windows individual, permissões de arquivo, proteção do disco e dos backups externos, bloqueio de sessão e política de retenção. Backup automático periódico e proteção do banco ainda pendentes.
 
 ## Senha numérica de acesso (0.5.1)
 
@@ -116,6 +116,14 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Backups sem senha não são criptografados. O checksum SHA-256 detecta corrupção acidental, mas não autentica o arquivo. Importe somente arquivos de origem confiável.
 - Backups criptografados antigos continuam compatíveis com a senha original. A cópia automática anterior à restauração usa a mesma proteção e senha do arquivo restaurado.
 - Não há mudança no login, no esquema SQLite nem nas dependências. Use somente dados fictícios até a homologação de segurança.
+
+## Anexos de atestados (0.6.0)
+
+- Salvar e anexar abre o gerenciador após gravar o atestado. Para documentos existentes, selecione o atestado no histórico e clique em Anexos do registro.
+- PDF, JPG/JPEG e PNG; até 10 MiB por arquivo, 60 MiB de conteúdo no banco. Verificação básica de assinatura de arquivo, checksum e duplicidade por atestado. Não é antivírus nem validação completa do documento.
+- Arquivos são copiados ao SQLite, sem depender do original. Salvar cópia permite abrir em leitor externo; não abre arquivos automaticamente. Remoção exige confirmação e registra auditoria, mas não apaga cópias anteriores.
+- Migração do esquema 3 para 4 preserva registros; backups da v0.5.x com esquema 3 são migrados ao restaurar. Backups novos incluem os anexos. Limite do arquivo de backup permanece 128 MiB.
+- Sem novas dependências. Banco e anexos internos não possuem criptografia própria. Use apenas dados fictícios até homologação da proteção do dispositivo e do armazenamento.
 
 ## Privacidade
 

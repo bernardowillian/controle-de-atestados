@@ -11,7 +11,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 from app.services.session import actor
 from app.services.audit import event
-from app.database.connection import connect
+from app.database.connection import connect, migrate_attachments
 
 MAGIC = b"SSTBACKUP1\n"
 PLAIN_MAGIC = b"SSTBACKUP-PLAIN1\n"
@@ -107,7 +107,10 @@ def restore_backup(path,source,password=""):
     try:
         incoming.deserialize(raw)
         incoming.execute("PRAGMA trusted_schema=OFF")
-        if incoming.execute("PRAGMA user_version").fetchone()[0]!=3:
+        version = incoming.execute("PRAGMA user_version").fetchone()[0]
+        if version==3:
+            migrate_attachments(incoming)
+        elif version!=4:
             raise ValueError("Versão do backup incompatível.")
         with connect(path) as live:
             if _schema(incoming)!=_schema(live):

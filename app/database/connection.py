@@ -73,6 +73,17 @@ def connect(path: Path):
     finally:
         db.close()
 
+def migrate_attachments(db):
+    """Migration v3 -> v4; shared with restoration of old snapshots."""
+    db.executescript("""
+        BEGIN IMMEDIATE;
+        ALTER TABLE anexos ADD COLUMN conteudo BLOB;
+        ALTER TABLE anexos ADD COLUMN sha256 TEXT;
+        ALTER TABLE anexos ADD COLUMN criado_em TEXT;
+        PRAGMA user_version=4;
+        COMMIT;
+    """)
+
 def initialize(path: Path):
     with connect(path) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -101,5 +112,8 @@ def initialize(path: Path):
                         BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id)
                         VALUES (audit_actor(),'{action}','{table}',{ref}.id); END;""")
             db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=3;\nCOMMIT;")
-        elif version != 3:
+            version = 3
+        if version == 3:
+            migrate_attachments(db)
+        elif version != 4:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")

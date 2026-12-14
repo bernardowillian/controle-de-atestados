@@ -8,6 +8,8 @@ from app.services.atestados import (TIPOS, MOTIVOS, period, format_date,
                                     list_records, save_record, OverlapError,
                                     matching_employees, infer_period_mode)
 from app.theme import COLORS as C, FONT
+from app.views.anexos import AttachmentsDialog
+from app.services.anexos import list_attachments
 
 class AtestadosView(ctk.CTkFrame):
     def __init__(self, master, path):
@@ -77,6 +79,11 @@ class AtestadosView(ctk.CTkFrame):
         actions.grid(row=10, column=0, columnspan=4, sticky="w", padx=12, pady=(4,12))
         ctk.CTkButton(actions, text="Salvar atestado", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
         ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
+        ctk.CTkButton(actions, text="Salvar e anexar", command=lambda: self.save(True),
+                      fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=8)
+        self.attachment_button = ctk.CTkButton(self.form, text="Anexos do registro", command=self.manage_attachments,
+                                                fg_color=C["primary"], hover_color=C["primary_hover"], state="disabled")
+        self.attachment_button.grid(row=11,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
         self.search = ctk.CTkEntry(self, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
         self.search.grid(row=2, column=0, sticky="ew", pady=4)
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
@@ -252,6 +259,7 @@ class AtestadosView(ctk.CTkFrame):
         for item in self.table.selection():
             self.table.selection_remove(item)
         self.heading.configure(text="Novo atestado")
+        self.attachment_button.configure(state="disabled",text="Anexos do registro")
         self.employee.configure(state="readonly")
         self.set_entry(self.employee_search, "")
         self.employee.set("")
@@ -296,6 +304,7 @@ class AtestadosView(ctk.CTkFrame):
             return
         self.selected = row["id"]
         self.heading.configure(text=f'Editar atestado #{row["id"]}')
+        self.update_attachment_button()
         self.set_entry(self.employee_search, "")
         self.filter_employees()
         label = next((k for k,e in self.employee_map.items() if e["id"] == row["funcionario_id"]), "")
@@ -317,7 +326,18 @@ class AtestadosView(ctk.CTkFrame):
         self.kind_changed()
         self.show_form()
 
-    def save(self):
+    def update_attachment_button(self):
+        if self.selected is not None:
+            count = len(list_attachments(self.path,self.selected))
+            self.attachment_button.configure(state="normal",text=f"Anexos do registro ({count})")
+
+    def manage_attachments(self):
+        if self.selected is not None:
+            dialog = AttachmentsDialog(self,self.path,self.selected)
+            self.wait_window(dialog)
+            self.update_attachment_button()
+
+    def save(self, open_attachments=False):
         try:
             emp = self.employee_map.get(self.employee.get())
             if not emp:
@@ -333,11 +353,11 @@ class AtestadosView(ctk.CTkFrame):
             args = (self.path, emp["id"], start, end, kind, reason, absence, minutes,
                     self.notes.get("1.0","end-1c"), self.selected)
             try:
-                save_record(*args)
+                record_id = save_record(*args)
             except OverlapError as exc:
                 if not messagebox.askyesno("Período sobreposto", str(exc) + ".\nDeseja registrar mesmo assim? Os dias coincidentes não serão duplicados no painel.", parent=self):
                     return
-                save_record(*args, allow_overlap=True)
+                record_id = save_record(*args, allow_overlap=True)
         except (ValueError, StopIteration) as exc:
             messagebox.showwarning("Atestado", str(exc) or "Confira os campos do documento.", parent=self)
             return
@@ -347,4 +367,8 @@ class AtestadosView(ctk.CTkFrame):
         self.refresh()
         self.clear()
         self.show_history()
-        messagebox.showinfo("Atestado", "Documento salvo com sucesso.", parent=self)
+        if open_attachments:
+            dialog = AttachmentsDialog(self,self.path,record_id)
+            self.wait_window(dialog)
+        else:
+            messagebox.showinfo("Atestado", "Documento salvo com sucesso.", parent=self)
