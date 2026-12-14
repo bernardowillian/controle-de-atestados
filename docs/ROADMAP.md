@@ -12,6 +12,6 @@
 - Validar tipos de documento e regras de acompanhamento/comparecimento com SST/RH.
 - Confirmar manual de marca e obter logotipo autorizado.
 - Definir requisitos de proteção de dados, destino seguro de backup e política de retenção.
-- Definir tratamento de dias de afastamento sobrepostos por funcionário e por período; não usar soma ingênua.
+- O painel da v0.3.0 une intervalos por funcionário dentro do mês; validar se relatórios precisarão de dias úteis ou efetivamente trabalhados.
 - Validar nomenclatura dos indicadores e datas de retorno em função de escalas.
-- A v0.2.0 disponibiliza cadastros básicos para testes fictícios. O histórico de unidade/cargo dos atestados será preenchido no fluxo da v0.3.0; a edição de cadastros não altera snapshots já existentes.
+- A v0.3.0 registra a lotação atual no lançamento e preserva o snapshot nas edições. Lotação retroativa, anexos, CAT e segurança de produção continuam pendentes.

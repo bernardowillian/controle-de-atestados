@@ -6,6 +6,8 @@ from app.paths import database_path
 from app.services.dashboard import summary
 from app.theme import APP_NAME, COLORS as C, FONT
 from app.views.cadastros import CadastroView
+from app.views.atestados import AtestadosView
+from app.services.atestados import monthly_days
 
 NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
        "Controle de CAT", "Relatórios", "Backup", "Configurações")
@@ -75,6 +77,9 @@ class MainWindow(ctk.CTk):
             except Exception:
                 ctk.CTkLabel(self.content, text="Não foi possível abrir o cadastro.",
                              text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
+        elif name == "Atestados":
+            view = AtestadosView(self.content, self.path)
+            view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
         else:
             ctk.CTkLabel(self.content, text="Módulo previsto para uma próxima versão.",
                          font=(FONT, 16), text_color=C["muted"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
@@ -82,6 +87,7 @@ class MainWindow(ctk.CTk):
     def dashboard(self):
         try:
             data = summary(self.path)
+            data['dias_mes'] = monthly_days(self.path)
         except Exception:
             ctk.CTkLabel(self.content, text="Não foi possível consultar os indicadores.",
                          text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
@@ -89,7 +95,8 @@ class MainWindow(ctk.CTk):
         cards = (("Atestados iniciados no mês", "atestados_mes", C["primary"]),
                  ("Funcionários afastados hoje", "afastados", C["accent"]),
                  ("Funcionários ativos", "funcionarios", C["text"]),
-                 ("CATs emitidas no mês", "cats_mes", C["danger"]))
+                 ("CATs emitidas no mês", "cats_mes", C["danger"]),
+                 ("Dias de afastamento registrados no mês", "dias_mes", C["primary"]))
         for i, (label, key, color) in enumerate(cards):
             frame = ctk.CTkFrame(self.content, fg_color=C["surface"], border_width=1, border_color=C["border"])
             frame.grid(row=2+i//2, column=i%2, padx=10, pady=10, sticky="ew")
@@ -97,7 +104,7 @@ class MainWindow(ctk.CTk):
                          wraplength=250).pack(anchor="w", padx=18, pady=(18, 2))
             ctk.CTkLabel(frame, text=str(data[key]), font=(FONT, 34, "bold"),
                          text_color=color).pack(anchor="w", padx=18, pady=(0, 18))
-        ctk.CTkLabel(self.content, text="Indicadores consultados no banco local. Cadastre unidades e cargos antes dos funcionários.",
-                     font=(FONT, 13), text_color=C["muted"], wraplength=550, justify="left").grid(row=4, column=0, columnspan=2, sticky="w", padx=12, pady=16)
+        ctk.CTkLabel(self.content, text="Dias corridos por funcionário, sem duplicar sobreposições, incluindo afastamentos futuros já registrados neste mês.",
+                     font=(FONT, 13), text_color=C["muted"], wraplength=550, justify="left").grid(row=5, column=0, columnspan=2, sticky="w", padx=12, pady=16)
         ctk.CTkButton(self.content, text="Atualizar indicadores", fg_color=C["primary"],
-                      hover_color=C["primary_hover"], command=lambda: self.navigate("Visão geral")).grid(row=5, column=0, sticky="w", padx=12)
+                      hover_color=C["primary_hover"], command=lambda: self.navigate("Visão geral")).grid(row=6, column=0, sticky="w", padx=12)

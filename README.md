@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.2.0 | Cadastros iniciais | Ubuntu / Windows | Português (Brasil)
+Versão 0.3.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
 
@@ -49,9 +49,13 @@ Os testes usam pastas temporárias, não o banco local.
 - Estrutura SQLite inicial, versionamento de esquema e regras de datas.
 - Cadastros de unidades, cargos e funcionários com busca, edição, situação ativa/inativa e validação de CPF.
 - Cadastre unidades e cargos antes dos funcionários. Selecione um registro para editar; desmarque Ativo para inativar. Não há exclusão física.
+- Atestados: selecione o funcionário, informe início e dias ou término, tipo, motivo e observações. O retorno é uma previsão em dias corridos, não uma confirmação de retorno.
+- Documentos sem afastamento em dias podem ter duração opcional em minutos. Declaração de comparecimento não gera dias de afastamento; regras de acompanhamento devem ser validadas com SST/RH.
+- A lista permite busca e edição, preservando unidade/cargo da época do lançamento (não há histórico retroativo de lotações). Sobreposições exigem confirmação e os dias coincidentes não são somados duas vezes no painel.
+- O indicador de dias do mês inclui todos os dias registrados no mês, inclusive futuros, por funcionário. A migração do esquema 1 para 2 preserva os registros existentes; faça uma cópia do banco de testes com o aplicativo fechado antes de atualizar.
 - Telas dos demais módulos identificadas como não implementadas.
 
-Próximas etapas: lançamento de atestados; CAT; relatórios; proteção de dados, backups, homologação e instalador.
+Próximas etapas: CAT; relatórios; proteção de dados, backups, homologação e instalador.
 
 ## Privacidade
 

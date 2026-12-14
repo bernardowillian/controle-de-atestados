@@ -76,5 +76,15 @@ def initialize(path: Path):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
             db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version = 1;\nCOMMIT;")
-        elif version != 1:
+            version = 1
+        if version == 1:
+            db.executescript("""
+                BEGIN IMMEDIATE;
+                ALTER TABLE atestados ADD COLUMN afastamento INTEGER CHECK(afastamento IN (0,1));
+                ALTER TABLE atestados ADD COLUMN minutos INTEGER CHECK(minutos > 0 AND minutos <= 1440);
+                UPDATE atestados SET afastamento = CASE WHEN tipo IN ('comparecimento','acompanhamento') THEN 0 ELSE 1 END;
+                PRAGMA user_version = 2;
+                COMMIT;
+            """)
+        elif version != 2:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")

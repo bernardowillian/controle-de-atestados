@@ -1,0 +1,162 @@
+"""Registro local e regras de afastamento. Sem dependência da interface."""
+import re
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from app.database.connection import connect
+from app.services.dates import count_days, end_date, expected_return
+
+TIPOS = {
+    "medico": "Atestado médico", "odontologico": "Atestado odontológico",
+    "acompanhamento": "Atestado de acompanhamento",
+    "comparecimento": "Declaração de comparecimento", "outro": "Outro",
+}
+MOTIVOS = {
+    "doenca_comum": "Doença comum", "acidente_tipico": "Acidente de trabalho típico",
+    "acidente_trajeto": "Acidente de trajeto", "doenca_ocupacional": "Doença ocupacional",
+    "outro": "Outro / não se aplica",
+}
+AFASTAMENTO_SQL = "COALESCE(afastamento, tipo NOT IN ('comparecimento','acompanhamento')) = 1"
+
+class OverlapError(ValueError):
+    def __init__(self, ids):
+        self.ids = ids
+        super().__init__("Há afastamento(s) sobreposto(s): " + ", ".join(f"#{i}" for i in ids))
+
+def parse_date(value):
+    value = value.strip()
+    if not re.fullmatch(r"\d{2}/\d{2}/\d{4}", value):
+        raise ValueError("Informe a data no formato DD/MM/AAAA.")
+    try:
+        return datetime.strptime(value, "%d/%m/%Y").date()
+    except ValueError:
+        raise ValueError("Data inválida.") from None
+
+def format_date(value):
+    return date.fromisoformat(value).strftime("%d/%m/%Y")
+
+def period(start, value, mode, absence=True):
+    start = parse_date(start)
+    if not absence:
+        return start, start, 0, None
+    if mode == "dias":
+        value = value.strip()
+        if not re.fullmatch(r"[0-9]{1,5}", value):
+            raise ValueError("Informe uma quantidade inteira positiva de dias.")
+        days = int(value)
+        try:
+            end = end_date(start, days)
+        except OverflowError:
+            raise ValueError("Período fora do intervalo de datas suportado.") from None
+    elif mode == "termino":
+        end = parse_date(value)
+        days = count_days(start, end)
+    else:
+        raise ValueError("Modo de cálculo inválido.")
+    try:
+        ret = expected_return(end)
+    except OverflowError:
+        raise ValueError("Data de retorno fora do intervalo suportado.") from None
+    return start, end, days, ret
+
+def status(row, today=None):
+    if not row["afastamento"]:
+        return "Sem afastamento"
+    today = today or date.today()
+    if today < date.fromisoformat(row["inicio"]):
+        return "Programado"
+    if today <= date.fromisoformat(row["termino"]):
+        return "Em afastamento"
+    return "Finalizado"
+
+def list_records(path):
+    with connect(path) as db:
+        rows = db.execute("""
+            SELECT a.*, f.nome, f.cpf FROM atestados a
+            JOIN funcionarios f ON f.id = a.funcionario_id
+            ORDER BY a.inicio DESC, a.id DESC
+        """)
+        result = []
+        for row in rows:
+            item = dict(row)
+            if item["afastamento"] is None:
+                item["afastamento"] = int(item["tipo"] not in ("comparecimento", "acompanhamento"))
+            item["dias"] = count_days(date.fromisoformat(item["inicio"]), date.fromisoformat(item["termino"])) if item["afastamento"] else 0
+            item["situacao"] = status(item)
+            result.append(item)
+        return result
+
+def save_record(path, employee_id, start, end, kind, reason, absence=True,
+                minutes=None, notes="", record_id=None, allow_overlap=False):
+    if type(start) is not date or type(end) is not date:
+        raise ValueError("Datas inválidas.")
+    if kind not in TIPOS or reason not in MOTIVOS:
+        raise ValueError("Selecione o tipo e o motivo do documento.")
+    if type(absence) is not bool:
+        raise ValueError("Informe se houve afastamento.")
+    if absence:
+        count_days(start, end)
+        if kind == "comparecimento":
+            raise ValueError("Declaração de comparecimento deve ser registrada sem afastamento em dias.")
+        if end == date.max:
+            raise ValueError("Data de retorno fora do intervalo suportado.")
+        if minutes is not None:
+            raise ValueError("Informe horas apenas para documentos sem afastamento em dias.")
+    elif start != end:
+        raise ValueError("Documento sem afastamento deve ter uma única data.")
+    if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 1440):
+        raise ValueError("Informe a duração em minutos entre 1 e 1440.")
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        old = None
+        if record_id is not None:
+            old = db.execute("SELECT * FROM atestados WHERE id=?", (record_id,)).fetchone()
+            if old is None:
+                raise ValueError("Atestado não encontrado.")
+            if old["funcionario_id"] != employee_id:
+                raise ValueError("Não é possível trocar o funcionário de um atestado existente.")
+        emp = db.execute("""SELECT f.ativo, u.nome AS unidade, c.nome AS cargo
+            FROM funcionarios f JOIN unidades u ON u.id=f.unidade_id
+            JOIN cargos c ON c.id=f.cargo_id WHERE f.id=?""", (employee_id,)).fetchone()
+        if emp is None:
+            raise ValueError("Selecione um funcionário.")
+        # Inativos podem ter documentos históricos lançados; não alteramos o vínculo.
+        if absence and not allow_overlap:
+            conflicts = db.execute(f"""SELECT id FROM atestados
+                WHERE funcionario_id=? AND {AFASTAMENTO_SQL}
+                AND inicio <= ? AND termino >= ? AND id != ?
+                ORDER BY id""", (employee_id, end.isoformat(), start.isoformat(), record_id or 0)).fetchall()
+            if conflicts:
+                raise OverlapError([r["id"] for r in conflicts])
+        values = (start.isoformat(), end.isoformat(), kind, reason, notes.strip() or None, int(absence), minutes)
+        if old is None:
+            return db.execute("""INSERT INTO atestados(funcionario_id,unidade_historica,cargo_historico,
+                inicio,termino,tipo,motivo,observacoes,afastamento,minutos)
+                VALUES (?,?,?,?,?,?,?,?,?,?)""", (employee_id, emp["unidade"], emp["cargo"], *values)).lastrowid
+        db.execute("""UPDATE atestados SET inicio=?,termino=?,tipo=?,motivo=?,observacoes=?,
+            afastamento=?,minutos=? WHERE id=?""", (*values, record_id))
+        return record_id
+
+def monthly_days(path, today=None):
+    """Soma a união dos intervalos por funcionário no mês, inclusive datas futuras registradas."""
+    today = today or date.today()
+    first = today.replace(day=1)
+    last = (date(today.year + 1, 1, 1) if today.month == 12 else
+            date(today.year, today.month + 1, 1)) - timedelta(days=1)
+    grouped = defaultdict(list)
+    with connect(path) as db:
+        for r in db.execute(f"""SELECT funcionario_id,inicio,termino FROM atestados
+            WHERE {AFASTAMENTO_SQL} AND inicio <= ? AND termino >= ?
+            ORDER BY funcionario_id,inicio,termino""", (last.isoformat(), first.isoformat())):
+            grouped[r["funcionario_id"]].append((max(first, date.fromisoformat(r["inicio"])),
+                                                 min(last, date.fromisoformat(r["termino"]))))
+    total = 0
+    for intervals in grouped.values():
+        start, end = intervals[0]
+        for a, b in intervals[1:]:
+            if a <= end:
+                end = max(end, b)
+            else:
+                total += count_days(start, end)
+                start, end = a, b
+        total += count_days(start, end)
+    return total
