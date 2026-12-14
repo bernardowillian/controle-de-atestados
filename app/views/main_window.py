@@ -1,0 +1,94 @@
+import customtkinter as ctk
+from tkinter import messagebox
+from app import __version__
+from app.database.connection import initialize
+from app.paths import database_path
+from app.services.dashboard import summary
+from app.theme import APP_NAME, COLORS as C, FONT
+
+NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
+       "Controle de CAT", "Relatórios", "Backup", "Configurações")
+
+class MainWindow(ctk.CTk):
+    def __init__(self):
+        ctk.set_appearance_mode("light")
+        super().__init__(fg_color=C["background"])
+        self.title(APP_NAME)
+        self.geometry("1200x760")
+        self.minsize(960, 640)
+        self.path = database_path()
+        try:
+            initialize(self.path)
+        except Exception as exc:
+            messagebox.showerror(APP_NAME, "Não foi possível iniciar o banco local. Verifique as permissões e a versão.")
+            self.destroy()
+            raise RuntimeError("Falha ao inicializar banco local") from exc
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+        self.sidebar = ctk.CTkFrame(self, width=232, corner_radius=0, fg_color=C["sidebar"])
+        self.sidebar.grid(row=0, column=0, sticky="nsew")
+        self.sidebar.grid_propagate(False)
+        self.sidebar.grid_columnconfigure(0, weight=1)
+        self.sidebar.grid_rowconfigure(12, weight=1)
+        ctk.CTkLabel(self.sidebar, text="Gaúcha", font=(FONT, 32, "bold"),
+                     text_color=C["sidebar_text"], anchor="w").grid(row=0, column=0, padx=20, pady=(24, 0), sticky="ew")
+        ctk.CTkLabel(self.sidebar, text="ALIMENTAÇÃO COLETIVA", font=(FONT, 11),
+                     text_color=C["sidebar_text"]).grid(row=1, column=0, padx=20, sticky="w")
+        ctk.CTkLabel(self.sidebar, text="SEGURANÇA DO TRABALHO", font=(FONT, 11, "bold"),
+                     text_color=C["sidebar_text"]).grid(row=2, column=0, padx=20, pady=(26, 10), sticky="w")
+        self.buttons = {}
+        for row, name in enumerate(NAV, 3):
+            button = ctk.CTkButton(self.sidebar, text=name, anchor="w",
+                font=(FONT, 14), height=38, fg_color="transparent",
+                hover_color=C["primary_hover"], text_color=C["sidebar_text"],
+                command=lambda n=name: self.navigate(n))
+            button.grid(row=row, column=0, sticky="ew", padx=12, pady=2)
+            self.buttons[name] = button
+        ctk.CTkLabel(self.sidebar, text=f"Uso interno • v{__version__}", font=(FONT, 12),
+                     text_color=C["sidebar_text"]).grid(row=13, column=0, pady=16)
+        self.content = ctk.CTkScrollableFrame(self, fg_color=C["background"], corner_radius=0)
+        self.content.grid(row=0, column=1, sticky="nsew", padx=18, pady=16)
+        self.content.grid_columnconfigure((0, 1), weight=1)
+        self.navigate("Visão geral")
+
+    def navigate(self, name):
+        for label, button in self.buttons.items():
+            selected = label == name
+            button.configure(fg_color=C["accent"] if selected else "transparent",
+                             hover_color=C["accent_hover"] if selected else C["primary_hover"],
+                             text_color=C["text"] if selected else C["sidebar_text"])
+        for child in self.content.winfo_children():
+            child.destroy()
+        ctk.CTkLabel(self.content, text=name, font=(FONT, 28, "bold"),
+                     text_color=C["text"]).grid(row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(8, 4))
+        ctk.CTkLabel(self.content, text="AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.",
+                     font=(FONT, 13, "bold"), text_color=C["danger"],
+                     wraplength=550, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", padx=12, pady=(0, 20))
+        if name == "Visão geral":
+            self.dashboard()
+        else:
+            ctk.CTkLabel(self.content, text="Módulo previsto para uma próxima versão.",
+                         font=(FONT, 16), text_color=C["muted"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
+
+    def dashboard(self):
+        try:
+            data = summary(self.path)
+        except Exception:
+            ctk.CTkLabel(self.content, text="Não foi possível consultar os indicadores.",
+                         text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
+            return
+        cards = (("Atestados iniciados no mês", "atestados_mes", C["primary"]),
+                 ("Funcionários afastados hoje", "afastados", C["accent"]),
+                 ("Funcionários ativos", "funcionarios", C["text"]),
+                 ("CATs emitidas no mês", "cats_mes", C["danger"]))
+        for i, (label, key, color) in enumerate(cards):
+            frame = ctk.CTkFrame(self.content, fg_color=C["surface"], border_width=1, border_color=C["border"])
+            frame.grid(row=2+i//2, column=i%2, padx=10, pady=10, sticky="ew")
+            ctk.CTkLabel(frame, text=label, font=(FONT, 14), text_color=C["muted"],
+                         wraplength=250).pack(anchor="w", padx=18, pady=(18, 2))
+            ctk.CTkLabel(frame, text=str(data[key]), font=(FONT, 34, "bold"),
+                         text_color=color).pack(anchor="w", padx=18, pady=(0, 18))
+        ctk.CTkLabel(self.content, text="Indicadores consultados no banco local. Os cadastros ainda não estão disponíveis.",
+                     font=(FONT, 13), text_color=C["muted"], wraplength=550, justify="left").grid(row=4, column=0, columnspan=2, sticky="w", padx=12, pady=16)
+        ctk.CTkButton(self.content, text="Atualizar indicadores", fg_color=C["primary"],
+                      hover_color=C["primary_hover"], command=lambda: self.navigate("Visão geral")).grid(row=5, column=0, sticky="w", padx=12)
