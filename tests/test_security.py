@@ -18,10 +18,10 @@ def test_authentication(path):
     with pytest.raises(ValueError):
         create_account(path,"teste","curta")
     create_account(path,"teste","083619")
-    assert authenticate(path,"TESTE","083619")=="teste"
+    assert authenticate(path,"TESTE","083619")=="TESTE"
     assert authenticate(path,"teste","incorreta") is None
     change_password(path,"teste","083619","927405")
-    assert authenticate(path,"teste","927405")=="teste"
+    assert authenticate(path,"teste","927405")=="TESTE"
     with connect(account_path(path)) as db:
         row=db.execute("SELECT salt,hash FROM conta").fetchone()
         assert len(row["salt"])==16 and len(row["hash"])==32
@@ -30,13 +30,13 @@ def test_no_lockout(path):
     create_account(path,"teste","083619")
     for _ in range(10):
         assert authenticate(path,"teste","incorreta") is None
-    assert authenticate(path,"teste","083619")=="teste"
+    assert authenticate(path,"teste","083619")=="TESTE"
 
 def test_legacy_lockout_cleared(path):
     create_account(path,"teste","083619")
     with connect(account_path(path)) as db:
         db.execute("UPDATE conta SET falhas=5,bloqueado_ate=9999999999 WHERE id=1")
-    assert authenticate(path,"teste","083619")=="teste"
+    assert authenticate(path,"teste","083619")=="TESTE"
     with connect(account_path(path)) as db:
         row=db.execute("SELECT falhas,bloqueado_ate FROM conta").fetchone()
         assert tuple(row)==(0,0)
@@ -58,7 +58,7 @@ def test_backup_restore(path,tmp_path):
     save_catalog(path,"unidades","Unidade original")
     backup=tmp_path/"copia.sstbackup"
     create_backup(path,backup,"senha backup ficticia")
-    assert b"Unidade original" not in backup.read_bytes()
+    assert b"UNIDADE ORIGINAL" not in backup.read_bytes()
     save_catalog(path,"unidades","Unidade posterior")
     with pytest.raises(ValueError):
         restore_backup(path,backup,"senha backup errada")
@@ -66,7 +66,7 @@ def test_backup_restore(path,tmp_path):
     previous=restore_backup(path,backup,"senha backup ficticia")
     assert previous.exists()
     assert len(list_catalog(path,"unidades"))==1
-    assert authenticate(path,"teste","083619")=="teste"
+    assert authenticate(path,"teste","083619")=="TESTE"
     assert recent(path)[0]["acao"]=="backup_restaurado"
 
 def test_tampered_backup(path,tmp_path):
@@ -93,7 +93,7 @@ def test_six_character_backup(path,tmp_path):
     dest=tmp_path/"copia.sstbackup"
     save_catalog(path,"unidades","Unidade ficticia")
     create_backup(path,dest,"Ab12xy")
-    assert b"Unidade ficticia" not in dest.read_bytes()
+    assert b"UNIDADE FICTICIA" not in dest.read_bytes()
     with pytest.raises(ValueError):
         restore_backup(path,dest)
     with pytest.raises(ValueError):
@@ -107,7 +107,7 @@ def test_unprotected_backup(path,tmp_path):
     save_catalog(path,"unidades","Unidade original")
     create_backup(path,dest)
     assert dest.read_bytes().startswith(PLAIN_MAGIC)
-    assert b"Unidade original" in dest.read_bytes()
+    assert b"UNIDADE ORIGINAL" in dest.read_bytes()
     save_catalog(path,"unidades","Unidade posterior")
     with pytest.raises(ValueError):
         restore_backup(path,dest,"Ab12xy")

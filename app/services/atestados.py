@@ -4,6 +4,7 @@ import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from app.database.connection import connect
+from app.services.text_rules import normalize_text, normalize_name
 from app.services.dates import count_days, end_date, expected_return
 
 TIPOS = {
@@ -147,11 +148,11 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
                 ORDER BY id""", (employee_id, end.isoformat(), start.isoformat(), record_id or 0)).fetchall()
             if conflicts:
                 raise OverlapError([r["id"] for r in conflicts])
-        values = (start.isoformat(), end.isoformat(), kind, reason, notes.strip() or None, int(absence), minutes)
+        values = (start.isoformat(), end.isoformat(), kind, reason, normalize_text(notes) or None, int(absence), minutes)
         if old is None:
             return db.execute("""INSERT INTO atestados(funcionario_id,unidade_historica,cargo_historico,
                 inicio,termino,tipo,motivo,observacoes,afastamento,minutos)
-                VALUES (?,?,?,?,?,?,?,?,?,?)""", (employee_id, emp["unidade"], emp["cargo"], *values)).lastrowid
+                VALUES (?,?,?,?,?,?,?,?,?,?)""", (employee_id, normalize_name(emp["unidade"]), normalize_name(emp["cargo"]), *values)).lastrowid
         db.execute("""UPDATE atestados SET inicio=?,termino=?,tipo=?,motivo=?,observacoes=?,
             afastamento=?,minutos=? WHERE id=?""", (*values, record_id))
         return record_id

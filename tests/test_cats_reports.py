@@ -51,7 +51,7 @@ def test_excel_export(sample,tmp_path):
     export_excel(d,destination)
     wb = load_workbook(destination)
     assert wb["Atestados"]["A2"].data_type=="s"
-    assert wb["Atestados"]["A2"].value=="=Pessoa fictícia"
+    assert wb["Atestados"]["A2"].value=="=PESSOA FICTICIA"
     assert "CPF" not in [c.value for c in wb["Atestados"][1]]
     wb.close()
     export_excel(d,destination,True)

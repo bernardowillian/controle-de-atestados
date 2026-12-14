@@ -4,6 +4,7 @@ import hmac
 import secrets
 from pathlib import Path
 from app.database.connection import connect
+from app.services.text_rules import normalize_name
 
 def account_path(path):
     return Path(path).parent / "seguranca.db"
@@ -34,7 +35,7 @@ def account_exists(path):
         return db.execute("SELECT 1 FROM conta WHERE id=1").fetchone() is not None
 
 def create_account(path,username,password):
-    username = username.strip()
+    username = normalize_name(username)
     if not 3 <= len(username) <= 80 or not username.isprintable():
         raise ValueError("Informe um usuário de 3 a 80 caracteres.")
     validate_pin(password)
@@ -58,7 +59,7 @@ def authenticate(path,username,password):
         if row["falhas"] or row["bloqueado_ate"]:
             db.execute("UPDATE conta SET falhas=0,bloqueado_ate=0 WHERE id=1")
         valid = (len(password)<=256 and hmac.compare_digest(_hash(password,row["salt"]),row["hash"]))
-        valid = valid and username.strip().casefold()==row["usuario"].casefold()
+        valid = valid and normalize_name(username)==normalize_name(row["usuario"])
         if valid:
             return row["usuario"]
     return None

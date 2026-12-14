@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc2 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc3 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -140,7 +140,7 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Após uma execução bem-sucedida, baixe o artefato GauchaControle-Windows-x64 na aba Actions, extraia tudo e execute GauchaControle.exe. Mantenha _internal junto ao executável.
 - Consulte [instruções de homologação](docs/WINDOWS.md). Pacote de desenvolvimento sem assinatura digital; não é instalador nem autorização de uso com dados reais.
 
-## Instalador Windows (1.0.0-rc2)
+## Instalador Windows (1.0.0-rc3)
 
 - O workflow Compilar Windows gera também o instalador Inno Setup em português, por usuário, sem exigência de administrador por padrão.
 - O instalador cria atalhos, permite desinstalação pelo Windows e não apaga a pasta de dados. O workflow testa instalação silenciosa, autoteste, reinstalação e desinstalação com verificação de preservação de arquivo fictício.
@@ -151,8 +151,14 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 
 O repositório contém apenas código e documentação. Nunca incluir CPF real, documentos médicos, banco, backups, logs ou credenciais, mesmo em repositório privado. O SQLite padrão não cifra arquivos. Antes da produção, definir proteção do disco e dos backups, autenticação, auditoria, controle de acesso, retenção e restauração. A paleta é uma aproximação aprovada para a interface; o logotipo oficial ainda não foi disponibilizado.
 
-## Correção da transição de login (1.0.0-rc2)
+## Correção da transição de login (1.0.0-rc3)
 
 - Login e painel na mesma janela principal, sem raiz oculta; autoteste visual de primeiro acesso, senha incorreta, retorno e visibilidade do painel.
 - Registro local de inicialização e erros, sem conteúdo clínico ou credenciais, em `logs/inicializacao.log` na pasta de desenvolvimento.
 - Atualize sobre a instalação anterior; dados e conta preservados. Consulte HOMOLOGACAO.md para diagnóstico.
+
+## Padronização de formulários (1.0.0-rc3)
+
+- Novos registros e edições: nomes, matrículas, observações, números CAT e novos usuários em maiúsculas sem acentos. Senhas e arquivos não são transformados. Dados antigos não são reescritos em massa; cadastros equivalentes são bloqueados e devem ser conciliados manualmente. Buscas e filtros textuais toleram acentos e maiúsculas/minúsculas. Filtros de unidade/cargo agrupam variantes de grafia equivalentes, sem mesclar IDs.
+- CPF com máscara progressiva, colagem e limite de 11 dígitos, preservando validação e zeros à esquerda.
+- Campos obrigatórios com asterisco e cor vermelha; emissão de CAT e duração de afastamento marcadas conforme a situação. Sem mudança no esquema.

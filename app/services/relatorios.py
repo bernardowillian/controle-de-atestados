@@ -6,6 +6,7 @@ from app.database.connection import connect
 from app.services.atestados import list_records, TIPOS, MOTIVOS, format_date
 from app.services.cats import list_cats, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT
 from app.services.cadastros import format_cpf
+from app.services.text_rules import search_key
 from app.services.dates import count_days
 
 def report(path, start, end, query="", unit="", role="", kind="", reason="", cat_status=""):
@@ -18,15 +19,16 @@ def report(path, start, end, query="", unit="", role="", kind="", reason="", cat
         by_record[cat["atestado_id"]].append(cat)
     rows = []
     intervals = defaultdict(list)
-    q = query.strip().casefold()
+    q = search_key(query)
     for item in list_records(path):
         a,b = date.fromisoformat(item["inicio"]), date.fromisoformat(item["termino"])
         if a > end or b < start:
             continue
-        if q and q not in (item["nome"]+" "+item["cpf"]+" "+format_cpf(item["cpf"])).casefold():
+        if q and q not in search_key(item["nome"]+" "+item["cpf"]+" "+format_cpf(item["cpf"])):
             continue
-        if any(value and item[key] != value for key,value in (
-            ("unidade_historica",unit),("cargo_historico",role),("tipo",kind),("motivo",reason))):
+        if ((unit and search_key(item["unidade_historica"]) != search_key(unit))
+                or (role and search_key(item["cargo_historico"]) != search_key(role))
+                or (kind and item["tipo"] != kind) or (reason and item["motivo"] != reason)):
             continue
         cats = by_record[item["id"]]
         states = {c["status"] for c in cats} or ({"sem_registro"} if item["motivo"] in MOTIVOS_CAT else {"nao_aplicavel"})

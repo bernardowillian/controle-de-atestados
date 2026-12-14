@@ -2,6 +2,8 @@ import sqlite3
 import customtkinter as ctk
 from tkinter import messagebox, Listbox, StringVar, ttk
 from app.theme import COLORS as C, FONT
+from app.services.text_rules import search_key
+from app.views.form_fields import field_label, set_required, required_hint
 from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
 from app.views.report_widgets import DataTable
@@ -21,11 +23,12 @@ class CatsView(ctk.CTkFrame):
         form.grid_columnconfigure(3,weight=1)
         self.heading = ctk.CTkLabel(form,text="Nova CAT",font=(FONT,17,"bold"))
         self.heading.grid(row=0,column=0,columnspan=4,sticky="w",padx=12,pady=8)
+        required_hint(form).grid(row=0,column=2,columnspan=2,sticky="e",padx=12)
         self.query = self.field("Buscar atestado",1,0)
         self.query_var = StringVar(master=self)
         self.query.configure(textvariable=self.query_var)
         self.query.bind("<Return>", self.choose_unique_result)
-        ctk.CTkLabel(form,text="Atestado").grid(row=2,column=0,sticky="w",padx=12)
+        field_label(form,"Atestado",True).grid(row=2,column=0,sticky="w",padx=12)
         self.record = ctk.CTkComboBox(form,values=[""],state="readonly",command=self.record_changed)
         self.record.grid(row=2,column=1,sticky="ew",padx=12,pady=4)
         self.detail = ctk.CTkLabel(form,text="",text_color=C["muted"],wraplength=310,justify="left")
@@ -71,13 +74,15 @@ class CatsView(ctk.CTkFrame):
         super().destroy()
 
     def field(self,label,row,col):
-        ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=12,pady=4)
+        caption = field_label(self.form,label)
+        caption.grid(row=row,column=col,sticky="w",padx=12,pady=4)
         widget = ctk.CTkEntry(self.form)
+        widget.required_label = caption
         widget.grid(row=row,column=col+1,sticky="ew",padx=12,pady=4)
         return widget
 
     def combo(self,label,row,col,values,command=None):
-        ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=12,pady=4)
+        field_label(self.form,label,True).grid(row=row,column=col,sticky="w",padx=12,pady=4)
         widget = ctk.CTkComboBox(self.form,values=values,state="readonly",command=command)
         widget.grid(row=row,column=col+1,sticky="ew",padx=12,pady=4)
         return widget
@@ -136,6 +141,8 @@ class CatsView(ctk.CTkFrame):
 
     def status_changed(self,_=None):
         issued = self.status.get()=="Emitida"
+        set_required(self.number.required_label,"Número",issued)
+        set_required(self.issued.required_label,"Emissão (DD/MM/AAAA)",issued)
         for field in (self.number,self.issued):
             if not issued:
                 self.set_entry(field,"")
@@ -159,13 +166,13 @@ class CatsView(ctk.CTkFrame):
         self.render()
 
     def render(self):
-        q = self.search.get().strip().casefold()
+        q = search_key(self.search.get())
         rows=[]
         for r in self.rows:
             values = (r["nome"],f'#{r["atestado_id"]}',r["unidade_historica"],MOTIVOS[r["motivo"]],
                       TIPOS_CAT[r["tipo"]],STATUS_CAT[r["status"]],r["numero"] or "",
                       format_date(r["data_emissao"]) if r["data_emissao"] else "")
-            if not q or q in " ".join(values).casefold():
+            if not q or q in search_key(" ".join(values)):
                 rows.append((r["id"],values))
         self.table.populate(rows)
 

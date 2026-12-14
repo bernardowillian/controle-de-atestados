@@ -2,11 +2,12 @@
 import re
 import sqlite3
 from app.database.connection import connect
+from app.services.text_rules import normalize_name, normalize_text
 
 TABLES = {"unidades", "cargos"}
 
 def clean_name(value):
-    value = " ".join(value.split())
+    value = normalize_name(value)
     if not value:
         raise ValueError("Informe o nome.")
     return value
@@ -41,7 +42,7 @@ def save_catalog(path, table, name, active=True, item_id=None):
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
         rows = db.execute(f"SELECT id, nome FROM {table}").fetchall()
-        if any(r["id"] != item_id and r["nome"].casefold() == name.casefold() for r in rows):
+        if any(r["id"] != item_id and normalize_name(r["nome"]) == name for r in rows):
             raise ValueError("Já existe um cadastro com esse nome.")
         if item_id is None:
             return db.execute(f"INSERT INTO {table}(nome, ativo) VALUES (?,?)", (name, int(active))).lastrowid
@@ -64,7 +65,7 @@ def list_employees(path):
 def save_employee(path, name, cpf, unit_id, role_id, registration="", active=True, employee_id=None):
     name = clean_name(name)
     cpf = normalize_cpf(cpf)
-    registration = registration.strip() or None
+    registration = normalize_text(registration) or None
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
         old = None

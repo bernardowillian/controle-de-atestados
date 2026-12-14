@@ -3,6 +3,8 @@ import sqlite3
 import customtkinter as ctk
 from tkinter import filedialog, messagebox
 from app.theme import COLORS as C
+from app.views.form_fields import field_label, required_hint
+from app.services.text_rules import search_key
 from app.services.atestados import list_records, parse_date, TIPOS, MOTIVOS
 from app.services.relatorios import report, table_data, export_excel, export_pdf
 from app.views.report_widgets import DataTable
@@ -22,11 +24,11 @@ class RelatoriosView(ctk.CTkFrame):
         self.form.grid_columnconfigure(3,weight=1)
         today = date.today()
         rows = list_records(path)
-        self.start = self.entry("De (DD/MM/AAAA)",0,0,today.replace(day=1).strftime("%d/%m/%Y"))
-        self.end = self.entry("Até (DD/MM/AAAA)",0,2,today.strftime("%d/%m/%Y"))
+        self.start = self.entry("De (DD/MM/AAAA)",0,0,today.replace(day=1).strftime("%d/%m/%Y"),required=True)
+        self.end = self.entry("Até (DD/MM/AAAA)",0,2,today.strftime("%d/%m/%Y"),required=True)
         self.query = self.entry("Nome ou CPF",1,0)
-        self.unit = self.combo("Unidade",1,2,["Todas"]+sorted({r["unidade_historica"] for r in rows}))
-        self.role = self.combo("Cargo",2,0,["Todos"]+sorted({r["cargo_historico"] for r in rows}))
+        self.unit = self.combo("Unidade",1,2,["Todas"]+sorted({search_key(r["unidade_historica"]) for r in rows}))
+        self.role = self.combo("Cargo",2,0,["Todos"]+sorted({search_key(r["cargo_historico"]) for r in rows}))
         self.kind = self.combo("Tipo",2,2,["Todos"]+list(TIPOS.values()))
         self.reason = self.combo("Motivo",3,0,["Todos"]+list(MOTIVOS.values()))
         self.cat = self.combo("CAT",3,2,list(CAT_FILTERS))
@@ -37,6 +39,7 @@ class RelatoriosView(ctk.CTkFrame):
         ctk.CTkButton(actions,text="Exportar PDF",command=lambda:self.export("pdf"),fg_color=C["accent"],text_color=C["text"]).pack(side="left")
         self.cpf = ctk.CTkCheckBox(self.form,text="Incluir CPF nos arquivos exportados (opcional)",fg_color=C["primary"])
         self.cpf.grid(row=5,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
+        required_hint(self.form).grid(row=6,column=0,columnspan=4,sticky="w",padx=12,pady=(0,8))
         self.info = ctk.CTkLabel(self,text="",text_color=C["text"],wraplength=680,justify="left")
         self.info.grid(row=1,column=0,sticky="w",pady=(0,8))
         self.table = DataTable(self,["Funcionário","Unidade","Cargo","Início","Término","Dias no período","Tipo","Motivo","CAT"],
@@ -44,8 +47,8 @@ class RelatoriosView(ctk.CTkFrame):
         self.table.grid(row=2,column=0,sticky="ew")
         self.refresh()
 
-    def entry(self,label,row,col,value=""):
-        ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=10,pady=5)
+    def entry(self,label,row,col,value="",required=False):
+        field_label(self.form,label,required).grid(row=row,column=col,sticky="w",padx=10,pady=5)
         widget = ctk.CTkEntry(self.form)
         widget.insert(0,value)
         widget.grid(row=row,column=col+1,sticky="ew",padx=10,pady=5)

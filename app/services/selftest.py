@@ -18,7 +18,7 @@ def run():
         path = root / "dados" / "controle.db"
         initialize(path)
         create_account(path,"operador teste","083619")
-        assert authenticate(path,"operador teste","083619") == "operador teste"
+        assert authenticate(path,"operador teste","083619") == "OPERADOR TESTE"
         unit = save_catalog(path,"unidades","Unidade ficticia")
         role = save_catalog(path,"cargos","Cargo ficticio")
         employee = save_employee(path,"Pessoa ficticia","00000000191",unit,role)

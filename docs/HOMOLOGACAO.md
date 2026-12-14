@@ -1,10 +1,10 @@
-# Gaúcha – Controle de Atestados 1.0.0-rc2
+# Gaúcha – Controle de Atestados 1.0.0-rc3
 
 Versão candidata para testes no computador Windows da empresa. Não introduzir dados reais até homologação de segurança.
 
 ## Instalação
 
-1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc2-x64.exe para o computador autorizado.
+1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc3-x64.exe para o computador autorizado.
 2. Abra o instalador. Siga as instruções em português e escolha se deseja o atalho na área de trabalho.
 3. Abra o programa pelo menu Iniciar ou pelo atalho. Crie a conta local com PIN de seis dígitos.
 4. Não é necessário instalar Python ou ter internet para usar o programa.
@@ -37,3 +37,7 @@ Se a versão anterior ficou aberta em segundo plano, finalize apenas GauchaContr
 O log local fica em %LOCALAPPDATA%\SSTControl\Desenvolvimento\logs\inicializacao.log.
 Ele registra etapas, tipos de exceção e posições no código, sem senhas nem conteúdo dos registros.
 Envie somente as linhas da tentativa com falha, sem outros dados pessoais.
+
+## Padronização de formulários
+
+Teste cadastro com letras minúsculas e acentos, CPF digitado e colado, campos obrigatórios e condições da CAT. Dados antigos permanecem preservados até edição; não há mesclagem automática.

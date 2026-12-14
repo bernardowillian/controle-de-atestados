@@ -24,7 +24,7 @@ def test_catalog(path):
     with pytest.raises(ValueError):
         save_catalog(path, "unidades", "unidade TESTE")
     save_catalog(path, "unidades", "Unidade renomeada", False, uid)
-    assert list_catalog(path, "unidades") == [{"id": uid, "nome": "Unidade renomeada", "ativo": 0}]
+    assert list_catalog(path, "unidades") == [{"id": uid, "nome": "UNIDADE RENOMEADA", "ativo": 0}]
 
 def test_employee_and_history(path):
     u = save_catalog(path, "unidades", "Unidade fictícia")
@@ -42,7 +42,7 @@ def test_employee_and_history(path):
     save_employee(path, "Pessoa fictícia", "00000000191", new_u, c, "TESTE", True, f)
     save_catalog(path, "unidades", "Unidade antiga", False, u)
     with connect(path) as db:
-        assert db.execute("SELECT unidade_historica FROM atestados").fetchone()[0] == "Unidade fictícia"
+        assert db.execute("SELECT unidade_historica FROM atestados").fetchone()[0] == "UNIDADE FICTICIA"
     save_employee(path, "Pessoa fictícia", "00000000191", new_u, c, "TESTE", False, f)
     assert list_employees(path)[0]["ativo"] == 0
     with pytest.raises(ValueError):

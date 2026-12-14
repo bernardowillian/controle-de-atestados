@@ -5,6 +5,8 @@ from tkinter import ttk, messagebox
 from app.services.cadastros import (list_catalog, save_catalog, list_employees,
                                     save_employee, format_cpf)
 from app.theme import COLORS as C, FONT
+from app.services.text_rules import search_key
+from app.views.form_fields import CPFEntry, field_label, required_hint
 
 class CadastroView(ctk.CTkFrame):
     def __init__(self, master, path, kind):
@@ -23,9 +25,10 @@ class CadastroView(ctk.CTkFrame):
         self.form.grid_columnconfigure(3, weight=1)
         self.heading = ctk.CTkLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
         self.heading.grid(row=0, column=0, columnspan=4, padx=14, pady=(12, 8), sticky="w")
-        self.name = self.entry("Nome", 1, 0)
+        required_hint(self.form).grid(row=0,column=2,columnspan=2,sticky="e",padx=14)
+        self.name = self.entry("Nome", 1, 0,required=True)
         if self.employee:
-            self.cpf = self.entry("CPF", 1, 2)
+            self.cpf = self.entry("CPF", 1, 2,required=True,cpf=True)
             self.registration = self.entry("Matrícula (opcional)", 2, 0)
             self.unit = self.combo("Unidade", 2, 2)
             self.role = self.combo("Cargo", 3, 0)
@@ -58,14 +61,14 @@ class CadastroView(ctk.CTkFrame):
         self.refresh()
         self.clear()
 
-    def entry(self, label, row, column):
-        ctk.CTkLabel(self.form, text=label, text_color=C["text"]).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
-        field = ctk.CTkEntry(self.form, height=34)
+    def entry(self, label, row, column, required=False, cpf=False):
+        field_label(self.form,label,required).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
+        field = (CPFEntry if cpf else ctk.CTkEntry)(self.form, height=34)
         field.grid(row=row, column=column+1, padx=(0,14), pady=6, sticky="ew")
         return field
 
     def combo(self, label, row, column):
-        ctk.CTkLabel(self.form, text=label, text_color=C["text"]).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
+        field_label(self.form,label,True).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
         field = ctk.CTkComboBox(self.form, values=[""], state="readonly", height=34)
         field.grid(row=row, column=column+1, padx=(0,14), pady=6, sticky="ew")
         return field
@@ -75,13 +78,13 @@ class CadastroView(ctk.CTkFrame):
         self.render_rows()
 
     def render_rows(self):
-        query = self.search.get().strip().casefold()
+        query = search_key(self.search.get())
         self.table.delete(*self.table.get_children())
         count = 0
         for row in self.rows:
             status = "Ativo" if row["ativo"] else "Inativo"
             values = (row["nome"], format_cpf(row["cpf"]), row["unidade"], row["cargo"], status) if self.employee else (row["nome"], status)
-            if query and query not in " ".join(str(v) for v in (*values, row.get("cpf",""), row.get("matricula") or "")).casefold():
+            if query and query not in search_key(" ".join(str(v) for v in (*values, row.get("cpf",""), row.get("matricula") or ""))):
                 continue
             self.table.insert("", "end", iid=str(row["id"]), values=values)
             count += 1

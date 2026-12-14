@@ -3,6 +3,7 @@ from datetime import date
 import re
 import unicodedata
 from app.database.connection import connect
+from app.services.text_rules import normalize_text
 from app.services.atestados import format_date, MOTIVOS
 from app.services.cadastros import format_cpf
 
@@ -43,7 +44,7 @@ def list_cats(path):
 def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=None):
     if kind not in TIPOS_CAT or status not in STATUS_CAT:
         raise ValueError("Selecione o tipo e a situação da CAT.")
-    number = number.strip()
+    number = normalize_text(number)
     if len(number) > 100:
         raise ValueError("Número da CAT muito longo.")
     if status == "emitida":
@@ -58,8 +59,8 @@ def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=Non
         record = db.execute("SELECT motivo FROM atestados WHERE id=?", (atestado_id,)).fetchone()
         if not record or record["motivo"] not in MOTIVOS_CAT:
             raise ValueError("Vincule um atestado com motivo relacionado ao trabalho.")
-        if number and db.execute("""SELECT 1 FROM cats WHERE lower(trim(numero))=lower(?)
-                                    AND id != ? LIMIT 1""", (number, cat_id or 0)).fetchone():
+        if number and any(normalize_text(r["numero"]) == number for r in db.execute(
+                "SELECT numero FROM cats WHERE numero IS NOT NULL AND id != ?",(cat_id or 0,))):
             raise ValueError("Número de CAT já cadastrado.")
         if status == "pendente" and db.execute("""SELECT 1 FROM cats WHERE atestado_id=? AND tipo=?
             AND status='pendente' AND id != ? LIMIT 1""", (atestado_id, kind, cat_id or 0)).fetchone():

@@ -8,6 +8,8 @@ from app.services.atestados import (TIPOS, MOTIVOS, period, format_date,
                                     list_records, save_record, OverlapError,
                                     matching_employees, infer_period_mode)
 from app.theme import COLORS as C, FONT
+from app.services.text_rules import search_key
+from app.views.form_fields import field_label, set_required, required_hint
 from app.views.anexos import AttachmentsDialog
 from app.services.anexos import list_attachments
 
@@ -33,6 +35,7 @@ class AtestadosView(ctk.CTkFrame):
         self.form.grid_columnconfigure(3, weight=1)
         self.heading = ctk.CTkLabel(self.form, text="Novo atestado", font=(FONT, 17, "bold"))
         self.heading.grid(row=0, column=0, columnspan=4, sticky="w", padx=12, pady=(12,6))
+        required_hint(self.form).grid(row=0,column=2,columnspan=2,sticky="e",padx=12)
         self.employee_search = self.entry("Buscar funcionário", 1, 0)
         self.employee_query = StringVar(master=self)
         self.employee_search.configure(textvariable=self.employee_query)
@@ -61,9 +64,9 @@ class AtestadosView(ctk.CTkFrame):
         self.absence = ctk.CTkCheckBox(self.form, text="Gera afastamento em dias", command=self.mode_changed,
                                         fg_color=C["primary"], hover_color=C["primary_hover"])
         self.absence.grid(row=4, column=0, columnspan=4, sticky="w", padx=12, pady=6)
-        self.start = self.entry("Início (DD/MM/AAAA)", 5, 0)
+        self.start = self.entry("Início (DD/MM/AAAA)", 5, 0,required=True)
         self.mode = self.combo("Calcular por", 5, 2, ["Quantidade de dias", "Data de término"], self.calculation_mode_changed)
-        self.value_label = ctk.CTkLabel(self.form, text="Quantidade de dias")
+        self.value_label = field_label(self.form,"Quantidade de dias",True)
         self.value_label.grid(row=6, column=0, padx=(12,6), pady=4, sticky="w")
         self.value = ctk.CTkEntry(self.form, height=33)
         self.value.grid(row=6, column=1, padx=(0,12), pady=4, sticky="ew")
@@ -150,16 +153,18 @@ class AtestadosView(ctk.CTkFrame):
         scroll(direction, "units")
         return "break"
 
-    def entry(self, label, row, col):
-        ctk.CTkLabel(self.form, text=label).grid(row=row, column=col, padx=(12,6), pady=4, sticky="w")
+    def entry(self, label, row, col, required=False):
+        field_label(self.form,label,required).grid(row=row, column=col, padx=(12,6), pady=4, sticky="w")
         field = ctk.CTkEntry(self.form, height=33)
         field.grid(row=row, column=col+1, padx=(0,12), pady=4, sticky="ew")
         return field
 
     def combo(self, label, row, col, values, command=None):
-        ctk.CTkLabel(self.form, text=label).grid(row=row, column=col, padx=(12,6), pady=4, sticky="w")
+        caption = field_label(self.form,label,True)
+        caption.grid(row=row, column=col, padx=(12,6), pady=4, sticky="w")
         field = ctk.CTkComboBox(self.form, values=values, command=command, state="readonly", height=33)
         field.grid(row=row, column=col+1, padx=(0,12), pady=4, sticky="ew")
+        field.required_label = caption
         return field
 
     @staticmethod
@@ -230,6 +235,7 @@ class AtestadosView(ctk.CTkFrame):
     def mode_changed(self, _=None):
         absence = bool(self.absence.get())
         self.mode.configure(state="readonly" if absence else "disabled")
+        set_required(self.mode.required_label,"Calcular por",absence)
         self.value.configure(state="normal" if absence else "disabled")
         self.minutes.configure(state="disabled" if absence else "normal")
         self.preview()
@@ -241,7 +247,7 @@ class AtestadosView(ctk.CTkFrame):
             mode = infer_period_mode(self.value.get(), mode)
             if mode == "termino":
                 self.mode.set("Data de término")
-        self.value_label.configure(text="Data de término" if mode == "termino" else "Quantidade de dias")
+        set_required(self.value_label,"Data de término" if mode == "termino" else "Quantidade de dias",absence)
         return period(self.start.get(), self.value.get(), mode, absence)
 
     def preview(self):
@@ -280,7 +286,7 @@ class AtestadosView(ctk.CTkFrame):
         self.render_rows()
 
     def render_rows(self):
-        q = self.search.get().strip().casefold()
+        q = search_key(self.search.get())
         children = self.table.get_children()
         if children:
             self.table.delete(*children)
@@ -289,7 +295,7 @@ class AtestadosView(ctk.CTkFrame):
             values = (r["nome"], format_cpf(r["cpf"]), r["unidade_historica"], r["cargo_historico"],
                       format_date(r["inicio"]), format_date(r["termino"]), r["dias"],
                       TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"])
-            if q and q not in " ".join(map(str, (*values, r["cpf"]))).casefold():
+            if q and q not in search_key(" ".join(map(str, (*values, r["cpf"])))):
                 continue
             self.table.insert("", "end", iid=str(r["id"]), values=values)
             n += 1

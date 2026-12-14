@@ -30,15 +30,15 @@ def login(root,path):
     ctk.CTkLabel(panel,text="Gaúcha",font=(FONT,32,"bold"),text_color=C["primary"]).pack(pady=(20,4))
     ctk.CTkLabel(panel,text="Crie sua conta local" if first else "Controle de Atestados",
                  font=(FONT,18,"bold")).pack(pady=(0,10))
-    user = ctk.CTkEntry(panel,placeholder_text="Usuário",width=320,height=36)
+    user = ctk.CTkEntry(panel,placeholder_text="Usuário *",width=320,height=36)
     user.pack(pady=5)
-    password = ctk.CTkEntry(panel,placeholder_text="Senha (6 dígitos)" if first else "Senha",show="*",width=320,height=36)
+    password = ctk.CTkEntry(panel,placeholder_text="Senha (6 dígitos) *" if first else "Senha *",show="*",width=320,height=36)
     password.pack(pady=5)
     confirmation = None
     if first:
-        confirmation = ctk.CTkEntry(panel,placeholder_text="Confirme a senha",show="*",width=320,height=36)
+        confirmation = ctk.CTkEntry(panel,placeholder_text="Confirme a senha *",show="*",width=320,height=36)
         confirmation.pack(pady=5)
-    info = ctk.CTkLabel(panel,text="Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
+    info = ctk.CTkLabel(panel,text="* Campos obrigatórios. Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
     info.pack(pady=8)
 
     def cancel():
@@ -106,7 +106,7 @@ class SecurityView(ctk.CTkFrame):
         form.grid(row=0,column=0,sticky="ew",pady=(0,12))
         ctk.CTkLabel(form,text=f"Conta local: {actor.get()}",font=(FONT,17,"bold")).pack(anchor="w",padx=14,pady=8)
         self.fields = []
-        for label in ("Senha atual","Nova senha (6 dígitos)","Confirmar nova senha"):
+        for label in ("Senha atual *","Nova senha (6 dígitos) *","Confirmar nova senha *"):
             field = ctk.CTkEntry(form,placeholder_text=label,show="*",width=330,height=35)
             field.pack(anchor="w",padx=14,pady=4)
             self.fields.append(field)
@@ -164,7 +164,7 @@ class BackupView(ctk.CTkFrame):
                      wraplength=610,justify="left").pack(anchor="w",padx=16,pady=6)
         self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup (opcional)",show="*",width=340,height=35)
         self.password.pack(anchor="w",padx=16,pady=5)
-        self.confirmation = ctk.CTkEntry(self,placeholder_text="Confirmar senha (opcional)",show="*",width=340,height=35)
+        self.confirmation = ctk.CTkEntry(self,placeholder_text="Confirmar senha (se informada)",show="*",width=340,height=35)
         self.confirmation.pack(anchor="w",padx=16,pady=5)
         ctk.CTkButton(self,text="Criar backup",fg_color=C["primary"],command=self.create).pack(anchor="w",padx=16,pady=8)
         ctk.CTkLabel(self,text="Restauração substitui os registros e o histórico de auditoria pelo conteúdo da cópia. Uma cópia do estado anterior é criada automaticamente, com a mesma proteção do arquivo restaurado.",

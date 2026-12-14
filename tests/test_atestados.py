@@ -60,7 +60,7 @@ def test_edit_preserves_snapshot(fixture):
     save_employee(p,"Pessoa fictícia","00000000191",nu,c,employee_id=f)
     save_record(p,f,d,date(2026,12,15),"medico","doenca_comum",record_id=a)
     row = list_records(p)[0]
-    assert row["unidade_historica"] == "Unidade fictícia"
+    assert row["unidade_historica"] == "UNIDADE FICTICIA"
     assert row["dias"] == 2
     assert status(row,date(2026,12,13)) == "Programado"
     assert status(row,d) == "Em afastamento"
