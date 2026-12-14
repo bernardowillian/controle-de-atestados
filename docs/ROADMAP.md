@@ -14,4 +14,4 @@
 - Definir requisitos de proteção de dados, destino seguro de backup e política de retenção.
 - O painel da v0.3.0 une intervalos por funcionário dentro do mês; validar se relatórios precisarão de dias úteis ou efetivamente trabalhados.
 - Validar nomenclatura dos indicadores e datas de retorno em função de escalas.
-- A v0.3.0 registra a lotação atual no lançamento e preserva o snapshot nas edições. Lotação retroativa, anexos, CAT e segurança de produção continuam pendentes.
+- A v0.3.0 registra a lotação atual no lançamento e preserva o snapshot nas edições. Lotação retroativa, anexos e segurança de produção continuam pendentes. A v0.4.0 oferece CAT interna vinculada a atestado e relatórios exportáveis; não contempla CAT sem atestado nem transmissão oficial.

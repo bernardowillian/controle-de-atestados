@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.3.2 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.4.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
 
@@ -55,7 +55,7 @@ Os testes usam pastas temporárias, não o banco local.
 - O indicador de dias do mês inclui todos os dias registrados no mês, inclusive futuros, por funcionário. A migração do esquema 1 para 2 preserva os registros existentes; faça uma cópia do banco de testes com o aplicativo fechado antes de atualizar.
 - Telas dos demais módulos identificadas como não implementadas.
 
-Próximas etapas: CAT; relatórios; proteção de dados, backups, homologação e instalador.
+Próximas etapas: proteção de dados, backups, homologação e instalador.
 
 ## Ajustes de usabilidade (0.3.1)
 
@@ -72,6 +72,14 @@ Próximas etapas: CAT; relatórios; proteção de dados, backups, homologação 
 - As duas opções são independentes e não recriam a tela atual: dados em edição, filtros e seleção permanecem.
 - O aplicativo inicia com o menu visível e em janela normal. O modo tela cheia usa o gerenciador de janelas do sistema, sem alterar permanentemente as configurações da barra de tarefas.
 - Sem mudanças no banco ou nas dependências.
+
+## CAT e relatórios (0.4.0)
+
+- Controle interno de CAT vinculada a documento com motivo ocupacional; não emite nem transmite a CAT ao eSocial. Atestados vinculados não podem mudar para motivo não ocupacional.
+- Registre a CAT como pendente ou emitida, com número e data de emissão quando emitida. Selecione uma linha para editar.
+- Relatórios filtram documentos cujo período intersecta as datas escolhidas. Dias por linha são recortados ao intervalo; total consolidado elimina sobreposição por funcionário. CATs vinculadas são contadas independentemente da emissão.
+- Exportação XLSX e PDF para local escolhido. CPF opcional (desmarcado por padrão); observações clínicas não exportadas. Use exclusivamente dados fictícios nesta versão.
+- Atualize dependências com python -m pip install -r requirements-dev.txt. Sem alteração do esquema SQLite.
 
 ## Privacidade
 

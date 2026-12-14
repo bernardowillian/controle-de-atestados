@@ -8,6 +8,8 @@ from app.services.dashboard import summary
 from app.theme import APP_NAME, COLORS as C, FONT
 from app.views.cadastros import CadastroView
 from app.views.atestados import AtestadosView
+from app.views.cats import CatsView
+from app.views.relatorios import RelatoriosView
 from app.services.atestados import monthly_days
 
 NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
@@ -140,6 +142,9 @@ class MainWindow(ctk.CTk):
                              text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
         elif name == "Atestados":
             view = AtestadosView(self.content, self.path)
+            view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
+        elif name in ("Controle de CAT", "Relatórios"):
+            view = (CatsView if name == "Controle de CAT" else RelatoriosView)(self.content, self.path)
             view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
         else:
             ctk.CTkLabel(self.content, text="Módulo previsto para uma próxima versão.",

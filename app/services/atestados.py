@@ -131,6 +131,9 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
                 raise ValueError("Atestado não encontrado.")
             if old["funcionario_id"] != employee_id:
                 raise ValueError("Não é possível trocar o funcionário de um atestado existente.")
+            if reason not in ("acidente_tipico", "acidente_trajeto", "doenca_ocupacional") and db.execute(
+                    "SELECT 1 FROM cats WHERE atestado_id=? LIMIT 1", (record_id,)).fetchone():
+                raise ValueError("Este atestado possui CAT vinculada. Não é possível mudar para motivo não ocupacional.")
         emp = db.execute("""SELECT f.ativo, u.nome AS unidade, c.nome AS cargo
             FROM funcionarios f JOIN unidades u ON u.id=f.unidade_id
             JOIN cargos c ON c.id=f.cargo_id WHERE f.id=?""", (employee_id,)).fetchone()

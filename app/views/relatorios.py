@@ -1,0 +1,94 @@
+from datetime import date
+import sqlite3
+import customtkinter as ctk
+from tkinter import filedialog, messagebox
+from app.theme import COLORS as C
+from app.services.atestados import list_records, parse_date, TIPOS, MOTIVOS
+from app.services.relatorios import report, table_data, export_excel, export_pdf
+from app.views.report_widgets import DataTable
+
+CAT_FILTERS = {"Todas":"","Pendentes":"pendente","Emitidas":"emitida",
+               "Sem registro":"sem_registro","Não se aplica":"nao_aplicavel"}
+
+class RelatoriosView(ctk.CTkFrame):
+    def __init__(self,master,path):
+        super().__init__(master,fg_color=C["background"])
+        self.path = path
+        self.grid_columnconfigure(0,weight=1)
+        self.form = ctk.CTkFrame(self,fg_color=C["surface"])
+        self.form.grid(row=0,column=0,sticky="ew",pady=(0,10))
+        self.form.grid_columnconfigure(1,weight=1)
+        self.form.grid_columnconfigure(3,weight=1)
+        today = date.today()
+        rows = list_records(path)
+        self.start = self.entry("De (DD/MM/AAAA)",0,0,today.replace(day=1).strftime("%d/%m/%Y"))
+        self.end = self.entry("Até (DD/MM/AAAA)",0,2,today.strftime("%d/%m/%Y"))
+        self.query = self.entry("Nome ou CPF",1,0)
+        self.unit = self.combo("Unidade",1,2,["Todas"]+sorted({r["unidade_historica"] for r in rows}))
+        self.role = self.combo("Cargo",2,0,["Todos"]+sorted({r["cargo_historico"] for r in rows}))
+        self.kind = self.combo("Tipo",2,2,["Todos"]+list(TIPOS.values()))
+        self.reason = self.combo("Motivo",3,0,["Todos"]+list(MOTIVOS.values()))
+        self.cat = self.combo("CAT",3,2,list(CAT_FILTERS))
+        actions = ctk.CTkFrame(self.form,fg_color="transparent")
+        actions.grid(row=4,column=0,columnspan=4,sticky="w",padx=12,pady=10)
+        ctk.CTkButton(actions,text="Consultar",command=self.refresh,fg_color=C["primary"]).pack(side="left",padx=(0,8))
+        ctk.CTkButton(actions,text="Exportar Excel",command=lambda:self.export("xlsx"),fg_color=C["primary"]).pack(side="left",padx=(0,8))
+        ctk.CTkButton(actions,text="Exportar PDF",command=lambda:self.export("pdf"),fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        self.cpf = ctk.CTkCheckBox(self.form,text="Incluir CPF nos arquivos exportados (opcional)",fg_color=C["primary"])
+        self.cpf.grid(row=5,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
+        self.info = ctk.CTkLabel(self,text="",text_color=C["text"],wraplength=680,justify="left")
+        self.info.grid(row=1,column=0,sticky="w",pady=(0,8))
+        self.table = DataTable(self,["Funcionário","Unidade","Cargo","Início","Término","Dias no período","Tipo","Motivo","CAT"],
+                               [180,130,130,105,105,110,170,180,220],height=12)
+        self.table.grid(row=2,column=0,sticky="ew")
+        self.refresh()
+
+    def entry(self,label,row,col,value=""):
+        ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=10,pady=5)
+        widget = ctk.CTkEntry(self.form)
+        widget.insert(0,value)
+        widget.grid(row=row,column=col+1,sticky="ew",padx=10,pady=5)
+        return widget
+
+    def combo(self,label,row,col,values):
+        ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=10,pady=5)
+        widget = ctk.CTkComboBox(self.form,values=values,state="readonly")
+        widget.set(values[0])
+        widget.grid(row=row,column=col+1,sticky="ew",padx=10,pady=5)
+        return widget
+
+    def refresh(self):
+        try:
+            data = report(self.path,parse_date(self.start.get()),parse_date(self.end.get()),self.query.get(),
+                "" if self.unit.get()=="Todas" else self.unit.get(),
+                "" if self.role.get()=="Todos" else self.role.get(),
+                next((k for k,v in TIPOS.items() if v==self.kind.get()),""),
+                next((k for k,v in MOTIVOS.items() if v==self.reason.get()),""),
+                CAT_FILTERS[self.cat.get()])
+        except (ValueError,sqlite3.Error) as exc:
+            self.table.populate([])
+            self.info.configure(text="Consulta inválida. Confira o período e tente novamente.",text_color=C["danger"])
+            messagebox.showwarning("Relatórios",str(exc) if isinstance(exc,ValueError) else "Falha na consulta local.",parent=self)
+            return None
+        self.info.configure(text=f'{data["documentos"]} documento(s) | {data["funcionarios"]} funcionário(s) | '
+                            f'{data["dias"]} dias distintos | CATs vinculadas: {data["cats_pendentes"]} pendente(s), '
+                            f'{data["cats_emitidas"]} emitida(s).\nDias por linha podem se sobrepor; o total elimina duplicidade.',
+                            text_color=C["text"])
+        _,values = table_data(data)
+        self.table.populate((r["id"],v) for r,v in zip(data["rows"],values))
+        return data
+
+    def export(self,ext):
+        data = self.refresh()
+        if data is None:
+            return
+        destination = filedialog.asksaveasfilename(parent=self,defaultextension="."+ext,
+            initialfile="relatorio_atestados."+ext,filetypes=[("Excel" if ext=="xlsx" else "PDF","*."+ext)])
+        if not destination:
+            return
+        try:
+            (export_excel if ext=="xlsx" else export_pdf)(data,destination,bool(self.cpf.get()))
+        except Exception:
+            messagebox.showerror("Relatórios","Não foi possível exportar. Verifique as dependências, permissões e se o arquivo está fechado.",parent=self)
+            return
+        messagebox.showinfo("Relatórios","Arquivo exportado. Mantenha-o em local autorizado.",parent=self)
