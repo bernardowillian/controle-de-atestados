@@ -109,15 +109,15 @@ class BackupView(ctk.CTkFrame):
         super().__init__(master,fg_color=C["surface"])
         self.path = path
         self.grid_columnconfigure(0,weight=1)
-        ctk.CTkLabel(self,text="Backup criptografado",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
-        ctk.CTkLabel(self,text="Use uma senha exclusiva do backup (mín. 12 caracteres). Guarde-a em local seguro. A conta de acesso não é incluída. Não é possível recuperar uma senha de backup perdida.",
+        ctk.CTkLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
+        ctk.CTkLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. A conta de acesso não é incluída.",
                      wraplength=610,justify="left").pack(anchor="w",padx=16,pady=6)
-        self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup",show="*",width=340,height=35)
+        self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup (opcional)",show="*",width=340,height=35)
         self.password.pack(anchor="w",padx=16,pady=5)
-        self.confirmation = ctk.CTkEntry(self,placeholder_text="Confirmar senha (para criar backup)",show="*",width=340,height=35)
+        self.confirmation = ctk.CTkEntry(self,placeholder_text="Confirmar senha (opcional)",show="*",width=340,height=35)
         self.confirmation.pack(anchor="w",padx=16,pady=5)
         ctk.CTkButton(self,text="Criar backup",fg_color=C["primary"],command=self.create).pack(anchor="w",padx=16,pady=8)
-        ctk.CTkLabel(self,text="Restauração substitui os registros e o histórico de auditoria pelo conteúdo da cópia. Uma cópia criptografada do estado anterior é criada automaticamente.",
+        ctk.CTkLabel(self,text="Restauração substitui os registros e o histórico de auditoria pelo conteúdo da cópia. Uma cópia do estado anterior é criada automaticamente, com a mesma proteção do arquivo restaurado.",
                      wraplength=610,justify="left",text_color=C["danger"]).pack(anchor="w",padx=16,pady=8)
         ctk.CTkButton(self,text="Restaurar backup",fg_color=C["accent"],text_color=C["text"],command=self.restore).pack(anchor="w",padx=16,pady=(0,16))
 
@@ -132,7 +132,7 @@ class BackupView(ctk.CTkFrame):
             return
         dest = filedialog.asksaveasfilename(parent=self,defaultextension=".sstbackup",
                   initialfile=f"gaucha-{datetime.now():%Y%m%d-%H%M%S}.sstbackup",
-                  filetypes=[("Backup criptografado","*.sstbackup")])
+                  filetypes=[("Backup do sistema","*.sstbackup")])
         if not dest:
             return
         try:
@@ -144,11 +144,11 @@ class BackupView(ctk.CTkFrame):
             messagebox.showerror("Backup","Falha na criação da cópia.",parent=self)
             return
         self.clear()
-        messagebox.showinfo("Backup","Cópia criada. Guarde uma cópia fora deste computador.",parent=self)
+        messagebox.showinfo("Backup","Cópia criada. Guarde em local autorizado fora deste computador.",parent=self)
 
     def restore(self):
-        source = filedialog.askopenfilename(parent=self,filetypes=[("Backup criptografado","*.sstbackup")])
-        if not source or not messagebox.askyesno("Restaurar backup","Substituir os dados atuais? Uma cópia de segurança anterior será criada.",parent=self):
+        source = filedialog.askopenfilename(parent=self,filetypes=[("Backup do sistema","*.sstbackup")])
+        if not source or not messagebox.askyesno("Restaurar backup","Substituir os dados atuais? Uma cópia anterior será criada com a mesma proteção do backup escolhido.",parent=self):
             return
         try:
             previous = restore_backup(self.path,source,self.password.get())

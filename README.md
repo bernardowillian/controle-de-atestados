@@ -1,8 +1,8 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.5.2 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.5.3 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
-Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups criptografados, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
+Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
 ## Executar no Windows
 
@@ -92,7 +92,7 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 
 - Primeiro acesso cria uma única conta local em seguranca.db (separada do banco operacional). Senhas com scrypt e salt; tentativas incorretas não bloqueiam o acesso a partir da v0.5.2. Não existe senha padrão. Não há recuperação automática da senha de acesso.
 - Configurações permite alterar senha e consultar os últimos 300 eventos de auditoria. Triggers registram inclusão, alteração e exclusão nas tabelas de negócio; login, logout, exportações e backups também são registrados. Não há conteúdo clínico ou CPF no log. A auditoria não é inviolável.
-- Backup manual criptografado e autenticado com Fernet e chave derivada por scrypt; senha exclusiva de pelo menos 12 caracteres. A conta local e anexos externos não são incluídos. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia criptografada anterior automaticamente. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
+- Backup manual com criptografia opcional usando Fernet e chave derivada por scrypt; senha independente de pelo menos 6 caracteres quando informada (desde 0.5.3). A conta local e anexos externos não são incluídos. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia anterior automaticamente com a mesma proteção do arquivo restaurado. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
 - A migração 2 para 3 cria auditoria e mantém cadastros. Antes de atualizar, feche o aplicativo e copie o banco fictício. Instale as novas dependências.
 - Banco operacional e exportações continuam sem criptografia própria. Antes de dados reais, exigir conta Windows individual, permissões de arquivo, proteção do disco e dos backups externos, bloqueio de sessão e política de retenção. Backup automático periódico e anexos ainda pendentes.
 
@@ -100,7 +100,7 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 
 - Novas contas e alterações de senha exigem exatamente seis dígitos ASCII, incluindo zeros à esquerda. Não há PIN padrão.
 - Contas existentes mantêm a senha anterior até que seja alterada em Configurações. A partir da v0.5.2, não há bloqueio por tentativas incorretas.
-- A senha de backup continua independente e exige de 12 a 256 caracteres.
+- A senha de backup continua independente e, desde 0.5.3, é opcional (6 a 256 caracteres quando informada).
 - PIN de seis dígitos é uma opção provisória de desenvolvimento e não protege contra ataque offline ao arquivo de credenciais. Reavaliar antes da produção.
 
 ## Acesso sem bloqueio (0.5.2)
@@ -109,6 +109,13 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Bloqueios antigos são limpos na primeira tentativa após a atualização, sem apagar credenciais ou dados.
 - Falhas de login continuam registradas na auditoria pela interface.
 - A retirada do bloqueio reduz a proteção contra adivinhação do PIN. Somente dados fictícios até a homologação de segurança.
+
+## Backup com senha opcional (0.5.3)
+
+- Deixe a senha e a confirmação vazias para criar uma cópia sem senha. Quando preenchida, a senha exige no mínimo seis caracteres; senhas maiores continuam aceitas.
+- Backups sem senha não são criptografados. O checksum SHA-256 detecta corrupção acidental, mas não autentica o arquivo. Importe somente arquivos de origem confiável.
+- Backups criptografados antigos continuam compatíveis com a senha original. A cópia automática anterior à restauração usa a mesma proteção e senha do arquivo restaurado.
+- Não há mudança no login, no esquema SQLite nem nas dependências. Use somente dados fictícios até a homologação de segurança.
 
 ## Privacidade
 

@@ -85,9 +85,46 @@ def test_pin_invalid(pin):
     with pytest.raises(ValueError):
         validate_pin(pin)
 
-def test_backup_rejects_short_pin(path,tmp_path):
+def test_backup_rejects_short_password(path,tmp_path):
     with pytest.raises(ValueError):
-        create_backup(path,tmp_path/"copia.sstbackup","083619")
+        create_backup(path,tmp_path/"copia.sstbackup","12345")
+
+def test_six_character_backup(path,tmp_path):
+    dest=tmp_path/"copia.sstbackup"
+    save_catalog(path,"unidades","Unidade ficticia")
+    create_backup(path,dest,"Ab12xy")
+    assert b"Unidade ficticia" not in dest.read_bytes()
+    with pytest.raises(ValueError):
+        restore_backup(path,dest)
+    with pytest.raises(ValueError):
+        restore_backup(path,dest,"Ab12xz")
+    previous=restore_backup(path,dest,"Ab12xy")
+    assert previous.read_bytes().startswith(b"SSTBACKUP1\n")
+
+def test_unprotected_backup(path,tmp_path):
+    from app.services.backups import PLAIN_MAGIC
+    dest=tmp_path/"copia.sstbackup"
+    save_catalog(path,"unidades","Unidade original")
+    create_backup(path,dest)
+    assert dest.read_bytes().startswith(PLAIN_MAGIC)
+    assert b"Unidade original" in dest.read_bytes()
+    save_catalog(path,"unidades","Unidade posterior")
+    with pytest.raises(ValueError):
+        restore_backup(path,dest,"Ab12xy")
+    previous=restore_backup(path,dest)
+    assert len(list_catalog(path,"unidades"))==1
+    assert previous.read_bytes().startswith(PLAIN_MAGIC)
+    restore_backup(path,previous)
+    assert len(list_catalog(path,"unidades"))==2
+
+def test_unprotected_backup_corruption(path,tmp_path):
+    dest=tmp_path/"copia.sstbackup"
+    create_backup(path,dest)
+    payload=bytearray(dest.read_bytes())
+    payload[-1]^=1
+    dest.write_bytes(payload)
+    with pytest.raises(ValueError,match="corrompido"):
+        restore_backup(path,dest)
 
 def test_existing_password_remains_valid(path):
     from app.services.auth import _initialize, _hash
