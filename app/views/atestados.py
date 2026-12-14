@@ -100,7 +100,7 @@ class AtestadosView(ctk.CTkFrame):
                              if not q or q in (self.employee_label(e) + " " + e["cpf"]).casefold()}
         current = self.employee.get()
         self.employee.configure(values=list(self.employee_map) or [""])
-        self.employee.set(current if current in self.employee_map else next(iter(self.employee_map), ""))
+        self.employee.set(current if current in self.employee_map else "")
         self.employee_changed()
 
     def employee_changed(self, _=None):
@@ -144,6 +144,7 @@ class AtestadosView(ctk.CTkFrame):
         self.heading.configure(text="Novo atestado")
         self.employee.configure(state="readonly")
         self.set_entry(self.employee_search, "")
+        self.employee.set("")
         self.filter_employees()
         self.kind.set(TIPOS["medico"])
         self.reason.set(MOTIVOS["doenca_comum"])
@@ -212,6 +213,8 @@ class AtestadosView(ctk.CTkFrame):
             start, end, _, _ = self.read_period()
             absence = bool(self.absence.get())
             raw_minutes = self.minutes.get().strip()
+            if not absence and raw_minutes and (not raw_minutes.isascii() or not raw_minutes.isdecimal() or len(raw_minutes) > 4):
+                raise ValueError("Informe a duração em minutos inteiros entre 1 e 1440.")
             minutes = int(raw_minutes) if not absence and raw_minutes else None
             kind = next(k for k,v in TIPOS.items() if v == self.kind.get())
             reason = next(k for k,v in MOTIVOS.items() if v == self.reason.get())
