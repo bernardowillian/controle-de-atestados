@@ -157,6 +157,23 @@ def migrate_simple_medical(db):
     finally:
         db.execute("PRAGMA foreign_keys=ON")
 
+def migrate_cat_documents(db):
+    """Schema 6 -> 7: CAT observations and independent attachments."""
+    statements = ["ALTER TABLE cats ADD COLUMN observacoes TEXT;", """CREATE TABLE cat_anexos (
+        id INTEGER PRIMARY KEY,
+        cat_id INTEGER NOT NULL REFERENCES cats(id),
+        caminho_relativo TEXT NOT NULL UNIQUE,
+        nome_original TEXT NOT NULL,
+        conteudo BLOB NOT NULL,
+        sha256 TEXT NOT NULL,
+        criado_em TEXT NOT NULL
+    );""", "CREATE INDEX idx_cat_anexos_cat ON cat_anexos(cat_id);"]
+    for action, ref in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+        statements.append(f"""CREATE TRIGGER audit_cat_anexos_{action.lower()} AFTER {action} ON cat_anexos
+            BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id)
+            VALUES (audit_actor(),'{action}','cat_anexos',{ref}.id); END;""")
+    db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=7;\nCOMMIT;")
+
 def initialize(path: Path):
     with connect(path) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -194,5 +211,8 @@ def initialize(path: Path):
             version = 5
         if version == 5:
             migrate_simple_medical(db)
-        elif version != 6:
+            version = 6
+        if version == 6:
+            migrate_cat_documents(db)
+        elif version != 7:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")

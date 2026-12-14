@@ -11,7 +11,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 from app.services.session import actor
 from app.services.audit import event
-from app.database.connection import connect, migrate_attachments, migrate_medical, migrate_simple_medical
+from app.database.connection import connect, migrate_attachments, migrate_medical, migrate_simple_medical, migrate_cat_documents
 from app.services.storage import private_directory
 
 MAGIC = b"SSTBACKUP1\n"
@@ -117,7 +117,10 @@ def _validated_backup(path,source,password=""):
             version=5
         if version==5:
             migrate_simple_medical(incoming)
-        elif version!=6:
+            version=6
+        if version==6:
+            migrate_cat_documents(incoming)
+        elif version!=7:
             raise ValueError("Versão do backup incompatível.")
         with connect(path) as live:
             if _schema(incoming)!=_schema(live):
@@ -125,7 +128,7 @@ def _validated_backup(path,source,password=""):
         if incoming.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or incoming.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("O backup contém inconsistências.")
         # Validate attachment content as well as the database structure.
-        for data,digest in incoming.execute("SELECT conteudo,sha256 FROM anexos"):
+        for data,digest in incoming.execute("SELECT conteudo,sha256 FROM anexos UNION ALL SELECT conteudo,sha256 FROM cat_anexos"):
             if data is None or not digest or not hmac.compare_digest(hashlib.sha256(data).hexdigest(),digest):
                 raise ValueError("O backup contém anexo indisponível ou corrompido.")
         return incoming
@@ -138,7 +141,7 @@ def verify_backup(path,source,password=""):
     incoming = _validated_backup(path,source,password)
     try:
         return {"version":incoming.execute("PRAGMA user_version").fetchone()[0],
-                "attachments":incoming.execute("SELECT count(*) FROM anexos").fetchone()[0]}
+                "attachments":incoming.execute("SELECT (SELECT count(*) FROM anexos)+(SELECT count(*) FROM cat_anexos)").fetchone()[0]}
     finally:
         incoming.close()
 

@@ -287,9 +287,9 @@ class AtestadosView(ctk.CTkFrame):
         self.cid_label.configure(text="\n".join(f'{r["codigo"]} — {r["descricao"]}' for r in self.cids) or "Não informado")
 
     def pick_cid(self):
-        row=choose_cid(self,self.path)
-        if row and not any(r["codigo"]==row["codigo"] for r in self.cids):
-            self.cids.append(row)
+        rows=choose_cid(self,self.path,self.cids)
+        if rows is not None:
+            self.cids=rows
             self.render_cids()
 
     def remove_cid(self):

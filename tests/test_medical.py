@@ -77,7 +77,7 @@ def test_atestado_snapshots_and_backup(sample,tmp_path):
         save_record(p,f,d,d,"medico","doenca_comum",allow_overlap=True,cid_code="Z99.9")
     dest=tmp_path/"copia.sstbackup"
     create_backup(p,dest)
-    assert verify_backup(p,dest)["version"]==6
+    assert verify_backup(p,dest)["version"]==7
     save_record(p,f,d,d,"medico","doenca_comum",record_id=a)
     assert list_records(p)[0]["cid_codigo"] is None
     restore_backup(p,dest)

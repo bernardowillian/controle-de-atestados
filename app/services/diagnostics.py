@@ -17,7 +17,7 @@ def diagnose(path):
         integrity = all(r[0]=="ok" for r in db.execute("PRAGMA integrity_check"))
         foreign_keys = db.execute("PRAGMA foreign_key_check").fetchone() is None
         count = invalid = size = 0
-        for row in db.execute("SELECT conteudo,sha256 FROM anexos"):
+        for row in db.execute("SELECT conteudo,sha256 FROM anexos UNION ALL SELECT conteudo,sha256 FROM cat_anexos"):
             count += 1
             data = row["conteudo"]
             size += len(data) if data is not None else 0

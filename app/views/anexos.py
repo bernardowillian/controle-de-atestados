@@ -1,24 +1,29 @@
 """Gerenciamento de anexos vinculados a um atestado salvo."""
 from pathlib import Path
+from datetime import datetime
+from uuid import uuid4
 import sqlite3
 import customtkinter as ctk
 from tkinter import filedialog, messagebox
 from app.theme import COLORS as C, FONT
-from app.services.anexos import list_attachments, add_attachment, save_attachment_copy, remove_attachment
+from app.services.anexos import list_attachments, add_attachment, add_attachment_bytes, save_attachment_copy, remove_attachment
+from app.services.clipboard import clipboard_png
 from app.views.report_widgets import DataTable
 
 class AttachmentsDialog(ctk.CTkToplevel):
-    def __init__(self, master, path, record_id):
+    def __init__(self, master, path, record_id, *, owner="atestado"):
         super().__init__(master)
         self.path,self.record_id = path,record_id
-        self.title(f"Gaúcha | Anexos do atestado #{record_id}")
-        self.geometry("750x420")
-        self.minsize(560,350)
+        self.owner=owner
+        label="da CAT" if owner=="cat" else "do atestado"
+        self.title(f"Gaúcha | Anexos {label} #{record_id}")
+        self.geometry("830x460")
+        self.minsize(720,350)
         self.transient(master.winfo_toplevel())
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(2,weight=1)
-        ctk.CTkLabel(self,text=f"Anexos do atestado #{record_id}",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(14,4))
-        ctk.CTkLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • 60 MiB no total do banco.\nSomente dados fictícios. Os arquivos ficam no banco local, sem criptografia própria.",
+        ctk.CTkLabel(self,text=f"Anexos {label} #{record_id}",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(14,4))
+        ctk.CTkLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • 60 MiB no total do banco.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem.\nSomente dados fictícios. Os arquivos ficam no banco local, sem criptografia própria.",
                      justify="left",wraplength=690,text_color=C["muted"]).grid(row=1,column=0,sticky="w",padx=16,pady=(0,8))
         self.table = DataTable(self,["Arquivo","Tamanho","Incluído (UTC)"],[340,100,160],height=9)
         self.table.grid(row=2,column=0,sticky="nsew",padx=16)
@@ -26,16 +31,23 @@ class AttachmentsDialog(ctk.CTkToplevel):
         buttons.grid(row=3,column=0,sticky="ew",padx=16,pady=12)
         for label,command,color in (
             ("Adicionar arquivos",self.add,C["primary"]),
+            ("Colar imagem (Ctrl+V)",self.paste,C["primary"]),
             ("Salvar cópia",self.copy,C["primary"]),
             ("Remover",self.remove,C["danger"]),
             ("Fechar",self.destroy,C["muted"])):
-            ctk.CTkButton(buttons,text=label,command=command,fg_color=color,width=110).pack(side="left",padx=(0,6))
+            ctk.CTkButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).pack(side="left",padx=(0,6))
+        self.bind("<Control-v>",self.paste,add="+")
+        self.bind("<Control-V>",self.paste,add="+")
         self.refresh()
         self.lift()
+        self.update_idletasks()
+        if not self.winfo_viewable():
+            self.wait_visibility()
         self.grab_set()
+        self.table.tree.focus_set()
 
     def refresh(self):
-        self.rows = list_attachments(self.path,self.record_id)
+        self.rows = list_attachments(self.path,self.record_id,owner=self.owner)
         self.table.populate((r["id"],(r["nome_original"],
             f'{r["tamanho"]/1024:.1f} KiB' if r["tamanho"] is not None else "Indisponível",
             r["criado_em"] or "")) for r in self.rows)
@@ -51,12 +63,26 @@ class AttachmentsDialog(ctk.CTkToplevel):
         sources = filedialog.askopenfilenames(parent=self,filetypes=[("Documentos e imagens","*.pdf *.jpg *.jpeg *.png"),("PDF","*.pdf"),("Imagens","*.jpg *.jpeg *.png")])
         for source in sources:
             try:
-                add_attachment(self.path,self.record_id,source)
+                add_attachment(self.path,self.record_id,source,owner=self.owner)
             except ValueError as exc:
                 messagebox.showwarning("Anexos",str(exc),parent=self)
             except (OSError,sqlite3.Error):
                 messagebox.showerror("Anexos","Não foi possível copiar o arquivo.",parent=self)
         self.refresh()
+
+    def paste(self,_event=None):
+        try:
+            data=clipboard_png()
+            name=f"IMAGEM-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:6]}.png"
+            key=add_attachment_bytes(self.path,self.record_id,name,data,owner=self.owner)
+            self.refresh()
+            self.table.tree.selection_set(str(key))
+            self.table.tree.see(str(key))
+        except ValueError as exc:
+            messagebox.showwarning("Anexos",str(exc),parent=self)
+        except (OSError,sqlite3.Error):
+            messagebox.showerror("Anexos","Não foi possível colar a imagem.",parent=self)
+        return "break"
 
     def copy(self):
         row = self.selected()
@@ -68,7 +94,7 @@ class AttachmentsDialog(ctk.CTkToplevel):
         if not destination:
             return
         try:
-            save_attachment_copy(self.path,self.record_id,row["id"],destination)
+            save_attachment_copy(self.path,self.record_id,row["id"],destination,owner=self.owner)
         except ValueError as exc:
             messagebox.showwarning("Anexos",str(exc),parent=self)
         except (OSError,sqlite3.Error):
@@ -79,10 +105,10 @@ class AttachmentsDialog(ctk.CTkToplevel):
     def remove(self):
         row = self.selected()
         if not row or not messagebox.askyesno("Remover anexo",
-            "Remover este documento do atestado? Cópias existentes em backups não serão apagadas.",parent=self):
+            "Remover este documento do registro? Cópias existentes em backups não serão apagadas.",parent=self):
             return
         try:
-            remove_attachment(self.path,self.record_id,row["id"])
+            remove_attachment(self.path,self.record_id,row["id"],owner=self.owner)
         except (ValueError,sqlite3.Error):
             messagebox.showerror("Anexos","Não foi possível remover o arquivo.",parent=self)
         self.refresh()

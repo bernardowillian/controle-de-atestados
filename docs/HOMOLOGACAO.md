@@ -1,10 +1,10 @@
-# Gaúcha – Controle de Atestados 1.0.0-rc6
+# Gaúcha – Controle de Atestados 1.0.0-rc7
 
 Versão candidata para testes no computador Windows da empresa. Não introduzir dados reais até homologação de segurança.
 
 ## Instalação
 
-1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc6-x64.exe para o computador autorizado.
+1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc7-x64.exe para o computador autorizado.
 2. Abra o instalador. Siga as instruções em português e escolha se deseja o atalho na área de trabalho.
 3. Abra o programa pelo menu Iniciar ou pelo atalho. Crie a conta local com PIN de seis dígitos.
 4. Não é necessário instalar Python ou ter internet para usar o programa.
@@ -45,3 +45,7 @@ Teste cadastro com letras minúsculas e acentos, CPF digitado e colado, campos o
 ## Desenvolvimento RC4
 
 Validar primeiro no Linux. A compilação Windows está desativada para pushes; use somente ao concluir as melhorias. Criar backup antes de atualizar. Testar importação oficial do CID-10, busca por descrição e código, médico novo dentro do atestado, cartão de confirmação, navegação preservando o formulário e restauração de backups antigos e novos.
+
+## RC7
+
+No Linux, valide seleção CID em buscas sucessivas, remoção e cancelamento. Copie imagem fictícia e cole por botão e Ctrl+V; valide ausência de imagem e duplicidade. Teste observações CAT, anexos separados e restauração. Instale xclip ou wl-clipboard conforme a sessão gráfica. Não gerar instalador nesta etapa.

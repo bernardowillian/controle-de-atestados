@@ -35,45 +35,84 @@ def wait_modal(master,win):
         if previous is not None and previous.winfo_exists():
             previous.grab_set()
 
-def choose_cid(master,path):
-    """Return the selected catalog row, or None on cancel."""
-    win=modal(master,"Gaúcha | Dicionário CID-10",800,500)
-    win.minsize(580,380)
+def choose_cid(master,path,initial=()):
+    """Keep selections across searches; return all on confirmation, None on cancel."""
+    win=modal(master,"Gaúcha | Dicionário CID",960,580)
+    win.minsize(760,450)
     win.grid_columnconfigure(0,weight=1)
     win.grid_rowconfigure(3,weight=1)
     result=[]
-    ctk.CTkLabel(win,text="Dicionário CID-10",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,0))
+    chosen={r["codigo"]:dict(r) for r in initial}
+    ctk.CTkLabel(win,text="Dicionário CID",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,0))
     ctk.CTkLabel(win,text="CID-10 importado / códigos manuais • registre apenas o CID do documento. Não atribua diagnóstico.",
                  wraplength=740,justify="left").grid(row=1,column=0,sticky="w",padx=16,pady=4)
     query=StringVar(master=win)
     field=ctk.CTkEntry(win,textvariable=query,placeholder_text="Pesquisar código ou condição")
     field.grid(row=2,column=0,sticky="ew",padx=16,pady=4)
-    table=DataTable(win,["CID","Descrição","Origem"],[90,520,110],height=12)
-    table.grid(row=3,column=0,sticky="nsew",padx=16,pady=4)
+    tables=ctk.CTkFrame(win,fg_color="transparent")
+    tables.grid(row=3,column=0,sticky="nsew",padx=16,pady=4)
+    tables.grid_columnconfigure(0,weight=3)
+    tables.grid_columnconfigure(1,weight=2)
+    tables.grid_rowconfigure(1,weight=1)
+    ctk.CTkLabel(tables,text="Resultados — marque com um clique",font=(FONT,13,"bold")).grid(row=0,column=0,sticky="w")
+    chosen_title=ctk.CTkLabel(tables,text="",font=(FONT,13,"bold"))
+    chosen_title.grid(row=0,column=1,sticky="w",padx=8)
+    table=DataTable(tables,["✓","CID","Descrição","Origem"],[55,80,340,90],height=12)
+    table.grid(row=1,column=0,sticky="nsew",padx=(0,6))
+    basket=DataTable(tables,["CID","Descrição"],[80,235],height=12)
+    basket.grid(row=1,column=1,sticky="nsew",padx=(6,0))
+    ctk.CTkLabel(tables,text="Clique no resultado para adicionar ou desmarcar.",text_color=C["muted"]).grid(row=2,column=0,sticky="w")
+    ctk.CTkLabel(tables,text="Clique aqui para remover.",text_color=C["muted"]).grid(row=2,column=1,sticky="w",padx=8)
     detail=ctk.CTkLabel(win,text="",wraplength=730,justify="left",anchor="w")
     detail.grid(row=4,column=0,sticky="ew",padx=16)
     footer=ctk.CTkFrame(win,fg_color="transparent")
     footer.grid(row=5,column=0,sticky="ew",padx=16,pady=10)
     rows={}
+    def redraw_basket():
+        chosen_title.configure(text=f"CIDs selecionados ({len(chosen)})")
+        basket.populate((code,(code,r["descricao"])) for code,r in chosen.items())
     def refresh():
         found,total=search_cid(path,query.get())
         rows.clear()
         rows.update((r["codigo"],r) for r in found)
-        table.populate((r["codigo"],(r["codigo"],r["descricao"],r["origem"])) for r in found)
+        table.populate((r["codigo"],("✓" if r["codigo"] in chosen else "□",r["codigo"],r["descricao"],r["origem"])) for r in found)
+        redraw_basket()
         count=catalog_count(path)
         detail.configure(text=(f"{total} resultado(s) • exibindo até 200 de {count} códigos" if count else
             "Dicionário vazio. Importe a tabela ou cadastre um CID manualmente."))
-    def selected(_=None):
-        keys=table.tree.selection()
-        if keys and keys[0] in rows:
-            row=rows[keys[0]]
-            detail.configure(text=f'{row["codigo"]} — {row["descricao"]}')
-    def confirm(_=None):
-        keys=table.tree.selection()
-        if not keys or keys[0] not in rows:
-            messagebox.showwarning("CID","Selecione uma linha da tabela.",parent=win)
+    def toggle(code):
+        if code not in rows:
             return
-        result.append(rows[keys[0]])
+        row=rows[code]
+        if code in chosen:
+            del chosen[code]
+        else:
+            chosen[code]=dict(row)
+        table.tree.set(code,"c0","✓" if code in chosen else "□")
+        redraw_basket()
+        detail.configure(text=f'{code} — {row["descricao"]}')
+
+    def toggle_click(event):
+        if table.tree.identify_region(event.x,event.y)=="cell":
+            toggle(table.tree.identify_row(event.y))
+            return "break"
+
+    def toggle_key(_=None):
+        toggle(table.tree.focus())
+        return "break"
+
+    def remove_click(event):
+        if basket.tree.identify_region(event.x,event.y)=="cell":
+            code=basket.tree.identify_row(event.y)
+            if code in chosen:
+                del chosen[code]
+                if table.tree.exists(code):
+                    table.tree.set(code,"c0","□")
+                redraw_basket()
+            return "break"
+
+    def confirm():
+        result.append(list(chosen.values()))
         win.destroy()
     def import_zip():
         src=filedialog.askopenfilename(parent=win,title="Selecione CID10CSV.zip do DATASUS",filetypes=[("Arquivo ZIP","*.zip")])
@@ -105,18 +144,20 @@ def choose_cid(master,path):
             dialog.destroy()
             query.set(key)
             if table.tree.exists(key):
-                table.tree.selection_set(key)
+                if key not in chosen:
+                    toggle(key)
                 table.tree.see(key)
         ctk.CTkButton(dialog,text="Salvar CID",command=save,fg_color=C["primary"]).pack(pady=4)
         ctk.CTkButton(dialog,text="Cancelar",command=dialog.destroy,fg_color=C["muted"]).pack(pady=4)
         wait_modal(win,dialog)
     ctk.CTkButton(footer,text="Cadastrar CID",command=manual,width=105,fg_color=C["primary"]).pack(side="left",padx=(0,4))
-    ctk.CTkButton(footer,text="Selecionar CID",width=110,command=confirm,fg_color=C["primary"]).pack(side="left",padx=(0,6))
+    ctk.CTkButton(footer,text="Confirmar seleção",width=145,command=confirm,fg_color=C["primary"]).pack(side="left",padx=(0,6))
     ctk.CTkButton(footer,text="Importar tabela",width=105,command=import_zip,fg_color=C["primary"]).pack(side="left",padx=6)
     ctk.CTkButton(footer,text="Fonte alternativa",width=110,command=lambda:webbrowser.open(ALTERNATIVE_URL),fg_color=C["muted"]).pack(side="left",padx=6)
     ctk.CTkButton(footer,text="Cancelar",width=80,command=win.destroy,fg_color=C["muted"]).pack(side="right")
-    table.tree.bind("<<TreeviewSelect>>",selected)
-    table.tree.bind("<Double-1>",confirm)
+    table.tree.bind("<ButtonRelease-1>",toggle_click)
+    table.tree.bind("<space>",toggle_key)
+    basket.tree.bind("<ButtonRelease-1>",remove_click)
     # StringVar also catches clipboard edits, without requiring a key event.
     trace=query.trace_add("write",lambda *_:refresh())
     refresh()

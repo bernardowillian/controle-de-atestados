@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc6 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc7 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -188,3 +188,12 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 - Observações do atestado são o último campo de preenchimento, depois do CID e médico e antes das ações de salvar. Fundo cinza #E0E3E2, borda #929A96 e texto escuro para aumentar a distinção do formulário.
 - Seletores readonly dos cadastros, atestados, CAT, relatórios e modais abrem ao clicar no texto, fundo ou seta. Campos desabilitados permanecem bloqueados; campos editáveis mantêm a digitação. Suporte a teclado nos seletores readonly.
 - Sem migração de banco ou novas dependências. Build Windows continua exclusivamente manual; homologar no Ubuntu.
+
+
+## RC7 — Seleção múltipla de CID, clipboard e documentos da CAT
+
+- Dicionário permite marcar/desmarcar códigos com clique ou espaço, mantendo a seleção ao pesquisar outros termos. A lista à direita permite remover códigos; Confirmar seleção aplica o conjunto e Cancelar preserva o formulário anterior.
+- Atestados e CAT: janela de anexos permite colar imagens reais da área de transferência por Ctrl+V ou botão Colar imagem. Converte para PNG sem metadados, sem criar arquivo temporário de imagem. Não importa links, texto ou listas de caminhos.
+- Pillow >=11.2.1; Linux precisa de xclip (X11) ou wl-clipboard (Wayland) para a leitura de imagem. Windows usa o clipboard nativo. A origem precisa oferecer dados de imagem, não apenas link.
+- CAT: observações opcionais normalizadas e anexos separados dos do atestado. Salvar e anexar ou abrir anexos de uma CAT existente. Auditoria, diagnóstico e backups incluem ambos. Limites mantidos: 10 MiB por arquivo, 60 MiB compartilhados; imagem colada até 25 megapixels.
+- Migração do esquema 6 para 7, backups anteriores preservados na restauração. Compilação Windows exclusivamente manual. Homologar com dados fictícios.

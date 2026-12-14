@@ -41,7 +41,7 @@ def list_cats(path):
             ORDER BY c.id DESC
         """)]
 
-def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=None):
+def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=None, *, notes=None):
     if kind not in TIPOS_CAT or status not in STATUS_CAT:
         raise ValueError("Selecione o tipo e a situação da CAT.")
     number = normalize_text(number)
@@ -67,10 +67,10 @@ def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=Non
             raise ValueError("Já existe uma CAT pendente deste tipo para o atestado.")
         values = (kind, status, number or None, issued.isoformat() if issued else None)
         if cat_id is None:
-            return db.execute("""INSERT INTO cats(atestado_id,tipo,status,numero,data_emissao)
-                VALUES (?,?,?,?,?)""", (atestado_id,*values)).lastrowid
+            return db.execute("""INSERT INTO cats(atestado_id,tipo,status,numero,data_emissao,observacoes)
+                VALUES (?,?,?,?,?,?)""", (atestado_id,*values,normalize_text(notes or "") or None)).lastrowid
         old = db.execute("SELECT atestado_id FROM cats WHERE id=?", (cat_id,)).fetchone()
         if not old or old["atestado_id"] != atestado_id:
             raise ValueError("Não é possível alterar o vínculo de uma CAT existente.")
-        db.execute("UPDATE cats SET tipo=?,status=?,numero=?,data_emissao=? WHERE id=?", (*values,cat_id))
+        db.execute("UPDATE cats SET tipo=?,status=?,numero=?,data_emissao=?,observacoes=CASE WHEN ? THEN observacoes ELSE ? END WHERE id=?", (*values,notes is None,normalize_text(notes or "") or None,cat_id))
         return cat_id

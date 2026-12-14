@@ -5,6 +5,8 @@ from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
 from app.views.form_fields import field_label, set_required, required_hint, FullClickComboBox
 from app.views.progress import saved_card
+from app.views.anexos import AttachmentsDialog
+from app.services.anexos import list_attachments
 from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
 from app.views.report_widgets import DataTable
@@ -55,10 +57,18 @@ class CatsView(ctk.CTkFrame):
         self.status = self.combo("Situação",4,2,list(STATUS_CAT.values()),self.status_changed)
         self.number = self.field("Número",5,0)
         self.issued = self.field("Emissão (DD/MM/AAAA)",5,2)
+        field_label(form,"Observações (opcional)").grid(row=6,column=0,columnspan=4,sticky="w",padx=12)
+        self.notes=ctk.CTkTextbox(form,height=80,fg_color=C["notes_background"],
+                                  border_width=1,border_color=C["notes_border"],text_color=C["text"])
+        self.notes.grid(row=7,column=0,columnspan=4,sticky="ew",padx=12,pady=(4,8))
         buttons = ctk.CTkFrame(form,fg_color="transparent")
-        buttons.grid(row=6,column=0,columnspan=4,sticky="w",padx=12,pady=10)
+        buttons.grid(row=8,column=0,columnspan=4,sticky="w",padx=12,pady=10)
         ctk.CTkButton(buttons,text="Salvar CAT",command=self.save,fg_color=C["primary"],hover_color=C["primary_hover"]).pack(side="left",padx=(0,8))
         ctk.CTkButton(buttons,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        ctk.CTkButton(buttons,text="Salvar e anexar",command=lambda:self.save(True),fg_color=C["primary"]).pack(side="left",padx=8)
+        self.attachment_button=ctk.CTkButton(form,text="Anexos do registro",command=self.manage_attachments,
+                                             fg_color=C["primary"],state="disabled")
+        self.attachment_button.grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(0,10))
         self.search = ctk.CTkEntry(self,placeholder_text="Pesquisar CAT por nome, unidade, número ou situação")
         self.search.grid(row=2,column=0,sticky="ew",pady=5)
         self.search.bind("<KeyRelease>",lambda _:self.render())
@@ -154,6 +164,8 @@ class CatsView(ctk.CTkFrame):
         for key in self.table.tree.selection():
             self.table.tree.selection_remove(key)
         self.heading.configure(text="Nova CAT")
+        self.notes.delete("1.0","end")
+        self.update_attachment_button()
         self.record.configure(state="readonly")
         self.record.set("")
         self.set_entry(self.query,"")
@@ -200,8 +212,22 @@ class CatsView(ctk.CTkFrame):
         self.set_entry(self.number,r["numero"])
         self.set_entry(self.issued,format_date(r["data_emissao"]) if r["data_emissao"] else "")
         self.status_changed()
+        self.notes.delete("1.0","end")
+        self.notes.insert("1.0",r["observacoes"] or "")
+        self.update_attachment_button()
 
-    def save(self):
+    def update_attachment_button(self):
+        count=len(list_attachments(self.path,self.selected,owner="cat")) if self.selected is not None else 0
+        self.attachment_button.configure(text=f"Anexos do registro ({count})" if self.selected is not None else "Anexos do registro",
+                                         state="normal" if self.selected is not None else "disabled")
+
+    def manage_attachments(self):
+        if self.selected is not None:
+            dialog=AttachmentsDialog(self,self.path,self.selected,owner="cat")
+            self.wait_window(dialog)
+            self.update_attachment_button()
+
+    def save(self,open_attachments=False):
         try:
             r = self.record_map.get(self.record.get())
             if not r:
@@ -209,7 +235,7 @@ class CatsView(ctk.CTkFrame):
             kind = next(k for k,v in TIPOS_CAT.items() if v==self.kind.get())
             status = next(k for k,v in STATUS_CAT.items() if v==self.status.get())
             issued = parse_date(self.issued.get()) if status=="emitida" else None
-            key = save_cat(self.path,r["id"],kind,status,self.number.get() if issued else "",issued,self.selected)
+            key = save_cat(self.path,r["id"],kind,status,self.number.get() if issued else "",issued,self.selected,notes=self.notes.get("1.0","end-1c"))
         except (ValueError,StopIteration) as exc:
             messagebox.showwarning("CAT",str(exc) or "Confira os campos.",parent=self)
             return
@@ -218,6 +244,8 @@ class CatsView(ctk.CTkFrame):
             return
         self.refresh()
         self.load_record(next(r for r in self.rows if r["id"]==key))
+        if open_attachments:
+            self.manage_attachments()
         if not saved_card(self,"CAT salva com sucesso."):
             self.clear()
 
