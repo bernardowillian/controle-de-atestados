@@ -12,6 +12,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from app.services.session import actor
 from app.services.audit import event
 from app.database.connection import connect, migrate_attachments
+from app.services.storage import private_directory
 
 MAGIC = b"SSTBACKUP1\n"
 PLAIN_MAGIC = b"SSTBACKUP-PLAIN1\n"
@@ -77,7 +78,7 @@ def create_backup(path,destination,password="",log=True):
     if log:
         event(path,"backup_criado")
 
-def restore_backup(path,source,password=""):
+def _validated_backup(path,source,password=""):
     validate_backup_password(password)
     source = Path(source)
     if source.stat().st_size>MAX_SIZE:
@@ -117,9 +118,32 @@ def restore_backup(path,source,password=""):
                 raise ValueError("Estrutura do backup incompatível.")
         if incoming.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or incoming.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("O backup contém inconsistências.")
+        # Validate attachment content as well as the database structure.
+        for data,digest in incoming.execute("SELECT conteudo,sha256 FROM anexos"):
+            if data is None or not digest or not hmac.compare_digest(hashlib.sha256(data).hexdigest(),digest):
+                raise ValueError("O backup contém anexo indisponível ou corrompido.")
+        return incoming
+    except BaseException:
+        incoming.close()
+        raise
+
+def verify_backup(path,source,password=""):
+    """Check an archive without restoring it or creating a replacement backup."""
+    incoming = _validated_backup(path,source,password)
+    try:
+        return {"version":incoming.execute("PRAGMA user_version").fetchone()[0],
+                "attachments":incoming.execute("SELECT count(*) FROM anexos").fetchone()[0]}
+    finally:
+        incoming.close()
+
+def restore_backup(path,source,password=""):
+    incoming = _validated_backup(path,source,password)
+    try:
         # Preserve current state with the same protection as the source backup.
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+secrets.token_hex(4)
-        previous = Path(path).parent.parent/"backups"/f"pre-restauracao-{stamp}.sstbackup"
+        directory = Path(path).parent.parent/"backups"
+        private_directory(directory)
+        previous = directory/f"pre-restauracao-{stamp}.sstbackup"
         create_backup(path,previous,password,log=False)
         incoming.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (?,?,?)",
                          (actor.get(),"backup_restaurado","sistema"))

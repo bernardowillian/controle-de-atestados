@@ -5,6 +5,9 @@
 - 0.3.0: registro e consulta de atestados, cálculo inclusivo de dias, documentos sem afastamento (horas/comparecimento), histórico de lotação e detecção de sobreposição.
 - 0.4.0: CAT e relatórios com filtros e exportação.
 - 0.5.0: autenticação, auditoria, proteção de dados e backups; revisar armazenamento de anexos e retenção.
+- 0.6.0: anexos internos e backup integrado.
+- 0.7.0: diagnóstico, verificação não destrutiva de backups e permissões POSIX.
+- 0.9.0: compilação e homologação Windows.
 - 1.0.0: homologação de segurança e funcional no Windows, instalador e manual de uso.
 
 ## Decisões pendentes

@@ -14,6 +14,7 @@ from app.services.atestados import monthly_days
 from app.views.security import login, SecurityView, BackupView
 from app.services.session import actor
 from app.services.audit import event
+from app.services.storage import prepare_storage
 
 NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
        "Controle de CAT", "Relatórios", "Backup", "Configurações")
@@ -29,6 +30,7 @@ class MainWindow(ctk.CTk):
         self.minsize(960, 640)
         self.path = database_path()
         try:
+            prepare_storage(self.path)
             initialize(self.path)
         except Exception as exc:
             messagebox.showerror(APP_NAME, "Não foi possível iniciar o banco local. Verifique as permissões e a versão.")

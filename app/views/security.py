@@ -7,7 +7,8 @@ from app.theme import COLORS as C, FONT
 from app.services.auth import account_exists, create_account, authenticate, change_password
 from app.services.session import actor
 from app.services.audit import event, recent
-from app.services.backups import create_backup, restore_backup
+from app.services.backups import create_backup, restore_backup, verify_backup
+from app.services.diagnostics import diagnose
 from app.views.report_widgets import DataTable
 
 def login(root,path):
@@ -81,7 +82,23 @@ class SecurityView(ctk.CTkFrame):
         self.table = DataTable(self,["Data/hora UTC","Usuário","Ação","Entidade","Registro"],[155,150,170,130,80],height=12)
         self.table.grid(row=2,column=0,sticky="ew",pady=8)
         ctk.CTkButton(self,text="Atualizar auditoria",command=self.refresh,fg_color=C["primary"]).grid(row=3,column=0,sticky="w")
+        ctk.CTkButton(self,text="Verificar integridade do banco",command=self.diagnostics,fg_color=C["primary"]).grid(row=4,column=0,sticky="w",pady=8)
+        self.diagnostic_label = ctk.CTkLabel(self,text="",wraplength=650,justify="left",anchor="w")
+        self.diagnostic_label.grid(row=5,column=0,sticky="ew",pady=(0,10))
         self.refresh()
+
+    def diagnostics(self):
+        try:
+            info = diagnose(self.path)
+            ok = info["integrity"] and info["foreign_keys"] and info["invalid_attachments"]==0
+            self.diagnostic_label.configure(text=(
+                f'Banco: {"OK" if info["integrity"] else "Falha"} | Vínculos: {"OK" if info["foreign_keys"] else "Falha"}\n'
+                f'Anexos: {info["attachments"]} | Inconsistentes: {info["invalid_attachments"]}\n'
+                f'Banco: {info["database_bytes"]/1048576:.2f} MiB | Espaço livre: {info["free_bytes"]/1073741824:.2f} GiB\n'
+                f'{info["permissions"]}\nBanco operacional sem criptografia própria.'),
+                text_color=C["primary"] if ok else C["danger"])
+        except Exception:
+            self.diagnostic_label.configure(text="Não foi possível verificar o banco local.",text_color=C["danger"])
 
     def refresh(self):
         self.table.populate((r["id"],(r["criado_em"],r["ator"],r["acao"],r["entidade"],r["registro_id"] or "")) for r in recent(self.path))
@@ -119,6 +136,7 @@ class BackupView(ctk.CTkFrame):
         ctk.CTkButton(self,text="Criar backup",fg_color=C["primary"],command=self.create).pack(anchor="w",padx=16,pady=8)
         ctk.CTkLabel(self,text="Restauração substitui os registros e o histórico de auditoria pelo conteúdo da cópia. Uma cópia do estado anterior é criada automaticamente, com a mesma proteção do arquivo restaurado.",
                      wraplength=610,justify="left",text_color=C["danger"]).pack(anchor="w",padx=16,pady=8)
+        ctk.CTkButton(self,text="Verificar backup sem restaurar",fg_color=C["primary"],command=self.verify).pack(anchor="w",padx=16,pady=8)
         ctk.CTkButton(self,text="Restaurar backup",fg_color=C["accent"],text_color=C["text"],command=self.restore).pack(anchor="w",padx=16,pady=(0,16))
 
     def clear(self):
@@ -145,6 +163,21 @@ class BackupView(ctk.CTkFrame):
             return
         self.clear()
         messagebox.showinfo("Backup","Cópia criada. Guarde em local autorizado fora deste computador.",parent=self)
+
+    def verify(self):
+        source = filedialog.askopenfilename(parent=self,filetypes=[("Backup do sistema","*.sstbackup")])
+        if not source:
+            return
+        try:
+            info = verify_backup(self.path,source,self.password.get())
+        except ValueError as exc:
+            messagebox.showwarning("Backup",str(exc),parent=self)
+            return
+        except Exception:
+            messagebox.showerror("Backup","Falha na verificação do arquivo.",parent=self)
+            return
+        self.clear()
+        messagebox.showinfo("Backup",f'Backup compatível e íntegro. Anexos: {info["attachments"]}. Nenhum registro foi restaurado.',parent=self)
 
     def restore(self):
         source = filedialog.askopenfilename(parent=self,filetypes=[("Backup do sistema","*.sstbackup")])

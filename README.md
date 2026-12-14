@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.6.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.7.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -124,6 +124,15 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Arquivos são copiados ao SQLite, sem depender do original. Salvar cópia permite abrir em leitor externo; não abre arquivos automaticamente. Remoção exige confirmação e registra auditoria, mas não apaga cópias anteriores.
 - Migração do esquema 3 para 4 preserva registros; backups da v0.5.x com esquema 3 são migrados ao restaurar. Backups novos incluem os anexos. Limite do arquivo de backup permanece 128 MiB.
 - Sem novas dependências. Banco e anexos internos não possuem criptografia própria. Use apenas dados fictícios até homologação da proteção do dispositivo e do armazenamento.
+
+## Diagnóstico e armazenamento (0.7.0)
+
+- Configurações: verificação de integridade SQLite, vínculos, hashes de anexos, tamanho do banco e espaço livre. Não substitui testes de restauração.
+- Backup: verificação do arquivo, senha e compatibilidade sem substituir dados. Arquivos sem senha têm checksum, não autenticidade criptográfica.
+- Linux/POSIX: pasta dedicada de dados em modo 0700, arquivos internos em 0600; recusa links simbólicos no último componente e arquivos internos com múltiplos hard links. Cópias automáticas pré-restauração ficam em pasta privada. Não altera permissões de pastas externas escolhidas para exportação.
+- Windows: arquivos ficam no perfil local. ACLs e criptografia de disco dependem da configuração da empresa; não são verificadas ou alteradas automaticamente pelo aplicativo.
+- Sem mudança no esquema, dependências, login ou senha de backup. Banco e anexos não têm criptografia própria. Backup automático periódico ainda pendente.
+- Não autoriza dados reais: homologar Windows, proteção do dispositivo, ACLs, cópias externas, restauração, retenção e autorização de acesso com a empresa antes de produção.
 
 ## Privacidade
 

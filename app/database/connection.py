@@ -1,5 +1,6 @@
 import sqlite3
 from app.services.session import actor
+from app.services.storage import private_file
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -59,7 +60,8 @@ CREATE INDEX IF NOT EXISTS idx_cats_atestado ON cats(atestado_id);
 @contextmanager
 def connect(path: Path):
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_file(path,create=True)
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.create_function("audit_actor", 0, actor.get)
