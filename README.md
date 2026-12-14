@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.7.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.9.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -133,6 +133,12 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Windows: arquivos ficam no perfil local. ACLs e criptografia de disco dependem da configuração da empresa; não são verificadas ou alteradas automaticamente pelo aplicativo.
 - Sem mudança no esquema, dependências, login ou senha de backup. Banco e anexos não têm criptografia própria. Backup automático periódico ainda pendente.
 - Não autoriza dados reais: homologar Windows, proteção do dispositivo, ACLs, cópias externas, restauração, retenção e autorização de acesso com a empresa antes de produção.
+
+## Pacote Windows x64 (0.9.0)
+
+- Workflow Compilar Windows executa os testes, gera um pacote portátil com PyInstaller e roda um autoteste do executável isolado dos dados do usuário.
+- Após uma execução bem-sucedida, baixe o artefato GauchaControle-Windows-x64 na aba Actions, extraia tudo e execute GauchaControle.exe. Mantenha _internal junto ao executável.
+- Consulte [instruções de homologação](docs/WINDOWS.md). Pacote de desenvolvimento sem assinatura digital; não é instalador nem autorização de uso com dados reais.
 
 ## Privacidade
 
