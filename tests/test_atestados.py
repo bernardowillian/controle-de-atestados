@@ -79,7 +79,7 @@ def test_migration(tmp_path):
     initialize(p)
     assert list_records(p)[0]["afastamento"] == 0
     with connect(p) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
 
 
 def test_next_year_long_period(fixture):

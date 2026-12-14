@@ -6,6 +6,7 @@ from app.theme import COLORS as C
 from app.services.atestados import list_records, parse_date, TIPOS, MOTIVOS
 from app.services.relatorios import report, table_data, export_excel, export_pdf
 from app.views.report_widgets import DataTable
+from app.services.audit import event
 
 CAT_FILTERS = {"Todas":"","Pendentes":"pendente","Emitidas":"emitida",
                "Sem registro":"sem_registro","Não se aplica":"nao_aplicavel"}
@@ -90,5 +91,10 @@ class RelatoriosView(ctk.CTkFrame):
             (export_excel if ext=="xlsx" else export_pdf)(data,destination,bool(self.cpf.get()))
         except Exception:
             messagebox.showerror("Relatórios","Não foi possível exportar. Verifique as dependências, permissões e se o arquivo está fechado.",parent=self)
+            return
+        try:
+            event(self.path,"exportacao_"+ext,"relatorios")
+        except Exception:
+            messagebox.showwarning("Relatórios","Arquivo exportado, mas o evento de auditoria não foi registrado.",parent=self)
             return
         messagebox.showinfo("Relatórios","Arquivo exportado. Mantenha-o em local autorizado.",parent=self)

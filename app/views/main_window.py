@@ -11,6 +11,9 @@ from app.views.atestados import AtestadosView
 from app.views.cats import CatsView
 from app.views.relatorios import RelatoriosView
 from app.services.atestados import monthly_days
+from app.views.security import login, SecurityView, BackupView
+from app.services.session import actor
+from app.services.audit import event
 
 NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
        "Controle de CAT", "Relatórios", "Backup", "Configurações")
@@ -19,6 +22,8 @@ class MainWindow(ctk.CTk):
     def __init__(self):
         ctk.set_appearance_mode("light")
         super().__init__(fg_color=C["background"])
+        self.withdraw()
+        self.authenticated = False
         self.title(APP_NAME)
         self.geometry("1200x760")
         self.minsize(960, 640)
@@ -29,6 +34,18 @@ class MainWindow(ctk.CTk):
             messagebox.showerror(APP_NAME, "Não foi possível iniciar o banco local. Verifique as permissões e a versão.")
             self.destroy()
             raise RuntimeError("Falha ao inicializar banco local") from exc
+        try:
+            username = login(self, self.path)
+        except Exception:
+            messagebox.showerror(APP_NAME, "Não foi possível iniciar a autenticação local.")
+            self.destroy()
+            return
+        if username is None:
+            self.destroy()
+            return
+        actor.set(username)
+        self.authenticated = True
+        self.protocol("WM_DELETE_WINDOW", self.close_session)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=0)
         self.grid_rowconfigure(1, weight=1)
@@ -68,6 +85,7 @@ class MainWindow(ctk.CTk):
             fg_color=C["surface"], hover_color=C["border"], text_color=C["text"],
             border_width=1, border_color=C["border"], command=self.toggle_fullscreen)
         self.fullscreen_toggle.grid(row=0, column=2, sticky="e")
+        ctk.CTkButton(self.toolbar,text="Sair",width=70,height=32,fg_color=C["muted"],command=self.close_session).grid(row=0,column=3,padx=(8,0))
         self.content = ctk.CTkScrollableFrame(self, fg_color=C["background"], corner_radius=0)
         self.content.grid(row=1, column=1, sticky="nsew", padx=18, pady=(4,16))
         self.bind("<F11>", self.toggle_fullscreen, add="+")
@@ -77,6 +95,16 @@ class MainWindow(ctk.CTk):
             self.bind("<Button-4>", self.linux_page_wheel, add="+")
             self.bind("<Button-5>", self.linux_page_wheel, add="+")
         self.navigate("Visão geral")
+        self.deiconify()
+
+    def close_session(self):
+        try:
+            event(self.path,"logout")
+        except Exception:
+            messagebox.showwarning(APP_NAME,"Não foi possível registrar o encerramento.")
+        finally:
+            actor.set("sistema")
+            self.destroy()
 
     def toggle_sidebar(self):
         self.sidebar_visible = not self.sidebar_visible
@@ -146,6 +174,9 @@ class MainWindow(ctk.CTk):
         elif name in ("Controle de CAT", "Relatórios"):
             view = (CatsView if name == "Controle de CAT" else RelatoriosView)(self.content, self.path)
             view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
+        elif name in ("Backup", "Configurações"):
+            view = (BackupView if name == "Backup" else SecurityView)(self.content,self.path)
+            view.grid(row=2,column=0,columnspan=2,sticky="ew",padx=12)
         else:
             ctk.CTkLabel(self.content, text="Módulo previsto para uma próxima versão.",
                          font=(FONT, 16), text_color=C["muted"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)

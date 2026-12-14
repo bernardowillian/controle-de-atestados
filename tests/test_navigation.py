@@ -8,6 +8,7 @@ from app.views import main_window
 @pytest.fixture
 def window(tmp_path, monkeypatch):
     monkeypatch.setattr(main_window, "database_path", lambda: tmp_path / "teste.db")
+    monkeypatch.setattr(main_window, "login", lambda *_: "operador teste")
     try:
         app = main_window.MainWindow()
     except TclError as exc:

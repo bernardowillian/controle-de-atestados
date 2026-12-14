@@ -9,7 +9,7 @@ def test_initialize(tmp_path):
     initialize(path)
     initialize(path)
     with connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 3
         assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"unidades", "cargos", "funcionarios", "atestados", "cats", "anexos"} <= names

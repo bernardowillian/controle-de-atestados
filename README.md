@@ -1,8 +1,8 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.4.1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.5.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
-Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
+Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups criptografados, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
 ## Executar no Windows
 
@@ -87,6 +87,14 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Clique em um resultado ou pressione Enter quando houver uma única correspondência. O seletor original continua disponível; não há seleção automática ao digitar.
 - Durante a edição, o vínculo do atestado permanece bloqueado. Novo / limpar libera uma nova seleção.
 - Sem mudanças no banco de dados ou nas dependências.
+
+## Segurança e backup (0.5.0)
+
+- Primeiro acesso cria uma única conta local em seguranca.db (separada do banco operacional). Senhas com scrypt e salt; cinco erros bloqueiam por cinco minutos. Não existe senha padrão. Não há recuperação automática da senha de acesso.
+- Configurações permite alterar senha e consultar os últimos 300 eventos de auditoria. Triggers registram inclusão, alteração e exclusão nas tabelas de negócio; login, logout, exportações e backups também são registrados. Não há conteúdo clínico ou CPF no log. A auditoria não é inviolável.
+- Backup manual criptografado e autenticado com Fernet e chave derivada por scrypt; senha exclusiva de pelo menos 12 caracteres. A conta local e anexos externos não são incluídos. Limite 128 MiB. Restauração valida integridade, versão e esquema e salva cópia criptografada anterior automaticamente. Restaurar também restaura a auditoria; a cópia anterior preserva o histórico substituído.
+- A migração 2 para 3 cria auditoria e mantém cadastros. Antes de atualizar, feche o aplicativo e copie o banco fictício. Instale as novas dependências.
+- Banco operacional e exportações continuam sem criptografia própria. Antes de dados reais, exigir conta Windows individual, permissões de arquivo, proteção do disco e dos backups externos, bloqueio de sessão e política de retenção. Backup automático periódico e anexos ainda pendentes.
 
 ## Privacidade
 

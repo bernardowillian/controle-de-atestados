@@ -1,4 +1,5 @@
 import sqlite3
+from app.services.session import actor
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -61,6 +62,7 @@ def connect(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
+    db.create_function("audit_actor", 0, actor.get)
     try:
         db.execute("PRAGMA foreign_keys = ON")
         yield db
@@ -86,5 +88,18 @@ def initialize(path: Path):
                 PRAGMA user_version = 2;
                 COMMIT;
             """)
-        elif version != 2:
+            version = 2
+        if version == 2:
+            statements = ["""CREATE TABLE IF NOT EXISTS auditoria (
+                id INTEGER PRIMARY KEY, criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ator TEXT NOT NULL, acao TEXT NOT NULL, entidade TEXT NOT NULL, registro_id INTEGER
+            );"""]
+            for table in ("unidades", "cargos", "funcionarios", "atestados", "cats", "anexos"):
+                for action, ref in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+                    statements.append(f"""CREATE TRIGGER IF NOT EXISTS audit_{table}_{action.lower()}
+                        AFTER {action} ON {table}
+                        BEGIN INSERT INTO auditoria(ator,acao,entidade,registro_id)
+                        VALUES (audit_actor(),'{action}','{table}',{ref}.id); END;""")
+            db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=3;\nCOMMIT;")
+        elif version != 3:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")
