@@ -1,0 +1,33 @@
+# Dados locais e documentos: nunca versionar
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.bak
+*.pdf
+*.xlsx
+*.csv
+*.zip
+*.log
+.env
+.env.*
+dados/
+data/
+anexos/
+backups/
+logs/
+configuracoes/
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+build/
+dist/
+*.spec
+.idea/
+.vscode/
