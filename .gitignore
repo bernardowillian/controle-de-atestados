@@ -31,3 +31,7 @@ dist/
 *.spec
 .idea/
 .vscode/
+
+# Backups criptografados do aplicativo
+*.sstbackup
+.sst-*
