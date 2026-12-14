@@ -67,3 +67,16 @@ def test_pdf_export(sample,tmp_path):
     empty = report(sample[0],date(2020,1,1),date(2020,1,2))
     export_pdf(empty,destination)
     assert destination.read_bytes().startswith(b"%PDF-")
+
+
+def test_live_cat_search(sample):
+    from app.services.atestados import list_records
+    from app.services.cats import matching_cat_records, cat_record_label
+    p,a,b = sample
+    records = list_records(p)
+    for query in ("", "pessoa FICTICIA", "000.000.001-91", "00000000191",
+                  f"#{a}", str(a), "unidade TESTE", "acidente de trabalho tipico"):
+        assert [r["id"] for r in matching_cat_records(records,query)] == [a]
+    assert matching_cat_records(records,"doença comum") == []
+    assert matching_cat_records(records,"inexistente") == []
+    assert cat_record_label(matching_cat_records(records,"")[0]).startswith(f"#{a} |")

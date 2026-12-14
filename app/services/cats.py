@@ -1,10 +1,34 @@
 """Controle interno de CAT; não transmite comunicações oficiais."""
 from datetime import date
+import re
+import unicodedata
 from app.database.connection import connect
+from app.services.atestados import format_date, MOTIVOS
+from app.services.cadastros import format_cpf
 
 TIPOS_CAT = {"inicial":"Inicial", "reabertura":"Reabertura", "obito":"Comunicação de óbito"}
 STATUS_CAT = {"pendente":"Pendente", "emitida":"Emitida"}
 MOTIVOS_CAT = {"acidente_tipico", "acidente_trajeto", "doenca_ocupacional"}
+
+def cat_record_label(record):
+    return f'#{record["id"]} | {record["nome"]} | {format_date(record["inicio"])} | {MOTIVOS[record["motivo"]]}'
+
+def matching_cat_records(records, query):
+    def normalized(value):
+        return "".join(c for c in unicodedata.normalize("NFKD",value.casefold())
+                       if not unicodedata.combining(c))
+    q = " ".join(normalized(query).split())
+    eligible = [r for r in records if r["motivo"] in MOTIVOS_CAT]
+    if not q:
+        return eligible
+    if re.fullmatch(r"[0-9.\-\s]+",q):
+        digits = re.sub(r"[^0-9]","",q)
+        if not digits:
+            return []
+        return [r for r in eligible if digits in r["cpf"] or q == str(r["id"])]
+    return [r for r in eligible if q in normalized(
+        cat_record_label(r)+" "+r["cpf"]+" "+format_cpf(r["cpf"])+" "+
+        r["unidade_historica"]+" "+r["cargo_historico"])]
 
 def list_cats(path):
     with connect(path) as db:

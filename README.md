@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.4.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.4.1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
 
@@ -80,6 +80,13 @@ Próximas etapas: proteção de dados, backups, homologação e instalador.
 - Relatórios filtram documentos cujo período intersecta as datas escolhidas. Dias por linha são recortados ao intervalo; total consolidado elimina sobreposição por funcionário. CATs vinculadas são contadas independentemente da emissão.
 - Exportação XLSX e PDF para local escolhido. CPF opcional (desmarcado por padrão); observações clínicas não exportadas. Use exclusivamente dados fictícios nesta versão.
 - Atualize dependências com python -m pip install -r requirements-dev.txt. Sem alteração do esquema SQLite.
+
+## Busca de atestados para CAT (0.4.1)
+
+- Resultados visíveis à direita enquanto se digita; pesquisa por nome, CPF, ID do atestado, unidade, cargo, data ou motivo. Somente documentos com motivo ocupacional aparecem.
+- Clique em um resultado ou pressione Enter quando houver uma única correspondência. O seletor original continua disponível; não há seleção automática ao digitar.
+- Durante a edição, o vínculo do atestado permanece bloqueado. Novo / limpar libera uma nova seleção.
+- Sem mudanças no banco de dados ou nas dependências.
 
 ## Privacidade
 

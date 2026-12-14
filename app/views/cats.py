@@ -1,10 +1,9 @@
 import sqlite3
 import customtkinter as ctk
-from tkinter import messagebox
+from tkinter import messagebox, Listbox, StringVar, ttk
 from app.theme import COLORS as C, FONT
-from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT
+from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
-from app.services.cadastros import format_cpf
 from app.views.report_widgets import DataTable
 
 class CatsView(ctk.CTkFrame):
@@ -23,12 +22,31 @@ class CatsView(ctk.CTkFrame):
         self.heading = ctk.CTkLabel(form,text="Nova CAT",font=(FONT,17,"bold"))
         self.heading.grid(row=0,column=0,columnspan=4,sticky="w",padx=12,pady=8)
         self.query = self.field("Buscar atestado",1,0)
-        self.query.bind("<KeyRelease>",lambda _:self.filter_records())
+        self.query_var = StringVar(master=self)
+        self.query.configure(textvariable=self.query_var)
+        self.query.bind("<Return>", self.choose_unique_result)
         ctk.CTkLabel(form,text="Atestado").grid(row=2,column=0,sticky="w",padx=12)
         self.record = ctk.CTkComboBox(form,values=[""],state="readonly",command=self.record_changed)
-        self.record.grid(row=2,column=1,columnspan=3,sticky="ew",padx=12,pady=4)
-        self.detail = ctk.CTkLabel(form,text="",text_color=C["muted"],wraplength=600,justify="left")
-        self.detail.grid(row=3,column=0,columnspan=4,sticky="w",padx=12)
+        self.record.grid(row=2,column=1,sticky="ew",padx=12,pady=4)
+        self.detail = ctk.CTkLabel(form,text="",text_color=C["muted"],wraplength=310,justify="left")
+        self.detail.grid(row=3,column=0,columnspan=2,sticky="w",padx=12)
+        results = ctk.CTkFrame(form,fg_color=C["surface"])
+        results.grid(row=1,column=2,rowspan=3,columnspan=2,sticky="nsew",padx=12,pady=4)
+        results.grid_columnconfigure(0,weight=1)
+        self.result_caption = ctk.CTkLabel(results,text="",text_color=C["muted"],anchor="w")
+        self.result_caption.grid(row=0,column=0,columnspan=2,sticky="ew")
+        self.result_list = Listbox(results,height=3,width=1,exportselection=False,
+            font=(FONT,10),bg=C["surface"],fg=C["text"],
+            selectbackground=C["primary"],selectforeground="#FFFFFF",
+            highlightthickness=1,highlightbackground=C["border"],relief="flat")
+        self.result_list.grid(row=1,column=0,sticky="ew")
+        y = ttk.Scrollbar(results,orient="vertical",command=self.result_list.yview)
+        x = ttk.Scrollbar(results,orient="horizontal",command=self.result_list.xview)
+        y.grid(row=1,column=1,sticky="ns")
+        x.grid(row=2,column=0,sticky="ew")
+        self.result_list.configure(yscrollcommand=y.set,xscrollcommand=x.set)
+        self.result_list.bind("<<ListboxSelect>>",self.choose_result)
+        self.result_labels = []
         self.kind = self.combo("Tipo de CAT",4,0,list(TIPOS_CAT.values()))
         self.status = self.combo("Situação",4,2,list(STATUS_CAT.values()),self.status_changed)
         self.number = self.field("Número",5,0)
@@ -44,8 +62,13 @@ class CatsView(ctk.CTkFrame):
                                [175,90,130,180,145,100,160,105],height=9)
         self.table.grid(row=3,column=0,sticky="ew")
         self.table.tree.bind("<<TreeviewSelect>>",self.select)
+        self.query_trace = self.query_var.trace_add("write",lambda *_:self.filter_records())
         self.refresh()
         self.clear()
+
+    def destroy(self):
+        self.query_var.trace_remove("write",self.query_trace)
+        super().destroy()
 
     def field(self,label,row,col):
         ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=12,pady=4)
@@ -66,21 +89,50 @@ class CatsView(ctk.CTkFrame):
         field.insert(0,value or "")
 
     def filter_records(self):
-        q = self.query.get().strip().casefold()
-        self.record_map = {}
-        for r in self.records:
-            label = f'#{r["id"]} | {r["nome"]} | {format_date(r["inicio"])} | {MOTIVOS[r["motivo"]]}'
-            if not q or q in (label+" "+r["cpf"]+" "+format_cpf(r["cpf"])).casefold():
-                self.record_map[label] = r
+        matches = matching_cat_records(self.records,self.query_var.get())
+        self.record_map = {cat_record_label(r):r for r in matches}
+        self.result_labels = list(self.record_map)
         current = self.record.get()
-        self.record.configure(values=list(self.record_map) or [""])
+        self.record.configure(values=self.result_labels or [""])
         self.record.set(current if current in self.record_map else "")
+        self.result_list.configure(state="normal")
+        self.result_list.delete(0,"end")
+        for label in self.result_labels:
+            self.result_list.insert("end",label)
+        self.result_caption.configure(text=f"{len(matches)} resultado(s) • clique para selecionar"
+                                      if matches else "Nenhum atestado elegível encontrado")
         self.record_changed()
+        if self.selected is not None:
+            self.result_list.configure(state="disabled")
+
+    def choose_result(self,_event=None):
+        if self.selected is not None:
+            return
+        selection = self.result_list.curselection()
+        if selection and selection[0] < len(self.result_labels):
+            self.record.set(self.result_labels[selection[0]])
+            self.record_changed()
+
+    def choose_unique_result(self,_event=None):
+        if self.selected is None and len(self.result_labels)==1:
+            self.record.set(self.result_labels[0])
+            self.record_changed()
+        return "break"
 
     def record_changed(self,_=None):
-        r = self.record_map.get(self.record.get())
+        label = self.record.get()
+        r = self.record_map.get(label)
+        self.result_list.configure(state="normal")
+        self.result_list.selection_clear(0,"end")
+        if r:
+            index = self.result_labels.index(label)
+            self.result_list.selection_set(index)
+            self.result_list.see(index)
+        if self.selected is not None:
+            self.result_list.configure(state="disabled")
         self.detail.configure(text=f'{r["unidade_historica"]} | {r["cargo_historico"]}' if r else
-                              f"{len(self.record_map)} atestado(s) elegível(is). Abra a lista e selecione.")
+                              "Selecione um atestado nos resultados à direita." if self.result_labels else
+                              "Cadastre um atestado de motivo ocupacional ou ajuste a busca.")
 
     def status_changed(self,_=None):
         issued = self.status.get()=="Emitida"
@@ -95,8 +147,8 @@ class CatsView(ctk.CTkFrame):
             self.table.tree.selection_remove(key)
         self.heading.configure(text="Nova CAT")
         self.record.configure(state="readonly")
-        self.set_entry(self.query,"")
         self.record.set("")
+        self.set_entry(self.query,"")
         self.filter_records()
         self.kind.set("Inicial")
         self.status.set("Pendente")
