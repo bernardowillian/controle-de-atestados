@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.3.1 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 0.3.2 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
 
@@ -64,6 +64,14 @@ Próximas etapas: CAT; relatórios; proteção de dados, backups, homologação 
 - O campo de dias identifica a barra de uma data e muda para data de término. Exemplo: 14/12/2026 a 30/03/2027 = 107 dias corridos, retorno previsto 31/03/2027.
 - Tratamento de rolagem Linux/X11 e rolagem da tabela; Shift + roda do mouse para rolagem horizontal da tabela.
 - Sem alteração no esquema SQLite.
+
+## Navegação e espaço de trabalho (0.3.2)
+
+- Clique em **Recolher menu** para esconder a barra lateral. O botão continua disponível como **Mostrar menu**.
+- Clique em **Tela cheia (F11)** ou pressione F11 para alternar o modo de tela cheia. Pressione Esc para sair desse modo.
+- As duas opções são independentes e não recriam a tela atual: dados em edição, filtros e seleção permanecem.
+- O aplicativo inicia com o menu visível e em janela normal. O modo tela cheia usa o gerenciador de janelas do sistema, sem alterar permanentemente as configurações da barra de tarefas.
+- Sem mudanças no banco ou nas dependências.
 
 ## Privacidade
 

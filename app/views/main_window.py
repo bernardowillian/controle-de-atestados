@@ -28,9 +28,12 @@ class MainWindow(ctk.CTk):
             self.destroy()
             raise RuntimeError("Falha ao inicializar banco local") from exc
         self.grid_columnconfigure(1, weight=1)
-        self.grid_rowconfigure(0, weight=1)
+        self.grid_rowconfigure(0, weight=0)
+        self.grid_rowconfigure(1, weight=1)
+        self.sidebar_visible = True
+        self.fullscreen = False
         self.sidebar = ctk.CTkFrame(self, width=232, corner_radius=0, fg_color=C["sidebar"])
-        self.sidebar.grid(row=0, column=0, sticky="nsew")
+        self.sidebar.grid(row=0, column=0, rowspan=2, sticky="nsew")
         self.sidebar.grid_propagate(False)
         self.sidebar.grid_columnconfigure(0, weight=1)
         self.sidebar.grid_rowconfigure(12, weight=1)
@@ -50,13 +53,52 @@ class MainWindow(ctk.CTk):
             self.buttons[name] = button
         ctk.CTkLabel(self.sidebar, text=f"Uso interno • v{__version__}", font=(FONT, 12),
                      text_color=C["sidebar_text"]).grid(row=13, column=0, pady=16)
+        self.toolbar = ctk.CTkFrame(self, fg_color=C["background"], corner_radius=0)
+        self.toolbar.grid(row=0, column=1, sticky="ew", padx=30, pady=(12, 0))
+        self.toolbar.grid_columnconfigure(1, weight=1)
+        self.menu_toggle = ctk.CTkButton(
+            self.toolbar, text="Recolher menu", width=145, height=32,
+            fg_color=C["primary"], hover_color=C["primary_hover"],
+            command=self.toggle_sidebar)
+        self.menu_toggle.grid(row=0, column=0, sticky="w", padx=(0, 8))
+        self.fullscreen_toggle = ctk.CTkButton(
+            self.toolbar, text="Tela cheia (F11)", width=155, height=32,
+            fg_color=C["surface"], hover_color=C["border"], text_color=C["text"],
+            border_width=1, border_color=C["border"], command=self.toggle_fullscreen)
+        self.fullscreen_toggle.grid(row=0, column=2, sticky="e")
         self.content = ctk.CTkScrollableFrame(self, fg_color=C["background"], corner_radius=0)
-        self.content.grid(row=0, column=1, sticky="nsew", padx=18, pady=16)
+        self.content.grid(row=1, column=1, sticky="nsew", padx=18, pady=(4,16))
+        self.bind("<F11>", self.toggle_fullscreen, add="+")
+        self.bind("<Escape>", self.exit_fullscreen, add="+")
         self.content.grid_columnconfigure((0, 1), weight=1)
         if sys.platform.startswith("linux"):
             self.bind("<Button-4>", self.linux_page_wheel, add="+")
             self.bind("<Button-5>", self.linux_page_wheel, add="+")
         self.navigate("Visão geral")
+
+    def toggle_sidebar(self):
+        self.sidebar_visible = not self.sidebar_visible
+        if self.sidebar_visible:
+            self.sidebar.grid()
+        else:
+            self.sidebar.grid_remove()
+        self.menu_toggle.configure(text="Recolher menu" if self.sidebar_visible else "Mostrar menu")
+
+    def set_fullscreen(self, enabled):
+        # Keep normal window decorations when fullscreen is disabled.
+        self.attributes("-fullscreen", enabled)
+        self.fullscreen = enabled
+        self.fullscreen_toggle.configure(text="Sair da tela cheia (F11)" if enabled else "Tela cheia (F11)")
+
+    def toggle_fullscreen(self, _event=None):
+        self.set_fullscreen(not self.fullscreen)
+        return "break"
+
+    def exit_fullscreen(self, _event=None):
+        if self.fullscreen:
+            self.set_fullscreen(False)
+            return "break"
+        return None
 
     def linux_page_wheel(self, event):
         # Linux/X11 often reports wheel movement as buttons 4 and 5.
