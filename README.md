@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 0.1.0 | Fundação técnica | Windows | Português (Brasil)
+Versão 0.2.0 | Cadastros iniciais | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Não possui autenticação, criptografia do banco ou controles de auditoria completos. Não usar com dados reais antes da homologação de segurança.
 
@@ -18,6 +18,22 @@ py -3.12 -m venv .venv
 
 Não é necessário ativar o ambiente virtual. O banco de testes é criado em `%LOCALAPPDATA%\SSTControl\Desenvolvimento\dados\controle.db`, fora do repositório. Não há envio de dados para a internet.
 
+## Executar no Ubuntu
+
+No terminal, com Python, Git, venv e Tkinter da mesma versão do Python instalados:
+
+```bash
+git clone https://github.com/bernardowillian/controle-de-atestados.git
+cd controle-de-atestados
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+python main.py
+```
+
+Se Tkinter estiver ausente, instale o pacote python3-tk ou o pacote específico da versão do Python (por exemplo, python3.14-tk se disponível na distribuição). A base inicial foi validada no Ubuntu com Python 3.14. O banco fica em `~/.local/share/SSTControl/Desenvolvimento/dados/controle.db`.
+
 ## Testes
 
 ```powershell
@@ -31,9 +47,11 @@ Os testes usam pastas temporárias, não o banco local.
 - Janela principal, tema verde/laranja e navegação.
 - Dashboard com contagens do banco local, sem dados simulados.
 - Estrutura SQLite inicial, versionamento de esquema e regras de datas.
+- Cadastros de unidades, cargos e funcionários com busca, edição, situação ativa/inativa e validação de CPF.
+- Cadastre unidades e cargos antes dos funcionários. Selecione um registro para editar; desmarque Ativo para inativar. Não há exclusão física.
 - Telas dos demais módulos identificadas como não implementadas.
 
-Próximas etapas: cadastros de unidades, cargos e funcionários; lançamento de atestados; CAT; relatórios; proteção de dados, backups, homologação e instalador.
+Próximas etapas: lançamento de atestados; CAT; relatórios; proteção de dados, backups, homologação e instalador.
 
 ## Privacidade
 

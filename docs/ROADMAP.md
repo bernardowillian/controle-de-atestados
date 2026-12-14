@@ -14,4 +14,4 @@
 - Definir requisitos de proteção de dados, destino seguro de backup e política de retenção.
 - Definir tratamento de dias de afastamento sobrepostos por funcionário e por período; não usar soma ingênua.
 - Validar nomenclatura dos indicadores e datas de retorno em função de escalas.
-- O esquema inicial reserva tabelas, mas não disponibiliza os fluxos de cadastro nem captura de dados de produção.
+- A v0.2.0 disponibiliza cadastros básicos para testes fictícios. O histórico de unidade/cargo dos atestados será preenchido no fluxo da v0.3.0; a edição de cadastros não altera snapshots já existentes.

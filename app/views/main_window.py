@@ -5,6 +5,7 @@ from app.database.connection import initialize
 from app.paths import database_path
 from app.services.dashboard import summary
 from app.theme import APP_NAME, COLORS as C, FONT
+from app.views.cadastros import CadastroView
 
 NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Atestados",
        "Controle de CAT", "Relatórios", "Backup", "Configurações")
@@ -66,6 +67,14 @@ class MainWindow(ctk.CTk):
                      wraplength=550, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", padx=12, pady=(0, 20))
         if name == "Visão geral":
             self.dashboard()
+        elif name in ("Funcionários", "Unidades", "Cargos"):
+            kind = {"Funcionários": "funcionarios", "Unidades": "unidades", "Cargos": "cargos"}[name]
+            try:
+                view = CadastroView(self.content, self.path, kind)
+                view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
+            except Exception:
+                ctk.CTkLabel(self.content, text="Não foi possível abrir o cadastro.",
+                             text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
         else:
             ctk.CTkLabel(self.content, text="Módulo previsto para uma próxima versão.",
                          font=(FONT, 16), text_color=C["muted"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
@@ -88,7 +97,7 @@ class MainWindow(ctk.CTk):
                          wraplength=250).pack(anchor="w", padx=18, pady=(18, 2))
             ctk.CTkLabel(frame, text=str(data[key]), font=(FONT, 34, "bold"),
                          text_color=color).pack(anchor="w", padx=18, pady=(0, 18))
-        ctk.CTkLabel(self.content, text="Indicadores consultados no banco local. Os cadastros ainda não estão disponíveis.",
+        ctk.CTkLabel(self.content, text="Indicadores consultados no banco local. Cadastre unidades e cargos antes dos funcionários.",
                      font=(FONT, 13), text_color=C["muted"], wraplength=550, justify="left").grid(row=4, column=0, columnspan=2, sticky="w", padx=12, pady=16)
         ctk.CTkButton(self.content, text="Atualizar indicadores", fg_color=C["primary"],
                       hover_color=C["primary_hover"], command=lambda: self.navigate("Visão geral")).grid(row=5, column=0, sticky="w", padx=12)

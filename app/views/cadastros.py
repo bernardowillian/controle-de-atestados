@@ -1,0 +1,151 @@
+"""Telas de cadastro, edição, busca e inativação."""
+import sqlite3
+import customtkinter as ctk
+from tkinter import ttk, messagebox
+from app.services.cadastros import (list_catalog, save_catalog, list_employees,
+                                    save_employee, format_cpf)
+from app.theme import COLORS as C, FONT
+
+class CadastroView(ctk.CTkFrame):
+    def __init__(self, master, path, kind):
+        super().__init__(master, fg_color=C["background"])
+        self.path, self.kind = path, kind
+        self.employee = kind == "funcionarios"
+        self.selected = None
+        self.rows = []
+        self.grid_columnconfigure(0, weight=1)
+        self.search = ctk.CTkEntry(self, placeholder_text="Buscar por nome, CPF, unidade ou cargo" if self.employee else "Buscar por nome", height=36)
+        self.search.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.search.bind("<KeyRelease>", lambda _: self.render_rows())
+        self.form = ctk.CTkFrame(self, fg_color=C["surface"], border_width=1, border_color=C["border"])
+        self.form.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        self.form.grid_columnconfigure(1, weight=1)
+        self.form.grid_columnconfigure(3, weight=1)
+        self.heading = ctk.CTkLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
+        self.heading.grid(row=0, column=0, columnspan=4, padx=14, pady=(12, 8), sticky="w")
+        self.name = self.entry("Nome", 1, 0)
+        if self.employee:
+            self.cpf = self.entry("CPF", 1, 2)
+            self.registration = self.entry("Matrícula (opcional)", 2, 0)
+            self.unit = self.combo("Unidade", 2, 2)
+            self.role = self.combo("Cargo", 3, 0)
+        self.active = ctk.CTkCheckBox(self.form, text="Ativo", fg_color=C["primary"], hover_color=C["primary_hover"])
+        self.active.grid(row=4, column=0, columnspan=2, sticky="w", padx=14, pady=8)
+        actions = ctk.CTkFrame(self.form, fg_color="transparent")
+        actions.grid(row=5, column=0, columnspan=4, sticky="w", padx=14, pady=(6, 14))
+        ctk.CTkButton(actions, text="Salvar", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
+        ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
+        self.status = ctk.CTkLabel(self, text="", text_color=C["muted"], wraplength=600, justify="left")
+        self.status.grid(row=2, column=0, sticky="w")
+        area = ctk.CTkFrame(self, fg_color=C["surface"])
+        area.grid(row=3, column=0, sticky="ew", pady=(4, 10))
+        area.grid_columnconfigure(0, weight=1)
+        columns = ("nome", "cpf", "unidade", "cargo", "ativo") if self.employee else ("nome", "ativo")
+        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=9)
+        labels = {"nome":"Nome", "cpf":"CPF", "unidade":"Unidade", "cargo":"Cargo", "ativo":"Situação"}
+        widths = {"nome":200, "cpf":125, "unidade":130, "cargo":130, "ativo":80}
+        for key in columns:
+            self.table.heading(key, text=labels[key])
+            self.table.column(key, width=widths[key], minwidth=65, stretch=True)
+        self.table.grid(row=0, column=0, sticky="ew")
+        scroll = ttk.Scrollbar(area, orient="vertical", command=self.table.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.table.configure(yscrollcommand=scroll.set)
+        horizontal = ttk.Scrollbar(area, orient="horizontal", command=self.table.xview)
+        horizontal.grid(row=1, column=0, sticky="ew")
+        self.table.configure(xscrollcommand=horizontal.set)
+        self.table.bind("<<TreeviewSelect>>", self.select)
+        self.refresh()
+        self.clear()
+
+    def entry(self, label, row, column):
+        ctk.CTkLabel(self.form, text=label, text_color=C["text"]).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
+        field = ctk.CTkEntry(self.form, height=34)
+        field.grid(row=row, column=column+1, padx=(0,14), pady=6, sticky="ew")
+        return field
+
+    def combo(self, label, row, column):
+        ctk.CTkLabel(self.form, text=label, text_color=C["text"]).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
+        field = ctk.CTkComboBox(self.form, values=[""], state="readonly", height=34)
+        field.grid(row=row, column=column+1, padx=(0,14), pady=6, sticky="ew")
+        return field
+
+    def refresh(self):
+        self.rows = list_employees(self.path) if self.employee else list_catalog(self.path, self.kind)
+        self.render_rows()
+
+    def render_rows(self):
+        query = self.search.get().strip().casefold()
+        self.table.delete(*self.table.get_children())
+        count = 0
+        for row in self.rows:
+            status = "Ativo" if row["ativo"] else "Inativo"
+            values = (row["nome"], format_cpf(row["cpf"]), row["unidade"], row["cargo"], status) if self.employee else (row["nome"], status)
+            if query and query not in " ".join(str(v) for v in (*values, row.get("cpf",""), row.get("matricula") or "")).casefold():
+                continue
+            self.table.insert("", "end", iid=str(row["id"]), values=values)
+            count += 1
+        self.status.configure(text=f"{count} registro(s) • Selecione uma linha para editar ou alterar a situação.")
+
+    def fill_choices(self, selected=None):
+        self.maps = {}
+        for field, table, fk in ((self.unit, "unidades", "unidade_id"), (self.role, "cargos", "cargo_id")):
+            current = selected[fk] if selected else None
+            options = {f'{r["nome"]} [#{r["id"]}]' + (" (inativo)" if not r["ativo"] else ""): r["id"]
+                       for r in list_catalog(self.path, table) if r["ativo"] or r["id"] == current}
+            self.maps[fk] = options
+            field.configure(values=list(options) or [""])
+            field.set(next((label for label, key in options.items() if key == current), ""))
+
+    @staticmethod
+    def set_entry(field, value):
+        field.delete(0, "end")
+        field.insert(0, value or "")
+
+    def clear(self):
+        self.selected = None
+        for item in self.table.selection():
+            self.table.selection_remove(item)
+        self.heading.configure(text="Novo cadastro")
+        self.set_entry(self.name, "")
+        self.active.select()
+        if self.employee:
+            self.set_entry(self.cpf, "")
+            self.set_entry(self.registration, "")
+            self.fill_choices()
+        self.name.focus_set()
+
+    def select(self, _event):
+        selection = self.table.selection()
+        if not selection:
+            return
+        row = next((r for r in self.rows if str(r["id"]) == selection[0]), None)
+        if row is None:
+            return
+        self.selected = row["id"]
+        self.heading.configure(text="Editar cadastro")
+        self.set_entry(self.name, row["nome"])
+        self.active.select() if row["ativo"] else self.active.deselect()
+        if self.employee:
+            self.set_entry(self.cpf, format_cpf(row["cpf"]))
+            self.set_entry(self.registration, row["matricula"])
+            self.fill_choices(row)
+
+    def save(self):
+        try:
+            if self.employee:
+                save_employee(self.path, self.name.get(), self.cpf.get(),
+                              self.maps["unidade_id"].get(self.unit.get()),
+                              self.maps["cargo_id"].get(self.role.get()),
+                              self.registration.get(), bool(self.active.get()), self.selected)
+            else:
+                save_catalog(self.path, self.kind, self.name.get(), bool(self.active.get()), self.selected)
+        except ValueError as exc:
+            messagebox.showwarning("Cadastro", str(exc), parent=self)
+            return
+        except sqlite3.Error:
+            messagebox.showerror("Cadastro", "Não foi possível salvar o registro no banco local.", parent=self)
+            return
+        self.refresh()
+        self.clear()
+        messagebox.showinfo("Cadastro", "Registro salvo com sucesso.", parent=self)
