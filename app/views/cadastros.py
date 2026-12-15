@@ -51,8 +51,14 @@ class CadastroView(NativeFrame):
         horizontal = ttk.Scrollbar(area, orient="horizontal", command=self.table.xview)
         horizontal.grid(row=1, column=0, sticky="ew")
         self.table.configure(xscrollcommand=horizontal.set)
-        list_actions(self,self.table,self.editor,{"funcionarios":"+ Novo funcionário","unidades":"+ Nova unidade","cargos":"+ Novo cargo"}[kind],self.open_new,self.select)
+        action_bar=list_actions(self,self.table,self.editor,{"funcionarios":"+ Novo funcionário","unidades":"+ Nova unidade","cargos":"+ Novo cargo"}[kind],self.open_new,self.select)
+        if self.employee:
+            NativeButton(action_bar,text="Importar planilha",command=self.import_employees,fg_color=C["primary"]).pack(side="left",padx=8)
         self.refresh()
+
+    def import_employees(self):
+        from app.views.employee_import import EmployeeImportDialog
+        EmployeeImportDialog(self,self.path,self.refresh)
 
     def ensure_form(self):
         if self.form is not None:

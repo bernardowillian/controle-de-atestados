@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.1.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. O código-fonte utiliza ambiente de desenvolvimento; o executável Windows 1.0.0 utiliza pasta de produção separada. A utilização de dados reais depende da aprovação de segurança e homologação operacional da empresa. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -278,3 +278,7 @@ Novos backups usam snapshot SQLite em disco e leitura/escrita em blocos de 1 MiB
 ### Ícone Windows
 
 A compilação da versão 1.0.0 utiliza `app/assets/GauchaControle.ico` como recurso do executável e do instalador. Adicione o ICO autorizado conforme `app/assets/README.md` antes de disparar o workflow manual. O atalho e o menu Iniciar herdam o ícone do executável. Nenhuma alteração nos dados ou dependências.
+
+## 1.1.0 — Importação de funcionários e visualização de imagens
+
+Atualização sobre 1.0.0: mesmo AppId do instalador, pasta de produção, esquema 8 e formato de backup. Fazer backup antes de atualizar. Anexos JPG/PNG podem ser vistos no próprio sistema por duplo clique ou Visualizar, com ajuste e zoom, sem extrair para disco. PDF continua com Salvar no PC. Importação local XLS/XLSX: Nome e CPF obrigatórios, Unidade/Cargo/Matrícula opcionais. Selecionar a unidade quando não há coluna Unidade; em arquivos mistos preencher a coluna Unidade por linha. Se não há cargo, autorizar NAO INFORMADO. Cód Emp não é matrícula. Conferir prévia, novos cadastros apenas, CPFs existentes e conflitos preservados, nenhuma exclusão. Unidade/cargo novos só são criados para linhas novas válidas. Não incluir planilhas de funcionários no repositório. Dependência xlrd para XLS legado. Build manual após testes.

@@ -1,10 +1,10 @@
-# Gaúcha – Controle de Atestados 1.0.0
+# Gaúcha – Controle de Atestados 1.1.0
 
 Versão 1.0.0 preparada para distribuição. Não introduzir dados reais até concluir a homologação funcional, recuperação de backup e aprovação de segurança pela empresa.
 
 ## Instalação
 
-1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-x64.exe para o computador autorizado.
+1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.1.0-x64.exe para o computador autorizado.
 2. Abra o instalador. Siga as instruções em português e escolha se deseja o atalho na área de trabalho.
 3. Abra o programa pelo menu Iniciar ou pelo atalho. Crie a conta local com PIN de seis dígitos.
 4. Não é necessário instalar Python ou ter internet para usar o programa.
@@ -77,3 +77,7 @@ RC13-native1 aprovada na medição física Windows: painel após login 335 ms, p
 ## Liberação 1.0.0
 
 Teste com o executável `--homologacao` antes de abrir normalmente. Confira a pasta de produção separada, crie a conta de produção somente após aprovação, importe somente o catálogo CID conferido, valide backup protegido e restauração em uma base de homologação. Não restaure backups de teste em produção. Limite de 10 MiB por anexo; sem teto total nem tamanho fixo de novos backups. Monitorar espaço livre e validar recuperação acima de 128 MiB com e sem senha. Cópias antigas continuam compatíveis; versões antigas não abrem backups criptografados SSTBACKUP2. O PIN local não substitui proteção do Windows, controle de acesso, criptografia de disco e política de retenção. Nenhum dado da empresa acompanha o pacote.
+
+## Atualização 1.1.0
+
+Crie e verifique um backup na versão instalada, feche o programa e execute o novo instalador no mesmo usuário/pasta, sem desinstalar. Abra com o mesmo login e confira registros, anexos, CIDs e CATs existentes. Teste duplo clique em imagens de atestado e CAT, zoom e retorno à lista; PDFs permanecem disponíveis por Salvar no PC. Em homologação, importe uma planilha fictícia XLS/XLSX com CPFs novos e existentes; confira unidade, NAO INFORMADO quando autorizado, conflitos, repetição da importação e preservação integral de atestados/anexos. Em produção, use as planilhas autorizadas localmente, após revisar a prévia e a distribuição das unidades.

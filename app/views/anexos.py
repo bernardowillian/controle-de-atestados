@@ -8,7 +8,7 @@ from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel,
 from tkinter import filedialog, messagebox
 from app.theme import COLORS as C, FONT
 from app.paths import is_production
-from app.services.anexos import list_attachments, add_attachment, add_attachment_bytes, save_attachment_copy, remove_attachment
+from app.services.anexos import list_attachments, add_attachment, add_attachment_bytes, save_attachment_copy, remove_attachment, attachment_data
 from app.services.clipboard import clipboard_png
 from app.views.report_widgets import DataTable
 
@@ -25,19 +25,22 @@ class AttachmentsDialog(ctk.CTkToplevel):
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(2,weight=1)
         NativeLabel(self,text=f"Anexos {label} #{record_id}",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(14,4))
-        NativeLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • sem limite total imposto pelo sistema.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem.\nOs arquivos ficam no banco local, sem criptografia própria." + ("" if is_production() else "\nSomente dados fictícios."),
+        NativeLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • sem limite total imposto pelo sistema.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem. Duplo clique para visualizar.\nOs arquivos ficam no banco local, sem criptografia própria." + ("" if is_production() else "\nSomente dados fictícios."),
                      justify="left",wraplength=690,text_color=C["muted"]).grid(row=1,column=0,sticky="w",padx=16,pady=(0,8))
         self.table = DataTable(self,["Arquivo","Tamanho","Incluído (UTC)"],[340,100,160],height=9)
         self.table.grid(row=2,column=0,sticky="nsew",padx=16)
         buttons = NativeFrame(self,fg_color="transparent")
         buttons.grid(row=3,column=0,sticky="ew",padx=16,pady=12)
         for label,command,color in (
+            ("Visualizar",self.preview,C["primary"]),
             ("Adicionar arquivos",self.add,C["primary"]),
             ("Colar imagem (Ctrl+V)",self.paste,C["primary"]),
             ("Salvar no PC",self.copy,C["primary"]),
             ("Remover",self.remove,C["danger"]),
             ("Concluir",self.destroy,C["primary"])):
             NativeButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).pack(side="left",padx=(0,6))
+        self.table.tree.bind("<Double-1>",self.double_click)
+        self.table.tree.bind("<Return>",lambda _:self.preview())
         self.bind("<Control-v>",self.paste,add="+")
         self.bind("<Control-V>",self.paste,add="+")
         self.refresh()
@@ -60,6 +63,28 @@ class AttachmentsDialog(ctk.CTkToplevel):
             messagebox.showwarning("Anexos","Selecione um arquivo na lista.",parent=self)
             return None
         return next((r for r in self.rows if str(r["id"])==keys[0]),None)
+
+    def double_click(self,event):
+        key=self.table.tree.identify_row(event.y)
+        if key and self.table.tree.identify_region(event.x,event.y)=="cell":
+            self.table.tree.selection_set(key)
+            self.preview()
+        return "break"
+
+    def preview(self):
+        row=self.selected()
+        if not row:
+            return
+        if Path(row["nome_original"]).suffix.lower()==".pdf":
+            messagebox.showinfo("Anexos","A visualização interna é para imagens JPG e PNG. Use Salvar no PC para consultar o PDF.",parent=self)
+            return
+        try:
+            from app.views.image_preview import decode_image,ImagePreview
+            name,data=attachment_data(self.path,self.record_id,row["id"],owner=self.owner)
+            image=decode_image(data)
+            ImagePreview(self,name,image)
+        except (ValueError,OSError,sqlite3.Error) as exc:
+            messagebox.showwarning("Anexos",str(exc) if isinstance(exc,ValueError) else "Não foi possível visualizar a imagem.",parent=self)
 
     def add(self):
         sources = filedialog.askopenfilenames(parent=self,filetypes=[("Documentos e imagens","*.pdf *.jpg *.jpeg *.png"),("PDF","*.pdf"),("Imagens","*.jpg *.jpeg *.png")])
