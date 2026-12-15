@@ -234,3 +234,10 @@ Branch isolada `experimento/layout-modais`, derivada da RC8. O experimento foi a
 - Indicador estático de carregamento antes da montagem; conteúdo revelado após processamento do layout. Sem threads de Tkinter, sem percentual artificial. Consultas extensas ainda podem ocupar a interface durante a execução.
 - Evita reconstruir opções de filtros inalteradas e consultas ao banco a cada tecla na lista de médicos; inserção de resultados nos seletores em lote.
 - Log local de duração de navegação em ms (inicializacao.log), sem conteúdo dos registros. Sem alteração de esquema ou dependências. Compilação Windows manual.
+
+## RC11 — Visão geral operacional
+
+- Indicadores compactos, quatro por linha quando há espaço, com adaptação à largura. Indicadores mensais referem-se ao mês atual; o calendário pode navegar independentemente entre meses.
+- Calendário mensal em Canvas nativo, com faixas inclusivas, divisão entre semanas/meses, cores de situação, rolagem e detalhes ao passar o mouse. Comparecimentos aparecem em cinza, sem contabilizar afastamento. Nome, unidade/cargo histórico, tipo/motivo e período; não exibe CPF, CID ou observações clínicas.
+- Retornos previstos hoje e próximos sete dias, unindo afastamentos sobrepostos ou consecutivos, CATs pendentes e documentos sem anexo (todos os períodos). Retorno é previsão, não liberação médica; ausência de anexo não indica irregularidade.
+- Painel reaproveitado em memória, cabeçalhos fixos e sem indicador de espera em listas já atualizadas. Alterações auditadas, mudança de data e restauração invalidam o cache; botão Atualizar painel força consulta. Sem dependências nem migração de banco. Build Windows manual.

@@ -218,3 +218,39 @@ def test_restore_invalidates_page_revisions(window):
     window.discard_drafts()
     assert not window.view_revisions
     assert not window.draft_views
+
+
+def test_dashboard_reused_and_updated(window):
+    from app.services.cadastros import save_catalog,save_employee
+    panel=window.draft_views["Visão geral"]
+    assert panel.labels["funcionarios"].cget("text")=="0"
+    window.navigate("Unidades")
+    window.navigate("Visão geral")
+    assert window.draft_views["Visão geral"] is panel
+    u=save_catalog(window.path,"unidades","Unidade")
+    c=save_catalog(window.path,"cargos","Cargo")
+    save_employee(window.path,"Pessoa fictícia","00000000191",u,c)
+    window.navigate("Visão geral")
+    assert panel.labels["funcionarios"].cget("text")=="1"
+    assert not window.loading.winfo_manager()
+
+
+def test_calendar_draw_and_month_switch(window):
+    from datetime import date
+    from app.services.cadastros import save_catalog,save_employee
+    from app.services.atestados import save_record
+    panel=window.draft_views["Visão geral"]
+    u=save_catalog(window.path,"unidades","Unidade")
+    c=save_catalog(window.path,"cargos","Cargo")
+    f=save_employee(window.path,"Pessoa fictícia","00000000191",u,c)
+    a=save_record(window.path,f,date(2026,12,29),date(2027,1,3),"medico","doenca_comum")
+    panel.calendar.month=date(2026,12,1)
+    panel.refresh()
+    window.update_idletasks()
+    panel.calendar.draw()
+    assert any(r["id"]==a for r in panel.calendar.hits.values())
+    panel.calendar.shift(1)
+    assert panel.calendar.month==date(2027,1,1)
+    assert any(r["id"]==a for r in panel.calendar.hits.values())
+    panel.calendar.today()
+    assert panel.calendar.month==date.today().replace(day=1)

@@ -6,14 +6,13 @@ from tkinter import messagebox
 from app import __version__
 from app.database.connection import initialize, connect
 from app.paths import database_path
-from app.services.dashboard import summary
+from app.views.overview import OverviewView
 from app.theme import APP_NAME, COLORS as C, FONT
 from app.views.cadastros import CadastroView
 from app.views.atestados import AtestadosView
 from app.views.medical import DoctorsView
 from app.views.cats import CatsView
 from app.views.relatorios import RelatoriosView
-from app.services.atestados import monthly_days
 from app.views.security import login, SecurityView, BackupView
 from app.services.session import actor
 from app.services.audit import event
@@ -107,6 +106,11 @@ class MainWindow(ctk.CTk):
         if sys.platform.startswith("linux"):
             self.bind("<Button-4>", self.linux_page_wheel, add="+")
             self.bind("<Button-5>", self.linux_page_wheel, add="+")
+        self.header_title = ctk.CTkLabel(self.content,text='',font=(FONT,28,'bold'),text_color=C['text'])
+        self.header_title.grid(row=0,column=0,columnspan=2,sticky='w',padx=12,pady=(8,4))
+        self.header_notice = ctk.CTkLabel(self.content,text='AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.',font=(FONT,13,'bold'),text_color=C['danger'],wraplength=550,justify='left')
+        self.header_notice.grid(row=1,column=0,columnspan=2,sticky='w',padx=12,pady=(0,10))
+        self._active_module = None
         self.draft_views = {}
         self.view_revisions = {}
         self._navigation_busy = False
@@ -174,7 +178,8 @@ class MainWindow(ctk.CTk):
         if self._navigation_busy or self._navigation_pending:
             return
         self._navigation_pending=True
-        self._show_loading(name)
+        if name not in self.draft_views:
+            self._show_loading(name)
         self.after_idle(lambda: self._requested_navigation(name))
 
     def _requested_navigation(self,name):
@@ -199,30 +204,42 @@ class MainWindow(ctk.CTk):
         self._navigation_busy=True
         started=perf_counter()
         try:
-            if not self.loading.winfo_manager():
-                self._show_loading(name)
             revision=self._revision()
-            self._navigate(name,revision)
+            cached=name in self.draft_views and self.view_revisions.get(name)==revision
+            if not cached and not self.loading.winfo_manager():
+                self._show_loading(name)
+            if not (cached and self._active_module==name):
+                self._navigate(name,revision)
             self.view_revisions[name]=revision
+            self._active_module=name
         except Exception as exc:
             self.view_revisions.pop(name,None)
             log_event("falha_navegacao",exc,database=self.path)
             messagebox.showerror(APP_NAME,"Não foi possível carregar a tela. Tente novamente.",parent=self)
         finally:
-            self.content.grid()
-            self.loading.tkraise()
-            self.update_idletasks()
-            self.loading.grid_remove()
+            if self.loading.winfo_manager():
+                self.content.grid()
+                self.loading.tkraise()
+                self.update_idletasks()
+                if name=="Visão geral" and name in self.draft_views:
+                    panel=self.draft_views[name]
+                    if panel.calendar.drawn_width!=panel.calendar.canvas.winfo_width():
+                        panel.calendar.draw()
+                self.loading.grid_remove()
             self._navigation_busy=False
             log_event(f"navegacao_{name} | {round((perf_counter()-started)*1000)}ms",database=self.path)
 
     def _navigate(self, name, revision):
         for label, button in self.buttons.items():
+            if self._active_module is not None and label not in (self._active_module,name):
+                continue
             selected = label == name
             button.configure(fg_color=C["accent"] if selected else "transparent",
                              hover_color=C["accent_hover"] if selected else C["primary_hover"],
                              text_color=C["text"] if selected else C["sidebar_text"])
         for child in self.content.winfo_children():
+            if child in (self.header_title,self.header_notice):
+                continue
             if child in self.draft_views.values():
                 child.grid_remove()
             else:
@@ -230,11 +247,7 @@ class MainWindow(ctk.CTk):
         canvas = getattr(self.content, "_parent_canvas", None)
         if canvas is not None:
             canvas.yview_moveto(0)
-        ctk.CTkLabel(self.content, text=name, font=(FONT, 28, "bold"),
-                     text_color=C["text"]).grid(row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(8, 4))
-        ctk.CTkLabel(self.content, text="AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.",
-                     font=(FONT, 13, "bold"), text_color=C["danger"],
-                     wraplength=550, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", padx=12, pady=(0, 20))
+        self.header_title.configure(text=name)
         if name in self.draft_views:
             view=self.draft_views[name]
             if self.view_revisions.get(name)!=revision:
@@ -242,7 +255,9 @@ class MainWindow(ctk.CTk):
             view.grid()
             return
         if name == "Visão geral":
-            self.dashboard()
+            view=OverviewView(self.content,self.path)
+            self.draft_views[name]=view
+            view.grid(row=2,column=0,columnspan=2,sticky="ew",padx=12)
         elif name in ("Funcionários", "Unidades", "Cargos"):
             kind = {"Funcionários": "funcionarios", "Unidades": "unidades", "Cargos": "cargos"}[name]
             try:
@@ -276,27 +291,3 @@ class MainWindow(ctk.CTk):
         self.draft_views.clear()
         self.view_revisions.clear()
 
-    def dashboard(self):
-        try:
-            data = summary(self.path)
-            data['dias_mes'] = monthly_days(self.path)
-        except Exception:
-            ctk.CTkLabel(self.content, text="Não foi possível consultar os indicadores.",
-                         text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
-            return
-        cards = (("Atestados iniciados no mês", "atestados_mes", C["primary"]),
-                 ("Funcionários afastados hoje", "afastados", C["accent"]),
-                 ("Funcionários ativos", "funcionarios", C["text"]),
-                 ("CATs emitidas no mês", "cats_mes", C["danger"]),
-                 ("Dias de afastamento registrados no mês", "dias_mes", C["primary"]))
-        for i, (label, key, color) in enumerate(cards):
-            frame = ctk.CTkFrame(self.content, fg_color=C["surface"], border_width=1, border_color=C["border"])
-            frame.grid(row=2+i//2, column=i%2, padx=10, pady=10, sticky="ew")
-            ctk.CTkLabel(frame, text=label, font=(FONT, 14), text_color=C["muted"],
-                         wraplength=250).pack(anchor="w", padx=18, pady=(18, 2))
-            ctk.CTkLabel(frame, text=str(data[key]), font=(FONT, 34, "bold"),
-                         text_color=color).pack(anchor="w", padx=18, pady=(0, 18))
-        ctk.CTkLabel(self.content, text="Dias corridos por funcionário, sem duplicar sobreposições, incluindo afastamentos futuros já registrados neste mês.",
-                     font=(FONT, 13), text_color=C["muted"], wraplength=550, justify="left").grid(row=5, column=0, columnspan=2, sticky="w", padx=12, pady=16)
-        ctk.CTkButton(self.content, text="Atualizar indicadores", fg_color=C["primary"],
-                      hover_color=C["primary_hover"], command=lambda: self.navigate("Visão geral")).grid(row=6, column=0, sticky="w", padx=12)
