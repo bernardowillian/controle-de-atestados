@@ -18,7 +18,7 @@ jobs:
           - version: rc12
             revision: 01292724d01e7f9c13dcc7fb0c6c7280ce6384ca
           - version: rc13-native1
-            revision: 5b1ae4a7d92e290067c3f363f81420f6d76f7bd7
+            revision: 87a10b5ce68dbca24e5b83fc01779fa848a2c177
     steps:
       - name: Obter versao exata homologada
         uses: actions/checkout@v4
