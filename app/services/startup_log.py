@@ -24,7 +24,7 @@ def log_event(stage, error=None, database=None):
             detail = " | " + type(error).__name__
             for frame in traceback.extract_tb(error.__traceback__):
                 detail += f" | {Path(frame.filename).name}:{frame.lineno}:{frame.name}"
-        if path.stat().st_size > 256*1024:
+        if path.exists() and path.stat().st_size > 256*1024:
             path.write_text("",encoding="utf-8")
         with path.open("a",encoding="utf-8") as stream:
             stream.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} | {__version__} | {stage}{detail}\n")

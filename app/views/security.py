@@ -3,6 +3,7 @@ from datetime import datetime
 from time import perf_counter
 from pathlib import Path
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import messagebox, filedialog, StringVar
 from app.theme import COLORS as C, FONT
 from app.services.auth import account_exists, create_account, authenticate, change_password, change_username
@@ -22,13 +23,13 @@ def login(root,path):
     x = max(0,(root.winfo_screenwidth()-width)//2)
     y = max(0,(root.winfo_screenheight()-height)//2)
     root.geometry(f"{width}x{height}+{x}+{y}")
-    panel = ctk.CTkFrame(root,fg_color=C["background"],corner_radius=0)
+    panel = NativeFrame(root,fg_color=C["background"],corner_radius=0)
     panel.pack(fill="both",expand=True)
     root.login_panel = panel
     done = StringVar(master=root,value="pending")
     result = []
-    ctk.CTkLabel(panel,text="Gaúcha",font=(FONT,32,"bold"),text_color=C["primary"]).pack(pady=(20,4))
-    ctk.CTkLabel(panel,text="Crie sua conta local" if first else "Controle de Atestados",
+    NativeLabel(panel,text="Gaúcha",font=(FONT,32,"bold"),text_color=C["primary"]).pack(pady=(20,4))
+    NativeLabel(panel,text="Crie sua conta local" if first else "Controle de Atestados",
                  font=(FONT,18,"bold")).pack(pady=(0,10))
     user = ctk.CTkEntry(panel,placeholder_text="Usuário *",width=320,height=36)
     user.pack(pady=5)
@@ -38,7 +39,7 @@ def login(root,path):
     if first:
         confirmation = ctk.CTkEntry(panel,placeholder_text="Confirme a senha *",show="*",width=320,height=36)
         confirmation.pack(pady=5)
-    info = ctk.CTkLabel(panel,text="* Campos obrigatórios. Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
+    info = NativeLabel(panel,text="* Campos obrigatórios. Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
     info.pack(pady=8)
 
     def cancel():
@@ -79,9 +80,9 @@ def login(root,path):
     panel.login_state = done
     panel.submit = submit
     panel.cancel = cancel
-    ctk.CTkButton(panel,text="Criar conta e entrar" if first else "Entrar",command=submit,
+    NativeButton(panel,text="Criar conta e entrar" if first else "Entrar",command=submit,
                   width=320,height=36,fg_color=C["primary"]).pack(pady=8)
-    ctk.CTkButton(panel,text="Cancelar",command=cancel,fg_color=C["muted"]).pack(pady=4)
+    NativeButton(panel,text="Cancelar",command=cancel,fg_color=C["muted"]).pack(pady=4)
     binding = root.bind("<Return>",submit,add="+")
     root.protocol("WM_DELETE_WINDOW",cancel)
     root.deiconify()
@@ -98,34 +99,34 @@ def login(root,path):
         del root.login_panel
     return result[0] if result else None
 
-class SecurityView(ctk.CTkFrame):
+class SecurityView(NativeFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["background"])
         self.path = path
         self.grid_columnconfigure(0,weight=1)
-        form = ctk.CTkFrame(self,fg_color=C["surface"])
+        form = NativeFrame(self,fg_color=C["surface"])
         form.grid(row=0,column=0,sticky="ew",pady=(0,12))
-        self.account_label=ctk.CTkLabel(form,text=f"Conta local: {actor.get()}",font=(FONT,17,"bold"))
+        self.account_label=NativeLabel(form,text=f"Conta local: {actor.get()}",font=(FONT,17,"bold"))
         self.account_label.pack(anchor="w",padx=14,pady=8)
-        ctk.CTkLabel(form,text="Alterar nome da conta",font=(FONT,14,"bold")).pack(anchor="w",padx=14,pady=(4,0))
+        NativeLabel(form,text="Alterar nome da conta",font=(FONT,14,"bold")).pack(anchor="w",padx=14,pady=(4,0))
         self.new_username=ctk.CTkEntry(form,placeholder_text="Novo nome da conta *",width=330,height=35)
         self.new_username.pack(anchor="w",padx=14,pady=4)
         self.rename_password=ctk.CTkEntry(form,placeholder_text="Senha atual *",show="*",width=330,height=35)
         self.rename_password.pack(anchor="w",padx=14,pady=4)
-        ctk.CTkButton(form,text="Alterar nome",fg_color=C["primary"],command=self.rename).pack(anchor="w",padx=14,pady=8)
-        ctk.CTkLabel(form,text="Alterar senha",font=(FONT,14,"bold")).pack(anchor="w",padx=14,pady=(6,0))
+        NativeButton(form,text="Alterar nome",fg_color=C["primary"],command=self.rename).pack(anchor="w",padx=14,pady=8)
+        NativeLabel(form,text="Alterar senha",font=(FONT,14,"bold")).pack(anchor="w",padx=14,pady=(6,0))
         self.fields = []
         for label in ("Senha atual *","Nova senha (6 dígitos) *","Confirmar nova senha *"):
             field = ctk.CTkEntry(form,placeholder_text=label,show="*",width=330,height=35)
             field.pack(anchor="w",padx=14,pady=4)
             self.fields.append(field)
-        ctk.CTkButton(form,text="Alterar senha",fg_color=C["primary"],command=self.change).pack(anchor="w",padx=14,pady=10)
-        ctk.CTkLabel(self,text="Auditoria local • últimos 300 eventos (horário UTC)",font=(FONT,16,"bold")).grid(row=1,column=0,sticky="w")
+        NativeButton(form,text="Alterar senha",fg_color=C["primary"],command=self.change).pack(anchor="w",padx=14,pady=10)
+        NativeLabel(self,text="Auditoria local • últimos 300 eventos (horário UTC)",font=(FONT,16,"bold")).grid(row=1,column=0,sticky="w")
         self.table = DataTable(self,["Data/hora UTC","Usuário","Ação","Entidade","Registro"],[155,150,170,130,80],height=12)
         self.table.grid(row=2,column=0,sticky="ew",pady=8)
-        ctk.CTkButton(self,text="Atualizar auditoria",command=self.refresh,fg_color=C["primary"]).grid(row=3,column=0,sticky="w")
-        ctk.CTkButton(self,text="Verificar integridade do banco",command=self.diagnostics,fg_color=C["primary"]).grid(row=4,column=0,sticky="w",pady=8)
-        self.diagnostic_label = ctk.CTkLabel(self,text="",wraplength=650,justify="left",anchor="w")
+        NativeButton(self,text="Atualizar auditoria",command=self.refresh,fg_color=C["primary"]).grid(row=3,column=0,sticky="w")
+        NativeButton(self,text="Verificar integridade do banco",command=self.diagnostics,fg_color=C["primary"]).grid(row=4,column=0,sticky="w",pady=8)
+        self.diagnostic_label = NativeLabel(self,text="",wraplength=650,justify="left",anchor="w")
         self.diagnostic_label.grid(row=5,column=0,sticky="ew",pady=(0,10))
         self.refresh()
 
@@ -185,24 +186,24 @@ class SecurityView(ctk.CTkFrame):
         self.refresh()
         messagebox.showinfo("Segurança","Senha alterada.",parent=self)
 
-class BackupView(ctk.CTkFrame):
+class BackupView(NativeFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["surface"])
         self.path = path
         self.on_restored = None
         self.grid_columnconfigure(0,weight=1)
-        ctk.CTkLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
-        ctk.CTkLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui os anexos armazenados no banco; a conta de acesso não é incluída.",
+        NativeLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
+        NativeLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui os anexos armazenados no banco; a conta de acesso não é incluída.",
                      wraplength=610,justify="left").pack(anchor="w",padx=16,pady=6)
         self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup (opcional)",show="*",width=340,height=35)
         self.password.pack(anchor="w",padx=16,pady=5)
         self.confirmation = ctk.CTkEntry(self,placeholder_text="Confirmar senha (se informada)",show="*",width=340,height=35)
         self.confirmation.pack(anchor="w",padx=16,pady=5)
-        ctk.CTkButton(self,text="Criar backup",fg_color=C["primary"],command=self.create).pack(anchor="w",padx=16,pady=8)
-        ctk.CTkLabel(self,text="Restauração substitui os registros e o histórico de auditoria pelo conteúdo da cópia. Uma cópia do estado anterior é criada automaticamente, com a mesma proteção do arquivo restaurado.",
+        NativeButton(self,text="Criar backup",fg_color=C["primary"],command=self.create).pack(anchor="w",padx=16,pady=8)
+        NativeLabel(self,text="Restauração substitui os registros e o histórico de auditoria pelo conteúdo da cópia. Uma cópia do estado anterior é criada automaticamente, com a mesma proteção do arquivo restaurado.",
                      wraplength=610,justify="left",text_color=C["danger"]).pack(anchor="w",padx=16,pady=8)
-        ctk.CTkButton(self,text="Verificar backup sem restaurar",fg_color=C["primary"],command=self.verify).pack(anchor="w",padx=16,pady=8)
-        ctk.CTkButton(self,text="Restaurar backup",fg_color=C["accent"],text_color=C["text"],command=self.restore).pack(anchor="w",padx=16,pady=(0,16))
+        NativeButton(self,text="Verificar backup sem restaurar",fg_color=C["primary"],command=self.verify).pack(anchor="w",padx=16,pady=8)
+        NativeButton(self,text="Restaurar backup",fg_color=C["accent"],text_color=C["text"],command=self.restore).pack(anchor="w",padx=16,pady=(0,16))
 
     def clear(self):
         for f in (self.password,self.confirmation):

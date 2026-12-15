@@ -1,10 +1,10 @@
-# Gaúcha – Controle de Atestados 1.0.0-rc12
+# Gaúcha – Controle de Atestados 1.0.0-rc13
 
 Versão candidata para testes no computador Windows da empresa. Não introduzir dados reais até homologação de segurança.
 
 ## Instalação
 
-1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc12-x64.exe para o computador autorizado.
+1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc13-x64.exe para o computador autorizado.
 2. Abra o instalador. Siga as instruções em português e escolha se deseja o atalho na área de trabalho.
 3. Abra o programa pelo menu Iniciar ou pelo atalho. Crie a conta local com PIN de seis dígitos.
 4. Não é necessário instalar Python ou ter internet para usar o programa.
@@ -69,3 +69,7 @@ Validar indicadores compactos, calendário em meses diferentes, barras sobrepost
 ## RC12 — Desempenho
 
 Fechar o sistema, iniciar separadamente com python main.py e comparar tempos do log local. Testar primeira abertura e retorno aos módulos, rolagem com mouse e barra em páginas e modais, busca CID e seletores grandes. Executar pytest -q --durations=15 separadamente. Não gerar instalador.
+
+## RC13 — Desempenho validado
+
+RC13-native1 aprovada na medição física Windows: painel após login 335 ms, primeira abertura dos módulos 74–226 ms, navegação em cache 4–18 ms. Suíte Linux/Xvfb: 123 aprovados em 13,88 s. Windows CI: 121 aprovados, 2 ignorados e autoteste do executável aprovado. A versão integrada inclui correção da criação do log (regressão a validar). Ainda realizar a homologação funcional e de segurança antes de dados reais. Compilação do instalador exclusivamente manual, não disparada nesta etapa.

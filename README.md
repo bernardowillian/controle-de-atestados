@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc9 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc13 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -28,11 +28,11 @@ cd controle-de-atestados
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-python -m pytest -q
+xvfb-run -a -s "-screen 0 1600x900x24" python -m pytest -q
 python main.py
 ```
 
-Se Tkinter estiver ausente, instale o pacote python3-tk ou o pacote específico da versão do Python (por exemplo, python3.14-tk se disponível na distribuição). A base inicial foi validada no Ubuntu com Python 3.14. O banco fica em `~/.local/share/SSTControl/Desenvolvimento/dados/controle.db`.
+Para os testes gráficos no Ubuntu, instale `xvfb` e `xauth` se necessário. Se Tkinter estiver ausente, instale o pacote python3-tk ou o pacote específico da versão do Python (por exemplo, python3.14-tk se disponível na distribuição). A base inicial foi validada no Ubuntu com Python 3.14. O banco fica em `~/.local/share/SSTControl/Desenvolvimento/dados/controle.db`.
 
 ## Testes
 
@@ -249,3 +249,20 @@ Branch isolada `experimento/layout-modais`, derivada da RC8. O experimento foi a
 - Seletores só reconstroem menus nativos quando abertos e valores mudaram. Filtros leem opções uma vez por renderização. Busca CID filtra e limita resultados via SQLite (descrições normalizadas na gravação). Tabelas compartilhadas evitam redesenho idêntico.
 - Diagnóstico de tempos em logs/inicializacao.log: importações, janela, banco, login (sem tempo de digitação), estrutura do painel, painel exibido, navegação, construção de formulário e exibição do modal. Sem conteúdo de prontuários ou credenciais.
 - Para medir a abertura, execute `python main.py` separadamente de `python -m pytest -q --durations=15`. Não há build Windows nesta etapa, nem alterações no esquema ou dependências. Ganhos reais devem ser medidos em Linux e Windows; não há promessa de latência específica.
+
+
+## Experimento RC13-native1 — Renderização nativa
+
+Branch experimento/desempenho-nativo, derivada da RC12. Mantém regras de negócio, esquema 8, autenticação, dependências e funcionalidades. Substitui frames, labels e botões estáticos por Tk nativo; campos de entrada, seletores, caixas de seleção, textos editáveis e janelas continuam CustomTkinter. A paleta é mantida; bordas, fontes no Linux e dimensões podem diferir. A escala dos widgets nativos é obtida na inicialização do interpretador Tk.
+
+Evita desmontar e remontar o contêiner durante o indicador de espera. Log de montagem, layout, mapeamento de modal e retorno ao ciclo idle, além dos tempos RC12. Tempo de navegação em cache não equivale ao tempo de pintura do compositor. Benchmark isolado: python scripts/benchmark-ui.py (três rodadas de widgets fictícios, sem acessar o banco de produção).
+
+O experimento foi integrado à main como RC13 após homologação de desempenho no Windows. O workflow comparativo permanece na branch experimental.
+
+
+## RC13 — Homologação de desempenho
+
+- RC13-native1: 123 testes aprovados em Linux/Xvfb (13,88 s); 121 aprovados e 2 ignorados no GitHub Actions Windows, com autoteste do executável aprovado.
+- Medições no computador Windows de homologação: banco 3 ms, autenticação 193 ms, painel após login 335 ms, primeira navegação 74–226 ms, navegação em cache 4–18 ms, criação + exibição de modal de atestado 210 ms e de cadastro 101 ms. A operadora de desenvolvimento confirmou a fluidez visual. Não são garantias de latência para outros computadores ou bases maiores.
+- No Ubuntu/Wayland, o benchmark Tk puro apresentou cerca de 5,2 s de layout contra 2,1 ms no Xvfb; forte evidência de gargalo no ambiente gráfico. Usar Xvfb para a suíte automatizada; não há migração de tecnologia.
+- Inclui correção da criação do log no primeiro acesso do Windows e teste de regressão, ainda a validar na versão integrada. Sem alteração de esquema/dependências ou liberação para dados reais. Build de instalador continua manual; nenhuma build disparada na integração.

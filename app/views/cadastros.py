@@ -3,6 +3,7 @@ from app.services.startup_log import log_event
 """Telas de cadastro, edição, busca e inativação."""
 import sqlite3
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import ttk, messagebox
 from app.services.cadastros import (list_catalog, save_catalog, list_employees,
                                     save_employee, format_cpf, catalog_status, delete_catalog, delete_employee, employee_dependencies)
@@ -13,7 +14,7 @@ from app.views.progress import saved_card
 from app.views.filters import FilterBar, catalog_options
 from app.views.editor_modal import EditorModal, list_actions
 
-class CadastroView(ctk.CTkFrame):
+class CadastroView(NativeFrame):
     def __init__(self, master, path, kind):
         super().__init__(master, fg_color=C["background"])
         self.path, self.kind = path, kind
@@ -22,7 +23,7 @@ class CadastroView(ctk.CTkFrame):
         self.form = None
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
-        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel=NativeFrame(self,fg_color="transparent")
         search_panel.grid(row=1,column=0,sticky="ew",pady=(0,10))
         search_panel.grid_columnconfigure(0,weight=1)
         self.search = ctk.CTkEntry(search_panel, placeholder_text="Buscar por nome, CPF, unidade ou cargo" if self.employee else "Buscar por nome", height=36)
@@ -31,9 +32,9 @@ class CadastroView(ctk.CTkFrame):
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
         self.editor=EditorModal(self,{"funcionarios":"Funcionário","unidades":"Unidade","cargos":"Cargo"}[kind],850,500)
-        self.status = ctk.CTkLabel(self, text="", text_color=C["muted"], wraplength=600, justify="left")
+        self.status = NativeLabel(self, text="", text_color=C["muted"], wraplength=600, justify="left")
         self.status.grid(row=2, column=0, sticky="w")
-        area = ctk.CTkFrame(self, fg_color=C["surface"])
+        area = NativeFrame(self, fg_color=C["surface"])
         area.grid(row=3, column=0, sticky="ew", pady=(4, 10))
         area.grid_columnconfigure(0, weight=1)
         columns = ("nome", "cpf", "unidade", "cargo", "ativo") if self.employee else ("nome", "ativo")
@@ -57,11 +58,11 @@ class CadastroView(ctk.CTkFrame):
         if self.form is not None:
             return False
         started=perf_counter()
-        self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
+        self.form = NativeFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.form.grid_columnconfigure(1, weight=1)
         self.form.grid_columnconfigure(3, weight=1)
-        self.heading = ctk.CTkLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
+        self.heading = NativeLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
         self.heading.grid(row=0, column=0, columnspan=4, padx=14, pady=(12, 8), sticky="w")
         required_hint(self.form).grid(row=0,column=2,columnspan=2,sticky="e",padx=14)
         self.name = self.entry("Nome", 1, 0,required=True)
@@ -72,11 +73,11 @@ class CadastroView(ctk.CTkFrame):
             self.role = self.combo("Cargo", 3, 0)
         self.active = ctk.CTkCheckBox(self.form, text="Ativo", fg_color=C["primary"], hover_color=C["primary_hover"])
         self.active.grid(row=4, column=0, columnspan=2, sticky="w", padx=14, pady=8)
-        actions = ctk.CTkFrame(self.form, fg_color="transparent")
+        actions = NativeFrame(self.form, fg_color="transparent")
         actions.grid(row=5, column=0, columnspan=4, sticky="w", padx=14, pady=(6, 14))
-        ctk.CTkButton(actions, text="Salvar", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
-        ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
-        self.delete_button=ctk.CTkButton(actions,text="Excluir cadastro",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        NativeButton(actions, text="Salvar", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
+        NativeButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
+        self.delete_button=NativeButton(actions,text="Excluir cadastro",command=self.delete_selected,fg_color=C["danger"],state="disabled")
         self.delete_button.pack(side="left",padx=8)
         self.clear()
         log_event(f'formulario_cadastros | {round((perf_counter()-started)*1000)}ms',database=self.path)

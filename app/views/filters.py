@@ -1,5 +1,6 @@
 """Reusable exact-value filters combined with the existing text searches."""
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from app.theme import COLORS as C
 from app.services.text_rules import search_key
 from app.services.cadastros import list_catalog
@@ -13,22 +14,22 @@ def catalog_options(path,table,rows=(),key=None):
         values.extend(r.get(key) for r in rows)
     return sorted({search_key(v) for v in values if v})
 
-class FilterBar(ctk.CTkFrame):
+class FilterBar(NativeFrame):
     def __init__(self,master,labels,command):
         super().__init__(master,fg_color="transparent")
         self.command=command
         self.fields={}
         for i,label in enumerate(labels):
-            group=ctk.CTkFrame(self,fg_color="transparent")
+            group=NativeFrame(self,fg_color="transparent")
             group.grid(row=i//3,column=i%3,sticky="ew",padx=(0,6),pady=2)
             self.grid_columnconfigure(i%3,weight=1)
-            ctk.CTkLabel(group,text=label,anchor="w",text_color=C["muted"]).pack(fill="x")
+            NativeLabel(group,text=label,anchor="w",text_color=C["muted"]).pack(fill="x")
             field=FullClickComboBox(group,values=[ALL],state="readonly",width=120,
                                     command=lambda _:self.command())
             field.set(ALL)
             field.pack(fill="x")
             self.fields[label]=field
-        self.reset_button=ctk.CTkButton(self,text="Limpar filtros",width=115,
+        self.reset_button=NativeButton(self,text="Limpar filtros",width=115,
                                       fg_color=C["muted"],command=self.reset)
         self.reset_button.grid(row=(len(labels)+2)//3,column=0,columnspan=3,sticky="w",pady=(4,2))
 

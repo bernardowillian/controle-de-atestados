@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import uuid4
 import sqlite3
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import filedialog, messagebox
 from app.theme import COLORS as C, FONT
 from app.services.anexos import list_attachments, add_attachment, add_attachment_bytes, save_attachment_copy, remove_attachment
@@ -22,12 +23,12 @@ class AttachmentsDialog(ctk.CTkToplevel):
         self.transient(master.winfo_toplevel())
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(2,weight=1)
-        ctk.CTkLabel(self,text=f"Anexos {label} #{record_id}",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(14,4))
-        ctk.CTkLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • 60 MiB no total do banco.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem.\nSomente dados fictícios. Os arquivos ficam no banco local, sem criptografia própria.",
+        NativeLabel(self,text=f"Anexos {label} #{record_id}",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(14,4))
+        NativeLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • 60 MiB no total do banco.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem.\nSomente dados fictícios. Os arquivos ficam no banco local, sem criptografia própria.",
                      justify="left",wraplength=690,text_color=C["muted"]).grid(row=1,column=0,sticky="w",padx=16,pady=(0,8))
         self.table = DataTable(self,["Arquivo","Tamanho","Incluído (UTC)"],[340,100,160],height=9)
         self.table.grid(row=2,column=0,sticky="nsew",padx=16)
-        buttons = ctk.CTkFrame(self,fg_color="transparent")
+        buttons = NativeFrame(self,fg_color="transparent")
         buttons.grid(row=3,column=0,sticky="ew",padx=16,pady=12)
         for label,command,color in (
             ("Adicionar arquivos",self.add,C["primary"]),
@@ -35,7 +36,7 @@ class AttachmentsDialog(ctk.CTkToplevel):
             ("Salvar no PC",self.copy,C["primary"]),
             ("Remover",self.remove,C["danger"]),
             ("Concluir",self.destroy,C["primary"])):
-            ctk.CTkButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).pack(side="left",padx=(0,6))
+            NativeButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).pack(side="left",padx=(0,6))
         self.bind("<Control-v>",self.paste,add="+")
         self.bind("<Control-V>",self.paste,add="+")
         self.refresh()

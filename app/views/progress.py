@@ -1,5 +1,6 @@
 """Shared confirmation cards: continuing means editing the saved record."""
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from app.theme import COLORS as C, FONT
 
 def saved_card(master,title="Registro salvo com sucesso.",detail="Continuar mantém o registro aberto para edição. Limpar progresso inicia um novo registro."):
@@ -12,14 +13,14 @@ def saved_card(master,title="Registro salvo com sucesso.",detail="Continuar mant
     def choose(keep):
         result[0]=keep
         dialog.destroy()
-    card=ctk.CTkFrame(dialog,fg_color=C["surface"],border_width=1,border_color=C["border"])
+    card=NativeFrame(dialog,fg_color=C["surface"],border_width=1,border_color=C["border"])
     card.pack(fill="both",expand=True,padx=16,pady=16)
-    ctk.CTkLabel(card,text=title,font=(FONT,17,"bold"),text_color=C["primary"],wraplength=390).pack(padx=16,pady=(18,8))
-    ctk.CTkLabel(card,text=detail,wraplength=390,justify="left").pack(padx=16,pady=8)
-    actions=ctk.CTkFrame(card,fg_color="transparent")
+    NativeLabel(card,text=title,font=(FONT,17,"bold"),text_color=C["primary"],wraplength=390).pack(padx=16,pady=(18,8))
+    NativeLabel(card,text=detail,wraplength=390,justify="left").pack(padx=16,pady=8)
+    actions=NativeFrame(card,fg_color="transparent")
     actions.pack(padx=16,pady=(8,18))
-    ctk.CTkButton(actions,text="Continuar",command=lambda:choose(True),fg_color=C["primary"]).pack(side="left",padx=4)
-    ctk.CTkButton(actions,text="Limpar progresso",command=lambda:choose(False),fg_color=C["accent"],text_color=C["text"]).pack(side="left",padx=4)
+    NativeButton(actions,text="Continuar",command=lambda:choose(True),fg_color=C["primary"]).pack(side="left",padx=4)
+    NativeButton(actions,text="Limpar progresso",command=lambda:choose(False),fg_color=C["accent"],text_color=C["text"]).pack(side="left",padx=4)
     dialog.protocol("WM_DELETE_WINDOW",lambda:choose(True))
     dialog.update_idletasks()
     width=max(440,dialog.winfo_reqwidth())

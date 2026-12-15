@@ -5,6 +5,7 @@ ctk=pytest.importorskip("customtkinter")
 from app.database.connection import initialize
 from app.services.cid import save_manual_cid
 from app.views import medical
+from app.views.native_widgets import Button
 from app.views.report_widgets import DataTable
 
 def children(widget):
@@ -37,7 +38,7 @@ def test_cid_selection_across_searches(tmp_path,monkeypatch):
             win.update()
             mark("B00")
             assert basket.tree.get_children()==("A00","B00")
-            button=next(w for w in widgets if isinstance(w,ctk.CTkButton) and w.cget("text")=="Confirmar seleção")
+            button=next(w for w in widgets if isinstance(w,Button) and w.cget("text")=="Confirmar seleção")
             button.invoke()
         monkeypatch.setattr(medical,"wait_modal",exercise)
         rows=medical.choose_cid(root,path)
