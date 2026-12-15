@@ -206,3 +206,14 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 - Excluir atestado disponível na edição com confirmação. Exclui anexos próprios e vínculos CID na mesma transação, mantém catálogo CID e funcionário, registra auditoria. Bloqueia exclusão de qualquer atestado com CAT vinculada. Backups anteriores não são alterados. IDs de atestados não são reutilizados enquanto presentes na auditoria.
 - Configurações: alteração do nome da conta mediante senha atual, sem alterar senha. Atualiza o usuário da sessão; auditoria anterior preservada.
 - Sem alteração de esquema ou dependências. Build Windows continua manual.
+
+
+## Experimento de interface — rc8-modal1
+
+Branch isolada `experimento/layout-modais`, derivada da RC8. A branch main permanece sem alterações. Nenhuma alteração de banco, dependências ou workflow de compilação.
+
+- Funcionários, unidades, cargos, médicos, atestados e CAT: listas e filtros como tela principal. Novo cadastro e Editar selecionado abrem um modal com rolagem; duplo clique ou Enter sobre a linha também abre a edição. Selecionar uma linha com clique simples não altera o formulário.
+- Voltar à lista (ou fechar pelo X) mantém o formulário em memória; Retomar formulário reabre o progresso. Abrir outro registro pede confirmação se existir formulário retido. Continuar após salvar mantém a edição; Limpar progresso fecha o formulário e retorna à lista.
+- Atestados: retirados somente os filtros de unidade/cargo do seletor de funcionários no formulário. Histórico continua com filtros. Busca de funcionário e seleção permanecem.
+- Modais internos de CID, médico, anexos e confirmação utilizam o editor como pai; o foco modal retorna ao formulário ao fechá-los.
+- Testar com dados fictícios. Usar o mesmo banco de desenvolvimento é possível porque o esquema continua 7, mas alterações nos registros são compartilhadas entre branches; faça backup antes de experimentar.

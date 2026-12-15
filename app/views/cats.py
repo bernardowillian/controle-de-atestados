@@ -6,6 +6,7 @@ from app.services.text_rules import search_key
 from app.views.form_fields import field_label, set_required, required_hint, FullClickComboBox
 from app.views.progress import saved_card
 from app.views.filters import FilterBar, catalog_options
+from app.views.editor_modal import EditorModal, list_actions
 from app.views.anexos import AttachmentsDialog
 from app.services.anexos import list_attachments
 from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
@@ -21,8 +22,9 @@ class CatsView(ctk.CTkFrame):
         self.records = [r for r in list_records(path) if r["motivo"] in MOTIVOS_CAT]
         ctk.CTkLabel(self,text="Controle interno • não emite nem transmite CAT ao eSocial.",
                      text_color=C["muted"],anchor="w").grid(row=0,column=0,sticky="ew",pady=(0,6))
-        form = self.form = ctk.CTkFrame(self,fg_color=C["surface"])
-        form.grid(row=1,column=0,sticky="ew",pady=(0,10))
+        self.editor=EditorModal(self,"Controle de CAT",1050,670)
+        form = self.form = ctk.CTkFrame(self.editor.body,fg_color=C["surface"])
+        form.grid(row=0,column=0,sticky="ew",pady=(0,10))
         form.grid_columnconfigure(1,weight=1)
         form.grid_columnconfigure(3,weight=1)
         self.heading = ctk.CTkLabel(form,text="Nova CAT",font=(FONT,17,"bold"))
@@ -82,9 +84,9 @@ class CatsView(ctk.CTkFrame):
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>",lambda _:self.render())
         self.table = DataTable(self,["Funcionário","Atestado","Unidade","Motivo","Tipo","Situação","Número","Emissão"],
-                               [175,90,130,180,145,100,160,105],height=9)
+                               [175,90,130,180,145,100,160,105],height=16)
         self.table.grid(row=3,column=0,sticky="ew")
-        self.table.tree.bind("<<TreeviewSelect>>",self.select)
+        list_actions(self,self.table.tree,self.editor,"+ Nova CAT",self.open_new,self.select,row=1)
         self.query_trace = self.query_var.trace_add("write",lambda *_:self.filter_records())
         self.refresh()
         self.clear()
@@ -212,14 +214,22 @@ class CatsView(ctk.CTkFrame):
                 rows.append((r["id"],values))
         self.table.populate(rows)
 
-    def select(self,_):
+    def open_new(self):
+        if self.editor.allow_replace():
+            self.resume()
+            self.clear()
+            self.editor.open()
+
+    def select(self,_=None):
         selection = self.table.tree.selection()
         if not selection:
             return
         r = next((r for r in self.rows if str(r["id"])==selection[0]),None)
         if not r:
             return
-        self.load_record(r)
+        if self.editor.allow_replace():
+            self.load_record(r)
+            self.editor.open()
 
     def load_record(self,r):
         self.selected = r["id"]
@@ -247,8 +257,8 @@ class CatsView(ctk.CTkFrame):
 
     def manage_attachments(self):
         if self.selected is not None:
-            dialog=AttachmentsDialog(self,self.path,self.selected,owner="cat")
-            self.wait_window(dialog)
+            dialog=AttachmentsDialog(self.form,self.path,self.selected,owner="cat")
+            self.editor.wait_child(dialog)
             self.update_attachment_button()
 
     def save(self,open_attachments=False):
@@ -261,17 +271,18 @@ class CatsView(ctk.CTkFrame):
             issued = parse_date(self.issued.get()) if status=="emitida" else None
             key = save_cat(self.path,r["id"],kind,status,self.number.get() if issued else "",issued,self.selected,notes=self.notes.get("1.0","end-1c"))
         except (ValueError,StopIteration) as exc:
-            messagebox.showwarning("CAT",str(exc) or "Confira os campos.",parent=self)
+            messagebox.showwarning("CAT",str(exc) or "Confira os campos.",parent=self.form)
             return
         except sqlite3.Error:
-            messagebox.showerror("CAT","Não foi possível salvar o registro local.",parent=self)
+            messagebox.showerror("CAT","Não foi possível salvar o registro local.",parent=self.form)
             return
         self.refresh()
         self.load_record(next(r for r in self.rows if r["id"]==key))
         if open_attachments:
             self.manage_attachments()
-        if not saved_card(self,"CAT salva com sucesso."):
+        if not saved_card(self.form,"CAT salva com sucesso.","Continuar mantém o registro aberto para edição. Limpar progresso volta à lista."):
             self.clear()
+            self.editor.hide(keep=False)
 
     def resume(self):
         current=self.record_map.get(self.record.get())

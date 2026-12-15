@@ -11,6 +11,7 @@ from app.views.form_fields import field_label, required_hint, FullClickComboBox
 from app.views.report_widgets import DataTable
 from app.views.progress import saved_card
 from app.views.filters import FilterBar
+from app.views.editor_modal import EditorModal, list_actions
 
 def modal(master,title,width,height):
     win=ctk.CTkToplevel(master)
@@ -250,7 +251,8 @@ class DoctorsView(ctk.CTkFrame):
         super().__init__(master,fg_color=C["background"])
         self.path=path
         self.grid_columnconfigure(0,weight=1)
-        self.form=DoctorForm(self,path,self.saved)
+        self.editor=EditorModal(self,"Médicos",720,420)
+        self.form=DoctorForm(self.editor.body,path,self.saved)
         self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
         search_panel=ctk.CTkFrame(self,fg_color="transparent")
         search_panel.grid(row=1,column=0,sticky="ew",pady=4)
@@ -261,9 +263,9 @@ class DoctorsView(ctk.CTkFrame):
         self.filters.options("Situação",["Ativo","Inativo"])
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>",lambda _:self.refresh())
-        self.table=DataTable(self,["Nome","Identificador","Situação"],[360,110,100],height=10)
+        self.table=DataTable(self,["Nome","Identificador","Situação"],[360,110,100],height=16)
         self.table.grid(row=2,column=0,sticky="ew")
-        self.table.tree.bind("<<TreeviewSelect>>",self.select)
+        list_actions(self,self.table.tree,self.editor,"+ Novo médico",self.open_new,self.select)
         self.refresh()
 
     def refresh(self):
@@ -273,17 +275,24 @@ class DoctorsView(ctk.CTkFrame):
              "Ativo" if r["ativo"] else "Inativo")) for r in self.rows if self.filters.matches(Situação="Ativo" if r["ativo"] else "Inativo") and (not q or q in
              search_key(doctor_label(r))))
 
+    def open_new(self):
+        if self.editor.allow_replace():
+            self.form.clear()
+            self.editor.open()
+
     def select(self,_=None):
         keys=self.table.tree.selection()
         if keys:
             row=next((r for r in self.rows if str(r["id"])==keys[0]),None)
-            if row:
+            if row and self.editor.allow_replace():
                 self.form.load(row)
+                self.editor.open()
 
     def saved(self,row):
         self.refresh()
-        if not saved_card(self,"Médico cadastrado com sucesso."):
+        if not saved_card(self.form,"Médico cadastrado com sucesso.","Continuar mantém o registro aberto para edição. Limpar progresso volta à lista."):
             self.form.clear()
+            self.editor.hide(keep=False)
 
     def resume(self):
         self.refresh()

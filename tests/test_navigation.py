@@ -58,7 +58,9 @@ def test_fullscreen_controls(window, monkeypatch):
 def test_draft_survives_navigation(window):
     window.navigate("Unidades")
     view=window.draft_views["Unidades"]
+    view.open_new()
     view.name.insert(0,"Unidade ainda não salva")
+    view.editor.hide()
     window.navigate("Cargos")
     window.navigate("Unidades")
     assert window.draft_views["Unidades"] is view
@@ -70,6 +72,7 @@ def test_continue_edits_instead_of_creating_duplicate(window,monkeypatch):
     monkeypatch.setattr(cadastros,"saved_card",lambda *_:True)
     window.navigate("Unidades")
     view=window.draft_views["Unidades"]
+    view.open_new()
     view.name.insert(0,"São José")
     view.save()
     assert view.selected is not None
@@ -113,3 +116,58 @@ def test_history_filters_and_search(window):
     view.search.delete(0,"end")
     view.filters.reset()
     assert set(view.table.get_children())=={str(a),str(b)}
+
+
+@pytest.mark.parametrize("module",["Funcionários","Unidades","Cargos","Médicos","Atestados","Controle de CAT"])
+def test_list_first_editor(window,module):
+    window.navigate(module)
+    view=window.draft_views[module]
+    assert not view.editor.winfo_viewable()
+    assert view.search.winfo_manager()=="grid"
+    assert view.form.winfo_toplevel()==view.editor
+    view.open_new()
+    window.update_idletasks()
+    assert view.editor.winfo_viewable()
+    assert view.editor.grab_current()==view.editor
+    view.editor.hide()
+    assert not view.editor.winfo_viewable()
+    assert view.editor.retained
+    assert view.editor.grab_current()!=view.editor
+    view.editor.open()
+    assert view.editor.winfo_viewable()
+    view.editor.hide(keep=False)
+
+def test_select_then_edit_modal(window):
+    from app.services.cadastros import save_catalog
+    key=save_catalog(window.path,"unidades","São José")
+    window.navigate("Unidades")
+    view=window.draft_views["Unidades"]
+    view.table.selection_set(str(key))
+    window.update()
+    assert not view.editor.winfo_viewable()
+    view.select()
+    assert view.editor.winfo_viewable()
+    assert view.name.get()=="SAO JOSE"
+    view.name.delete(0,"end")
+    view.name.insert(0,"Rascunho")
+    view.editor.hide()
+    view.editor.open()
+    assert view.name.get()=="Rascunho"
+    view.editor.hide(keep=False)
+
+def test_atestado_form_without_employee_filters(window):
+    window.navigate("Atestados")
+    view=window.draft_views["Atestados"]
+    assert not hasattr(view,"employee_filters")
+    assert "Unidade" in view.filters.fields
+    assert "Cargo" in view.filters.fields
+    assert view.employee_search.winfo_manager()=="grid"
+
+def test_modal_destroy_on_restore(window):
+    window.navigate("Unidades")
+    view=window.draft_views["Unidades"]
+    view.open_new()
+    view.editor.hide()
+    editor=view.editor
+    window.discard_drafts()
+    assert not editor.winfo_exists()

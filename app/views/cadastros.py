@@ -9,6 +9,7 @@ from app.services.text_rules import search_key
 from app.views.form_fields import CPFEntry, field_label, required_hint, FullClickComboBox
 from app.views.progress import saved_card
 from app.views.filters import FilterBar, catalog_options
+from app.views.editor_modal import EditorModal, list_actions
 
 class CadastroView(ctk.CTkFrame):
     def __init__(self, master, path, kind):
@@ -19,15 +20,16 @@ class CadastroView(ctk.CTkFrame):
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
         search_panel=ctk.CTkFrame(self,fg_color="transparent")
-        search_panel.grid(row=0,column=0,sticky="ew",pady=(0,10))
+        search_panel.grid(row=1,column=0,sticky="ew",pady=(0,10))
         search_panel.grid_columnconfigure(0,weight=1)
         self.search = ctk.CTkEntry(search_panel, placeholder_text="Buscar por nome, CPF, unidade ou cargo" if self.employee else "Buscar por nome", height=36)
         self.search.grid(row=0,column=0,sticky="ew")
         self.filters=FilterBar(search_panel,["Unidade","Cargo","Situação"] if self.employee else ["Situação"],self.render_rows)
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
-        self.form = ctk.CTkFrame(self, fg_color=C["surface"], border_width=1, border_color=C["border"])
-        self.form.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        self.editor=EditorModal(self,{"funcionarios":"Funcionário","unidades":"Unidade","cargos":"Cargo"}[kind],850,500)
+        self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
+        self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.form.grid_columnconfigure(1, weight=1)
         self.form.grid_columnconfigure(3, weight=1)
         self.heading = ctk.CTkLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
@@ -51,7 +53,7 @@ class CadastroView(ctk.CTkFrame):
         area.grid(row=3, column=0, sticky="ew", pady=(4, 10))
         area.grid_columnconfigure(0, weight=1)
         columns = ("nome", "cpf", "unidade", "cargo", "ativo") if self.employee else ("nome", "ativo")
-        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=9)
+        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=16)
         labels = {"nome":"Nome", "cpf":"CPF", "unidade":"Unidade", "cargo":"Cargo", "ativo":"Situação"}
         widths = {"nome":200, "cpf":125, "unidade":130, "cargo":130, "ativo":80}
         for key in columns:
@@ -64,7 +66,7 @@ class CadastroView(ctk.CTkFrame):
         horizontal = ttk.Scrollbar(area, orient="horizontal", command=self.table.xview)
         horizontal.grid(row=1, column=0, sticky="ew")
         self.table.configure(xscrollcommand=horizontal.set)
-        self.table.bind("<<TreeviewSelect>>", self.select)
+        list_actions(self,self.table,self.editor,{"funcionarios":"+ Novo funcionário","unidades":"+ Nova unidade","cargos":"+ Novo cargo"}[kind],self.open_new,self.select)
         self.refresh()
         self.clear()
 
@@ -103,7 +105,7 @@ class CadastroView(ctk.CTkFrame):
                 continue
             self.table.insert("", "end", iid=str(row["id"]), values=values)
             count += 1
-        self.status.configure(text=f"{count} registro(s) • Selecione uma linha para editar ou alterar a situação.")
+        self.status.configure(text=f"{count} registro(s) • Selecione uma linha e clique em Editar selecionado, ou dê duplo clique.")
 
     def fill_choices(self, selected=None):
         self.maps = {}
@@ -133,14 +135,21 @@ class CadastroView(ctk.CTkFrame):
             self.fill_choices()
         self.name.focus_set()
 
-    def select(self, _event):
+    def open_new(self):
+        if self.editor.allow_replace():
+            self.clear()
+            self.editor.open()
+
+    def select(self, _event=None):
         selection = self.table.selection()
         if not selection:
             return
         row = next((r for r in self.rows if str(r["id"]) == selection[0]), None)
         if row is None:
             return
-        self.load_record(row)
+        if self.editor.allow_replace():
+            self.load_record(row)
+            self.editor.open()
 
     def load_record(self,row):
         self.selected = row["id"]
@@ -162,15 +171,16 @@ class CadastroView(ctk.CTkFrame):
             else:
                 key = save_catalog(self.path, self.kind, self.name.get(), bool(self.active.get()), self.selected)
         except ValueError as exc:
-            messagebox.showwarning("Cadastro", str(exc), parent=self)
+            messagebox.showwarning("Cadastro", str(exc), parent=self.form)
             return
         except sqlite3.Error:
-            messagebox.showerror("Cadastro", "Não foi possível salvar o registro no banco local.", parent=self)
+            messagebox.showerror("Cadastro", "Não foi possível salvar o registro no banco local.", parent=self.form)
             return
         self.refresh()
         self.load_record(next(r for r in self.rows if r["id"]==key))
-        if not saved_card(self,"Cadastro salvo com sucesso."):
+        if not saved_card(self.form,"Cadastro salvo com sucesso.","Continuar mantém o registro aberto para edição. Limpar progresso volta à lista."):
             self.clear()
+            self.editor.hide(keep=False)
 
     def resume(self):
         if self.employee:
