@@ -4,6 +4,7 @@ from app.services.startup_log import log_event
 import sqlite3
 from datetime import date
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import ttk, messagebox, Listbox, StringVar
 from app.services.cadastros import list_employees, format_cpf
 from app.services.atestados import (TIPOS, MOTIVOS, period, format_date,
@@ -20,7 +21,7 @@ from app.views.progress import saved_card
 from app.views.filters import FilterBar, catalog_options
 from app.views.editor_modal import EditorModal, list_actions
 
-class AtestadosView(ctk.CTkFrame):
+class AtestadosView(NativeFrame):
     def __init__(self, master, path):
         super().__init__(master, fg_color=C["background"])
         self.path = path
@@ -30,7 +31,7 @@ class AtestadosView(ctk.CTkFrame):
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
         self.editor=EditorModal(self,"Atestado",1050,690)
-        self.history_search=ctk.CTkFrame(self,fg_color="transparent")
+        self.history_search=NativeFrame(self,fg_color="transparent")
         self.history_search.grid(row=2,column=0,sticky="ew",pady=4)
         self.history_search.grid_columnconfigure(0,weight=1)
         self.search = ctk.CTkEntry(self.history_search, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
@@ -38,9 +39,9 @@ class AtestadosView(ctk.CTkFrame):
         self.filters=FilterBar(self.history_search,["Unidade","Cargo","Tipo","Motivo","Situação"],self.render_rows)
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
-        self.info = ctk.CTkLabel(self, text="", text_color=C["muted"])
+        self.info = NativeLabel(self, text="", text_color=C["muted"])
         self.info.grid(row=3, column=0, sticky="w")
-        area = ctk.CTkFrame(self, fg_color=C["surface"])
+        area = NativeFrame(self, fg_color=C["surface"])
         area.grid(row=4, column=0, sticky="ew")
         self.history_area = area
         area.grid_columnconfigure(0, weight=1)
@@ -69,23 +70,23 @@ class AtestadosView(ctk.CTkFrame):
             return False
         started=perf_counter()
         self.employees = list_employees(self.path)
-        self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
+        self.form = NativeFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.form.grid_columnconfigure(1, weight=1)
         self.form.grid_columnconfigure(3, weight=1)
-        self.heading = ctk.CTkLabel(self.form, text="Novo atestado", font=(FONT, 17, "bold"))
+        self.heading = NativeLabel(self.form, text="Novo atestado", font=(FONT, 17, "bold"))
         self.heading.grid(row=0, column=0, columnspan=4, sticky="w", padx=12, pady=(12,6))
         required_hint(self.form).grid(row=0,column=2,columnspan=2,sticky="e",padx=12)
         self.employee_search = self.entry("Buscar funcionário", 1, 0)
         self.employee_query = StringVar(master=self)
         self.employee_search.configure(textvariable=self.employee_query)
         self.employee = self.combo("Funcionário", 1, 2, [""], self.employee_changed)
-        self.lot = ctk.CTkLabel(self.form, text="", text_color=C["muted"], wraplength=320, justify="left")
+        self.lot = NativeLabel(self.form, text="", text_color=C["muted"], wraplength=320, justify="left")
         self.lot.grid(row=2, column=0, columnspan=2, sticky="nw", padx=12)
-        self.result_frame = ctk.CTkFrame(self.form, fg_color=C["surface"])
+        self.result_frame = NativeFrame(self.form, fg_color=C["surface"])
         self.result_frame.grid(row=2, column=2, columnspan=2, sticky="ew", padx=(12,14), pady=(0,5))
         self.result_frame.grid_columnconfigure(0, weight=1)
-        self.result_caption = ctk.CTkLabel(self.result_frame, text="Resultados da busca • clique para selecionar",
+        self.result_caption = NativeLabel(self.result_frame, text="Resultados da busca • clique para selecionar",
                                             text_color=C["muted"], anchor="w")
         self.result_caption.grid(row=0, column=0, columnspan=2, sticky="ew")
         self.result_list = Listbox(self.result_frame, height=3, exportselection=False,
@@ -113,39 +114,39 @@ class AtestadosView(ctk.CTkFrame):
         self.minutes = self.entry("Minutos (opcional)", 6, 2)
         self.start.bind("<KeyRelease>", lambda _: self.preview())
         self.value.bind("<KeyRelease>", lambda _: self.preview())
-        self.calculation = ctk.CTkLabel(self.form, text="", text_color=C["primary"], wraplength=620, justify="left")
+        self.calculation = NativeLabel(self.form, text="", text_color=C["primary"], wraplength=620, justify="left")
         self.calculation.grid(row=7, column=0, columnspan=4, sticky="w", padx=12, pady=4)
-        medical = ctk.CTkFrame(self.form,fg_color=C["surface"],border_width=1,border_color=C["border"])
+        medical = NativeFrame(self.form,fg_color=C["surface"],border_width=1,border_color=C["border"])
         medical.grid(row=8,column=0,columnspan=4,sticky="ew",padx=12,pady=8)
         medical.grid_columnconfigure(1,weight=1)
         field_label(medical,"CID (opcional)").grid(row=0,column=0,sticky="w",padx=8,pady=5)
         self.cids = []
-        self.cid_label = ctk.CTkLabel(medical,text="Não informado",wraplength=400,justify="left",anchor="w")
+        self.cid_label = NativeLabel(medical,text="Não informado",wraplength=400,justify="left",anchor="w")
         self.cid_label.grid(row=0,column=1,sticky="ew",padx=8)
-        cid_actions=ctk.CTkFrame(medical,fg_color="transparent")
+        cid_actions=NativeFrame(medical,fg_color="transparent")
         cid_actions.grid(row=0,column=2,sticky="e",padx=8)
-        ctk.CTkButton(cid_actions,text="Dicionário CID",width=125,command=self.pick_cid,fg_color=C["primary"]).pack(side="left",padx=(0,4))
-        ctk.CTkButton(cid_actions,text="Remover",width=75,command=self.remove_cid,fg_color=C["muted"]).pack(side="left")
+        NativeButton(cid_actions,text="Dicionário CID",width=125,command=self.pick_cid,fg_color=C["primary"]).pack(side="left",padx=(0,4))
+        NativeButton(cid_actions,text="Remover",width=75,command=self.remove_cid,fg_color=C["muted"]).pack(side="left")
         field_label(medical,"Médico (opcional)").grid(row=1,column=0,sticky="w",padx=8,pady=5)
         self.doctor = FullClickComboBox(medical,values=["Não informado"],state="readonly")
         self.doctor.grid(row=1,column=1,sticky="ew",padx=8,pady=5)
-        ctk.CTkButton(medical,text="+ Cadastrar médico",command=self.add_doctor,fg_color=C["primary"]).grid(row=1,column=2,sticky="ew",padx=8,pady=5)
+        NativeButton(medical,text="+ Cadastrar médico",command=self.add_doctor,fg_color=C["primary"]).grid(row=1,column=2,sticky="ew",padx=8,pady=5)
         self.doctor_map = {"Não informado":None}
         self.doctor.set("Não informado")
-        ctk.CTkLabel(self.form, text="Observações (opcional; evite diagnósticos desnecessários)",
+        NativeLabel(self.form, text="Observações (opcional; evite diagnósticos desnecessários)",
                      text_color=C["text"]).grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(4,0))
         self.notes = ctk.CTkTextbox(self.form,height=80,fg_color=C["notes_background"],
                                     text_color=C["text"],border_width=1,border_color=C["notes_border"])
         self.notes.grid(row=10,column=0,columnspan=4,sticky="ew",padx=12,pady=(4,8))
-        actions = ctk.CTkFrame(self.form, fg_color="transparent")
+        actions = NativeFrame(self.form, fg_color="transparent")
         actions.grid(row=11, column=0, columnspan=4, sticky="w", padx=12, pady=(4,12))
-        ctk.CTkButton(actions, text="Salvar atestado", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
-        ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
-        ctk.CTkButton(actions, text="Salvar e anexar", command=lambda: self.save(True),
+        NativeButton(actions, text="Salvar atestado", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
+        NativeButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
+        NativeButton(actions, text="Salvar e anexar", command=lambda: self.save(True),
                       fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=8)
-        self.delete_button=ctk.CTkButton(actions,text="Excluir atestado",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        self.delete_button=NativeButton(actions,text="Excluir atestado",command=self.delete_selected,fg_color=C["danger"],state="disabled")
         self.delete_button.pack(side="left",padx=(0,8))
-        self.attachment_button = ctk.CTkButton(self.form, text="Anexos do registro", command=self.manage_attachments,
+        self.attachment_button = NativeButton(self.form, text="Anexos do registro", command=self.manage_attachments,
                                                 fg_color=C["primary"], hover_color=C["primary_hover"], state="disabled")
         self.attachment_button.grid(row=12,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
         self.employee_trace = self.employee_query.trace_add("write", lambda *_: self.filter_employees())
@@ -318,8 +319,8 @@ class AtestadosView(ctk.CTkFrame):
             self.cids=[r for r in self.cids if r["codigo"]!=combo.get()]
             self.render_cids()
             win.destroy()
-        ctk.CTkButton(win,text="Remover selecionado",command=remove,fg_color=C["danger"]).pack(pady=4)
-        ctk.CTkButton(win,text="Cancelar",command=win.destroy).pack(pady=4)
+        NativeButton(win,text="Remover selecionado",command=remove,fg_color=C["danger"]).pack(pady=4)
+        NativeButton(win,text="Cancelar",command=win.destroy).pack(pady=4)
         from app.views.medical import wait_modal
         wait_modal(self.form,win)
 

@@ -2,6 +2,7 @@ from time import perf_counter
 from app.services.startup_log import log_event
 import sqlite3
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import messagebox, Listbox, StringVar, ttk
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
@@ -15,7 +16,7 @@ from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, matchi
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
 from app.views.report_widgets import DataTable
 
-class CatsView(ctk.CTkFrame):
+class CatsView(NativeFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["background"])
         self.path = path
@@ -23,10 +24,10 @@ class CatsView(ctk.CTkFrame):
         self.grid_columnconfigure(0,weight=1)
         self.records = []
         self.form = None
-        ctk.CTkLabel(self,text="Controle interno • qualquer atestado pode ser vinculado; avalie a necessidade da CAT. Não transmite ao eSocial.",
+        NativeLabel(self,text="Controle interno • qualquer atestado pode ser vinculado; avalie a necessidade da CAT. Não transmite ao eSocial.",
                      text_color=C["muted"],anchor="w").grid(row=0,column=0,sticky="ew",pady=(0,6))
         self.editor=EditorModal(self,"Controle de CAT",1050,670)
-        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel=NativeFrame(self,fg_color="transparent")
         search_panel.grid(row=2,column=0,sticky="ew",pady=5)
         search_panel.grid_columnconfigure(0,weight=1)
         self.search = ctk.CTkEntry(search_panel,placeholder_text="Pesquisar CAT por nome, unidade, número ou situação")
@@ -45,11 +46,11 @@ class CatsView(ctk.CTkFrame):
             return False
         started=perf_counter()
         self.records=list_records(self.path)
-        form = self.form = ctk.CTkFrame(self.editor.body,fg_color=C["surface"])
+        form = self.form = NativeFrame(self.editor.body,fg_color=C["surface"])
         form.grid(row=0,column=0,sticky="ew",pady=(0,10))
         form.grid_columnconfigure(1,weight=1)
         form.grid_columnconfigure(3,weight=1)
-        self.heading = ctk.CTkLabel(form,text="Nova CAT",font=(FONT,17,"bold"))
+        self.heading = NativeLabel(form,text="Nova CAT",font=(FONT,17,"bold"))
         self.heading.grid(row=0,column=0,columnspan=4,sticky="w",padx=12,pady=8)
         required_hint(form).grid(row=0,column=2,columnspan=2,sticky="e",padx=12)
         self.query = self.field("Buscar atestado",1,0)
@@ -59,12 +60,12 @@ class CatsView(ctk.CTkFrame):
         field_label(form,"Atestado",True).grid(row=2,column=0,sticky="w",padx=12)
         self.record = FullClickComboBox(form,values=[""],state="readonly",command=self.record_changed)
         self.record.grid(row=2,column=1,sticky="ew",padx=12,pady=4)
-        self.detail = ctk.CTkLabel(form,text="",text_color=C["muted"],wraplength=310,justify="left")
+        self.detail = NativeLabel(form,text="",text_color=C["muted"],wraplength=310,justify="left")
         self.detail.grid(row=3,column=0,columnspan=2,sticky="w",padx=12)
-        results = ctk.CTkFrame(form,fg_color=C["surface"])
+        results = NativeFrame(form,fg_color=C["surface"])
         results.grid(row=1,column=2,rowspan=3,columnspan=2,sticky="nsew",padx=12,pady=4)
         results.grid_columnconfigure(0,weight=1)
-        self.result_caption = ctk.CTkLabel(results,text="",text_color=C["muted"],anchor="w")
+        self.result_caption = NativeLabel(results,text="",text_color=C["muted"],anchor="w")
         self.result_caption.grid(row=0,column=0,columnspan=2,sticky="ew")
         self.result_list = Listbox(results,height=3,width=1,exportselection=False,
             font=(FONT,10),bg=C["surface"],fg=C["text"],
@@ -86,12 +87,12 @@ class CatsView(ctk.CTkFrame):
         self.notes=ctk.CTkTextbox(form,height=80,fg_color=C["notes_background"],
                                   border_width=1,border_color=C["notes_border"],text_color=C["text"])
         self.notes.grid(row=7,column=0,columnspan=4,sticky="ew",padx=12,pady=(4,8))
-        buttons = ctk.CTkFrame(form,fg_color="transparent")
+        buttons = NativeFrame(form,fg_color="transparent")
         buttons.grid(row=8,column=0,columnspan=4,sticky="w",padx=12,pady=10)
-        ctk.CTkButton(buttons,text="Salvar CAT",command=self.save,fg_color=C["primary"],hover_color=C["primary_hover"]).pack(side="left",padx=(0,8))
-        ctk.CTkButton(buttons,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
-        ctk.CTkButton(buttons,text="Salvar e anexar",command=lambda:self.save(True),fg_color=C["primary"]).pack(side="left",padx=8)
-        self.attachment_button=ctk.CTkButton(form,text="Anexos do registro",command=self.manage_attachments,
+        NativeButton(buttons,text="Salvar CAT",command=self.save,fg_color=C["primary"],hover_color=C["primary_hover"]).pack(side="left",padx=(0,8))
+        NativeButton(buttons,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        NativeButton(buttons,text="Salvar e anexar",command=lambda:self.save(True),fg_color=C["primary"]).pack(side="left",padx=8)
+        self.attachment_button=NativeButton(form,text="Anexos do registro",command=self.manage_attachments,
                                              fg_color=C["primary"],state="disabled")
         self.attachment_button.grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(0,10))
         self.query_trace = self.query_var.trace_add("write",lambda *_:self.filter_records())

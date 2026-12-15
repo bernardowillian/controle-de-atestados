@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 import tkinter.font as tkfont
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from app.theme import COLORS as C,FONT
 from app.services.atestados import TIPOS,MOTIVOS,format_date,status
 from app.services.overview import overview,calendar_records,calendar_weeks
@@ -14,7 +15,7 @@ WEEKDAYS=("Seg","Ter","Qua","Qui","Sex","Sáb","Dom")
 PALETTE={"Em afastamento":("#118B38","#FFFFFF"),"Programado":("#F59C00","#2C303B"),
          "Finalizado":("#426B87","#FFFFFF"),"Sem afastamento":("#68706B","#FFFFFF")}
 
-class CalendarView(ctk.CTkFrame):
+class CalendarView(NativeFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["surface"],border_width=1,border_color=C["border"])
         self.path=path
@@ -25,18 +26,18 @@ class CalendarView(ctk.CTkFrame):
         self.pending=None
         self.drawn_width=None
         self.grid_columnconfigure(0,weight=1)
-        header=ctk.CTkFrame(self,fg_color="transparent")
+        header=NativeFrame(self,fg_color="transparent")
         header.grid(row=0,column=0,columnspan=2,sticky="ew",padx=12,pady=(10,4))
-        ctk.CTkLabel(header,text="Calendário de atestados",font=(FONT,18,"bold")).pack(side="left")
-        ctk.CTkButton(header,text="Hoje",width=60,command=self.today,fg_color=C["primary"]).pack(side="right",padx=(6,0))
-        ctk.CTkButton(header,text=">",width=35,command=lambda:self.shift(1),fg_color=C["primary"]).pack(side="right")
-        self.month_label=ctk.CTkLabel(header,text="",width=145,font=(FONT,14,"bold"))
+        NativeLabel(header,text="Calendário de atestados",font=(FONT,18,"bold")).pack(side="left")
+        NativeButton(header,text="Hoje",width=60,command=self.today,fg_color=C["primary"]).pack(side="right",padx=(6,0))
+        NativeButton(header,text=">",width=35,command=lambda:self.shift(1),fg_color=C["primary"]).pack(side="right")
+        self.month_label=NativeLabel(header,text="",width=145,font=(FONT,14,"bold"))
         self.month_label.pack(side="right",padx=4)
-        ctk.CTkButton(header,text="<",width=35,command=lambda:self.shift(-1),fg_color=C["primary"]).pack(side="right")
-        legend=ctk.CTkFrame(self,fg_color="transparent")
+        NativeButton(header,text="<",width=35,command=lambda:self.shift(-1),fg_color=C["primary"]).pack(side="right")
+        legend=NativeFrame(self,fg_color="transparent")
         legend.grid(row=1,column=0,columnspan=2,sticky="w",padx=12,pady=(0,5))
         for label,(color,_) in PALETTE.items():
-            ctk.CTkLabel(legend,text="■ "+label,text_color=color,font=(FONT,11,"bold")).pack(side="left",padx=(0,12))
+            NativeLabel(legend,text="■ "+label,text_color=color,font=(FONT,11,"bold")).pack(side="left",padx=(0,12))
         self.canvas=tk.Canvas(self,bg=C["surface"],highlightthickness=0,height=395)
         self.canvas.grid(row=2,column=0,sticky="ew",padx=(12,0))
         scrollbar=ttk.Scrollbar(self,orient="vertical",command=self.scroll)
@@ -47,7 +48,7 @@ class CalendarView(ctk.CTkFrame):
         self.canvas.bind("<Leave>",lambda _:self.hide_tip())
         for seq in ("<MouseWheel>","<Button-4>","<Button-5>"):
             self.canvas.bind(seq,self.wheel)
-        self.detail=ctk.CTkLabel(self,text="Passe o mouse sobre uma faixa para consultar o atestado.",
+        self.detail=NativeLabel(self,text="Passe o mouse sobre uma faixa para consultar o atestado.",
                                 anchor="w",justify="left",wraplength=700,text_color=C["muted"])
         self.detail.grid(row=3,column=0,columnspan=2,sticky="ew",padx=12,pady=(5,10))
         self.label_font=tkfont.Font(root=self.canvas,family=FONT,size=10)
@@ -190,7 +191,7 @@ class CalendarView(ctk.CTkFrame):
         rect=c.create_rectangle(left,top,left+tw,top+th,fill="#FFFFFF",outline=C["notes_border"],tags=("tooltip",))
         c.tag_lower(rect,item)
 
-class OverviewView(ctk.CTkFrame):
+class OverviewView(NativeFrame):
     CARDS=(("Atestados iniciados no mês","atestados_mes","primary"),
            ("Funcionários afastados hoje","afastados","accent"),
            ("Funcionários ativos","funcionarios","text"),
@@ -204,11 +205,11 @@ class OverviewView(ctk.CTkFrame):
         super().__init__(master,fg_color=C["background"])
         self.path=path
         self.grid_columnconfigure(0,weight=1)
-        toolbar=ctk.CTkFrame(self,fg_color="transparent")
+        toolbar=NativeFrame(self,fg_color="transparent")
         toolbar.grid(row=0,column=0,sticky="ew",pady=(0,5))
-        self.period=ctk.CTkLabel(toolbar,text="",text_color=C["muted"],font=(FONT,12))
+        self.period=NativeLabel(toolbar,text="",text_color=C["muted"],font=(FONT,12))
         self.period.pack(side="left")
-        ctk.CTkButton(toolbar,text="Atualizar painel",command=self.refresh,fg_color=C["primary"]).pack(side="right")
+        NativeButton(toolbar,text="Atualizar painel",command=self.refresh,fg_color=C["primary"]).pack(side="right")
         self.card_area=tk.Frame(self,bg=C["background"],bd=0,highlightthickness=0)
         self.card_area.grid(row=1,column=0,sticky="ew",pady=(0,10))
         self.cards=[]
@@ -226,15 +227,15 @@ class OverviewView(ctk.CTkFrame):
         self.card_area.bind("<Configure>",self.resize_cards,add="+")
         self.calendar=CalendarView(self,path)
         self.calendar.grid(row=2,column=0,sticky="ew",pady=(0,10))
-        frame=ctk.CTkFrame(self,fg_color=C["surface"],border_width=1,border_color=C["border"])
+        frame=NativeFrame(self,fg_color=C["surface"],border_width=1,border_color=C["border"])
         frame.grid(row=3,column=0,sticky="ew")
         frame.grid_columnconfigure(0,weight=1)
-        ctk.CTkLabel(frame,text="Retornos previstos — hoje e próximos 7 dias",font=(FONT,16,"bold")).grid(row=0,column=0,sticky="w",padx=12,pady=(10,2))
-        self.return_info=ctk.CTkLabel(frame,text="",text_color=C["muted"],anchor="w")
+        NativeLabel(frame,text="Retornos previstos — hoje e próximos 7 dias",font=(FONT,16,"bold")).grid(row=0,column=0,sticky="w",padx=12,pady=(10,2))
+        self.return_info=NativeLabel(frame,text="",text_color=C["muted"],anchor="w")
         self.return_info.grid(row=1,column=0,sticky="ew",padx=12,pady=4)
         self.returns=DataTable(frame,["Retorno previsto","Funcionário","Unidade"],[130,310,280],height=5)
         self.returns.grid(row=2,column=0,sticky="ew",padx=12,pady=(0,10))
-        ctk.CTkLabel(self,text="Dias corridos distintos por funcionário. Retornos são estimativas pelos documentos registrados; ausência de anexo não significa irregularidade.",
+        NativeLabel(self,text="Dias corridos distintos por funcionário. Retornos são estimativas pelos documentos registrados; ausência de anexo não significa irregularidade.",
                      text_color=C["muted"],wraplength=720,justify="left").grid(row=4,column=0,sticky="w",pady=8)
         self.refresh()
 

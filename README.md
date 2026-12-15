@@ -249,3 +249,12 @@ Branch isolada `experimento/layout-modais`, derivada da RC8. O experimento foi a
 - Seletores só reconstroem menus nativos quando abertos e valores mudaram. Filtros leem opções uma vez por renderização. Busca CID filtra e limita resultados via SQLite (descrições normalizadas na gravação). Tabelas compartilhadas evitam redesenho idêntico.
 - Diagnóstico de tempos em logs/inicializacao.log: importações, janela, banco, login (sem tempo de digitação), estrutura do painel, painel exibido, navegação, construção de formulário e exibição do modal. Sem conteúdo de prontuários ou credenciais.
 - Para medir a abertura, execute `python main.py` separadamente de `python -m pytest -q --durations=15`. Não há build Windows nesta etapa, nem alterações no esquema ou dependências. Ganhos reais devem ser medidos em Linux e Windows; não há promessa de latência específica.
+
+
+## Experimento RC13-native1 — Renderização nativa
+
+Branch experimento/desempenho-nativo, derivada da RC12. Mantém regras de negócio, esquema 8, autenticação, dependências e funcionalidades. Substitui frames, labels e botões estáticos por Tk nativo; campos de entrada, seletores, caixas de seleção, textos editáveis e janelas continuam CustomTkinter. A paleta é mantida; bordas, fontes no Linux e dimensões podem diferir. A escala dos widgets nativos é obtida na inicialização do interpretador Tk.
+
+Evita desmontar e remontar o contêiner durante o indicador de espera. Log de montagem, layout, mapeamento de modal e retorno ao ciclo idle, além dos tempos RC12. Tempo de navegação em cache não equivale ao tempo de pintura do compositor. Benchmark isolado: python scripts/benchmark-ui.py (três rodadas de widgets fictícios, sem acessar o banco de produção).
+
+Validar login, navegação, rolagem, filtros, modais, atalhos, anexos, CID e relatórios. Medir no Linux e no Windows antes de integrar à main. Nenhum instalador nesta etapa.

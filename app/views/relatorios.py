@@ -1,6 +1,7 @@
 from datetime import date
 import sqlite3
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import filedialog, messagebox
 from app.theme import COLORS as C
 from app.views.form_fields import field_label, required_hint, FullClickComboBox
@@ -14,12 +15,12 @@ from app.services.audit import event
 CAT_FILTERS = {"Todas":"","Pendentes":"pendente","Emitidas":"emitida",
                "Sem registro":"sem_registro","Não se aplica":"nao_aplicavel"}
 
-class RelatoriosView(ctk.CTkFrame):
+class RelatoriosView(NativeFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["background"])
         self.path = path
         self.grid_columnconfigure(0,weight=1)
-        self.form = ctk.CTkFrame(self,fg_color=C["surface"])
+        self.form = NativeFrame(self,fg_color=C["surface"])
         self.form.grid(row=0,column=0,sticky="ew",pady=(0,10))
         self.form.grid_columnconfigure(1,weight=1)
         self.form.grid_columnconfigure(3,weight=1)
@@ -33,16 +34,16 @@ class RelatoriosView(ctk.CTkFrame):
         self.kind = self.combo("Tipo",2,2,["Todos"]+list(TIPOS.values()))
         self.reason = self.combo("Motivo",3,0,["Todos"]+list(MOTIVOS.values()))
         self.cat = self.combo("CAT",3,2,list(CAT_FILTERS))
-        actions = ctk.CTkFrame(self.form,fg_color="transparent")
+        actions = NativeFrame(self.form,fg_color="transparent")
         actions.grid(row=4,column=0,columnspan=4,sticky="w",padx=12,pady=10)
-        ctk.CTkButton(actions,text="Consultar",command=self.refresh,fg_color=C["primary"]).pack(side="left",padx=(0,8))
-        ctk.CTkButton(actions,text="Exportar Excel",command=lambda:self.export("xlsx"),fg_color=C["primary"]).pack(side="left",padx=(0,8))
-        ctk.CTkButton(actions,text="Exportar PDF",command=lambda:self.export("pdf"),fg_color=C["accent"],text_color=C["text"]).pack(side="left")
-        ctk.CTkButton(actions,text="Limpar filtros",command=self.reset_filters,fg_color=C["muted"]).pack(side="left",padx=8)
+        NativeButton(actions,text="Consultar",command=self.refresh,fg_color=C["primary"]).pack(side="left",padx=(0,8))
+        NativeButton(actions,text="Exportar Excel",command=lambda:self.export("xlsx"),fg_color=C["primary"]).pack(side="left",padx=(0,8))
+        NativeButton(actions,text="Exportar PDF",command=lambda:self.export("pdf"),fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        NativeButton(actions,text="Limpar filtros",command=self.reset_filters,fg_color=C["muted"]).pack(side="left",padx=8)
         self.cpf = ctk.CTkCheckBox(self.form,text="Incluir CPF nos arquivos exportados (opcional)",fg_color=C["primary"])
         self.cpf.grid(row=5,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
         required_hint(self.form).grid(row=6,column=0,columnspan=4,sticky="w",padx=12,pady=(0,8))
-        self.info = ctk.CTkLabel(self,text="",text_color=C["text"],wraplength=680,justify="left")
+        self.info = NativeLabel(self,text="",text_color=C["text"],wraplength=680,justify="left")
         self.info.grid(row=1,column=0,sticky="w",pady=(0,8))
         self.table = DataTable(self,["Funcionário","Unidade","Cargo","Início","Término","Dias no período","Tipo","Motivo","CAT"],
                                [180,130,130,105,105,110,170,180,220],height=12)
@@ -57,7 +58,7 @@ class RelatoriosView(ctk.CTkFrame):
         return widget
 
     def combo(self,label,row,col,values):
-        ctk.CTkLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=10,pady=5)
+        NativeLabel(self.form,text=label).grid(row=row,column=col,sticky="w",padx=10,pady=5)
         widget = FullClickComboBox(self.form,values=values,state="readonly")
         widget.set(values[0])
         widget.grid(row=row,column=col+1,sticky="ew",padx=10,pady=5)

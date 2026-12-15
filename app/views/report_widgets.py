@@ -1,9 +1,10 @@
 """Tabela compartilhada pelos módulos CAT e relatórios."""
 from tkinter import ttk
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame
 from app.theme import COLORS as C
 
-class DataTable(ctk.CTkFrame):
+class DataTable(NativeFrame):
     def __init__(self, master, columns, widths, height=10):
         super().__init__(master,fg_color=C["surface"])
         self.grid_columnconfigure(0,weight=1)

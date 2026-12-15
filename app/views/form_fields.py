@@ -1,11 +1,12 @@
 """Required labels and CPF input."""
 import customtkinter as ctk
+from app.views.native_widgets import Label as NativeLabel
 from tkinter import StringVar
 from app.theme import COLORS as C
 from app.services.text_rules import mask_cpf
 
 def field_label(master,text,required=False):
-    widget = ctk.CTkLabel(master,text=text)
+    widget = NativeLabel(master,text=text)
     set_required(widget,text,required)
     return widget
 
@@ -13,7 +14,7 @@ def set_required(widget,text,required=True):
     widget.configure(text=text+(" *" if required else ""),text_color=C["danger"] if required else C["text"])
 
 def required_hint(master):
-    return ctk.CTkLabel(master,text="* Campos obrigatórios",text_color=C["danger"])
+    return NativeLabel(master,text="* Campos obrigatórios",text_color=C["danger"])
 
 class CPFEntry(ctk.CTkEntry):
     def __init__(self,master,**kwargs):

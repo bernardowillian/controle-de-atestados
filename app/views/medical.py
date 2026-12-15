@@ -5,6 +5,7 @@ import sqlite3
 import webbrowser
 from tkinter import StringVar, messagebox, filedialog
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from app.theme import COLORS as C, FONT
 from app.services.cid import SOURCE_URL, ALTERNATIVE_URL, catalog_count, import_catalog, search_cid, save_manual_cid
 from app.services.medicos import HomonymError, list_doctors, save_doctor, doctor_label, delete_doctor
@@ -48,11 +49,11 @@ def choose_cid(master,path,initial=()):
     win.grid_rowconfigure(3,weight=1)
     result=[]
     chosen={r["codigo"]:dict(r) for r in initial}
-    ctk.CTkLabel(win,text="Dicionário CID",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,0))
-    ctk.CTkLabel(win,text="CID-10 importado / códigos manuais • registre apenas o CID do documento. Não atribua diagnóstico.",
+    NativeLabel(win,text="Dicionário CID",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,0))
+    NativeLabel(win,text="CID-10 importado / códigos manuais • registre apenas o CID do documento. Não atribua diagnóstico.",
                  wraplength=740,justify="left").grid(row=1,column=0,sticky="w",padx=16,pady=4)
     query=StringVar(master=win)
-    search_panel=ctk.CTkFrame(win,fg_color="transparent")
+    search_panel=NativeFrame(win,fg_color="transparent")
     search_panel.grid(row=2,column=0,sticky="ew",padx=16,pady=4)
     search_panel.grid_columnconfigure(0,weight=1)
     field=ctk.CTkEntry(search_panel,textvariable=query,placeholder_text="Pesquisar código ou condição")
@@ -60,23 +61,23 @@ def choose_cid(master,path,initial=()):
     origin=FullClickComboBox(search_panel,values=["Todas as origens","Importado","Manual"],state="readonly",command=lambda _:refresh(),width=155)
     origin.set("Todas as origens")
     origin.grid(row=0,column=1,sticky="e")
-    tables=ctk.CTkFrame(win,fg_color="transparent")
+    tables=NativeFrame(win,fg_color="transparent")
     tables.grid(row=3,column=0,sticky="nsew",padx=16,pady=4)
     tables.grid_columnconfigure(0,weight=3)
     tables.grid_columnconfigure(1,weight=2)
     tables.grid_rowconfigure(1,weight=1)
-    ctk.CTkLabel(tables,text="Resultados — marque com um clique",font=(FONT,13,"bold")).grid(row=0,column=0,sticky="w")
-    chosen_title=ctk.CTkLabel(tables,text="",font=(FONT,13,"bold"))
+    NativeLabel(tables,text="Resultados — marque com um clique",font=(FONT,13,"bold")).grid(row=0,column=0,sticky="w")
+    chosen_title=NativeLabel(tables,text="",font=(FONT,13,"bold"))
     chosen_title.grid(row=0,column=1,sticky="w",padx=8)
     table=DataTable(tables,["✓","CID","Descrição","Origem"],[55,80,340,90],height=12)
     table.grid(row=1,column=0,sticky="nsew",padx=(0,6))
     basket=DataTable(tables,["CID","Descrição"],[80,235],height=12)
     basket.grid(row=1,column=1,sticky="nsew",padx=(6,0))
-    ctk.CTkLabel(tables,text="Clique no resultado para adicionar ou desmarcar.",text_color=C["muted"]).grid(row=2,column=0,sticky="w")
-    ctk.CTkLabel(tables,text="Clique aqui para remover.",text_color=C["muted"]).grid(row=2,column=1,sticky="w",padx=8)
-    detail=ctk.CTkLabel(win,text="",wraplength=730,justify="left",anchor="w")
+    NativeLabel(tables,text="Clique no resultado para adicionar ou desmarcar.",text_color=C["muted"]).grid(row=2,column=0,sticky="w")
+    NativeLabel(tables,text="Clique aqui para remover.",text_color=C["muted"]).grid(row=2,column=1,sticky="w",padx=8)
+    detail=NativeLabel(win,text="",wraplength=730,justify="left",anchor="w")
     detail.grid(row=4,column=0,sticky="ew",padx=16)
-    footer=ctk.CTkFrame(win,fg_color="transparent")
+    footer=NativeFrame(win,fg_color="transparent")
     footer.grid(row=5,column=0,sticky="ew",padx=16,pady=10)
     rows={}
     def redraw_basket():
@@ -145,7 +146,7 @@ def choose_cid(master,path,initial=()):
         field_label(dialog,"Descrição conferida na fonte",True).pack(anchor="w",padx=16,pady=(12,2))
         description=ctk.CTkTextbox(dialog,height=80)
         description.pack(fill="x",padx=16)
-        ctk.CTkLabel(dialog,text="Cadastro manual, não validado pelo catálogo oficial.",wraplength=450,text_color=C["danger"]).pack(pady=8)
+        NativeLabel(dialog,text="Cadastro manual, não validado pelo catálogo oficial.",wraplength=450,text_color=C["danger"]).pack(pady=8)
         def save():
             try:
                 key=save_manual_cid(path,code.get(),description.get("1.0","end-1c"))
@@ -160,14 +161,14 @@ def choose_cid(master,path,initial=()):
                 if key not in chosen:
                     toggle(key)
                 table.tree.see(key)
-        ctk.CTkButton(dialog,text="Salvar CID",command=save,fg_color=C["primary"]).pack(pady=4)
-        ctk.CTkButton(dialog,text="Cancelar",command=dialog.destroy,fg_color=C["muted"]).pack(pady=4)
+        NativeButton(dialog,text="Salvar CID",command=save,fg_color=C["primary"]).pack(pady=4)
+        NativeButton(dialog,text="Cancelar",command=dialog.destroy,fg_color=C["muted"]).pack(pady=4)
         wait_modal(win,dialog)
-    ctk.CTkButton(footer,text="Cadastrar CID",command=manual,width=105,fg_color=C["primary"]).pack(side="left",padx=(0,4))
-    ctk.CTkButton(footer,text="Confirmar seleção",width=145,command=confirm,fg_color=C["primary"]).pack(side="left",padx=(0,6))
-    ctk.CTkButton(footer,text="Importar tabela",width=105,command=import_zip,fg_color=C["primary"]).pack(side="left",padx=6)
-    ctk.CTkButton(footer,text="Fonte alternativa",width=110,command=lambda:webbrowser.open(ALTERNATIVE_URL),fg_color=C["muted"]).pack(side="left",padx=6)
-    ctk.CTkButton(footer,text="Cancelar",width=80,command=win.destroy,fg_color=C["muted"]).pack(side="right")
+    NativeButton(footer,text="Cadastrar CID",command=manual,width=105,fg_color=C["primary"]).pack(side="left",padx=(0,4))
+    NativeButton(footer,text="Confirmar seleção",width=145,command=confirm,fg_color=C["primary"]).pack(side="left",padx=(0,6))
+    NativeButton(footer,text="Importar tabela",width=105,command=import_zip,fg_color=C["primary"]).pack(side="left",padx=6)
+    NativeButton(footer,text="Fonte alternativa",width=110,command=lambda:webbrowser.open(ALTERNATIVE_URL),fg_color=C["muted"]).pack(side="left",padx=6)
+    NativeButton(footer,text="Cancelar",width=80,command=win.destroy,fg_color=C["muted"]).pack(side="right")
     table.tree.bind("<ButtonRelease-1>",toggle_click)
     table.tree.bind("<space>",toggle_key)
     basket.tree.bind("<ButtonRelease-1>",remove_click)
@@ -180,7 +181,7 @@ def choose_cid(master,path,initial=()):
         query.trace_remove("write",trace)
     return result[0] if result else None
 
-class DoctorForm(ctk.CTkFrame):
+class DoctorForm(NativeFrame):
     def __init__(self,master,path,on_saved=None,on_deleted=None):
         super().__init__(master,fg_color=C["surface"])
         self.path,self.on_saved=path,on_saved
@@ -193,11 +194,11 @@ class DoctorForm(ctk.CTkFrame):
         self.name.grid(row=1,column=1,sticky="ew",padx=12,pady=5)
         self.active=ctk.CTkCheckBox(self,text="Ativo",fg_color=C["primary"])
         self.active.grid(row=2,column=0,columnspan=2,sticky="w",padx=12,pady=6)
-        actions=ctk.CTkFrame(self,fg_color="transparent")
+        actions=NativeFrame(self,fg_color="transparent")
         actions.grid(row=3,column=0,columnspan=2,sticky="w",padx=12,pady=8)
-        ctk.CTkButton(actions,text="Salvar médico",command=self.save,fg_color=C["primary"]).pack(side="left",padx=(0,6))
-        ctk.CTkButton(actions,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
-        self.delete_button=ctk.CTkButton(actions,text="Excluir médico",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        NativeButton(actions,text="Salvar médico",command=self.save,fg_color=C["primary"]).pack(side="left",padx=(0,6))
+        NativeButton(actions,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        self.delete_button=NativeButton(actions,text="Excluir médico",command=self.delete_selected,fg_color=C["danger"],state="disabled")
         if on_deleted is not None:
             self.delete_button.pack(side="left",padx=6)
         self.clear()
@@ -230,7 +231,7 @@ class DoctorForm(ctk.CTkFrame):
 
     def choose_homonym(self,rows):
         win=modal(self,"Gaúcha | Nome já cadastrado",520,300)
-        ctk.CTkLabel(win,text="Já existe médico com este nome. Escolha um cadastro ou confirme outro profissional.",
+        NativeLabel(win,text="Já existe médico com este nome. Escolha um cadastro ou confirme outro profissional.",
                      wraplength=460,justify="left").pack(padx=12,pady=12)
         labels={doctor_label(r):r for r in rows}
         combo=FullClickComboBox(win,values=list(labels),state="readonly",width=450)
@@ -240,9 +241,9 @@ class DoctorForm(ctk.CTkFrame):
         def choose(value):
             result.append(value)
             win.destroy()
-        ctk.CTkButton(win,text="Usar cadastro existente",command=lambda:choose(labels[combo.get()]),fg_color=C["primary"]).pack(pady=4)
-        ctk.CTkButton(win,text="É outro profissional",command=lambda:choose(True),fg_color=C["accent"],text_color=C["text"]).pack(pady=4)
-        ctk.CTkButton(win,text="Cancelar",command=win.destroy,fg_color=C["muted"]).pack(pady=4)
+        NativeButton(win,text="Usar cadastro existente",command=lambda:choose(labels[combo.get()]),fg_color=C["primary"]).pack(pady=4)
+        NativeButton(win,text="É outro profissional",command=lambda:choose(True),fg_color=C["accent"],text_color=C["text"]).pack(pady=4)
+        NativeButton(win,text="Cancelar",command=win.destroy,fg_color=C["muted"]).pack(pady=4)
         wait_modal(self,win)
         return result[0] if result else None
 
@@ -268,14 +269,14 @@ class DoctorForm(ctk.CTkFrame):
         if self.on_saved is not None:
             self.on_saved(row)
 
-class DoctorsView(ctk.CTkFrame):
+class DoctorsView(NativeFrame):
     def __init__(self,master,path):
         super().__init__(master,fg_color=C["background"])
         self.path=path
         self.grid_columnconfigure(0,weight=1)
         self.editor=EditorModal(self,"Médicos",720,420)
         self.form=None
-        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel=NativeFrame(self,fg_color="transparent")
         search_panel.grid(row=1,column=0,sticky="ew",pady=4)
         search_panel.grid_columnconfigure(0,weight=1)
         self.search=ctk.CTkEntry(search_panel,placeholder_text="Buscar nome do médico ou identificador")

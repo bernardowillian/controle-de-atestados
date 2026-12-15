@@ -1,5 +1,6 @@
 """List-first editor with a reusable, scrollable modal and session draft."""
 import customtkinter as ctk
+from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from tkinter import messagebox
 from time import perf_counter
 from app.views.fast_scroll import FastScrollFrame
@@ -28,10 +29,10 @@ class EditorModal(ctk.CTkToplevel):
         self._body=FastScrollFrame(self,fg_color=C["background"])
         self._body.grid(row=0,column=0,sticky="nsew",padx=8,pady=8)
         self._body.grid_columnconfigure(0,weight=1)
-        footer=ctk.CTkFrame(self,fg_color="transparent")
+        footer=NativeFrame(self,fg_color="transparent")
         footer.grid(row=1,column=0,sticky="ew",padx=12,pady=(0,10))
-        ctk.CTkLabel(footer,text="Voltar mantém o formulário nesta sessão.",text_color=C["muted"]).pack(side="left")
-        ctk.CTkButton(footer,text="Voltar à lista",command=self.hide,fg_color=C["primary"]).pack(side="right")
+        NativeLabel(footer,text="Voltar mantém o formulário nesta sessão.",text_color=C["muted"]).pack(side="left")
+        NativeButton(footer,text="Voltar à lista",command=self.hide,fg_color=C["primary"]).pack(side="right")
         for sequence in ("<MouseWheel>","<Button-4>","<Button-5>"):
             self.bind(sequence,self._body.wheel,add="+")
         return self._body
@@ -49,12 +50,16 @@ class EditorModal(ctk.CTkToplevel):
         y=max(0, min(root.winfo_rooty()+(root.winfo_height()-h)//2,self.winfo_screenheight()-h-40))
         self.geometry(f"{w}x{h}+{x}+{y}")
         self.minsize(min(620,w),min(350,h))
+        before=perf_counter()
         self.update_idletasks()
+        log_event(f"modal_layout_oculto | {round((perf_counter()-before)*1000)}ms",database=getattr(self.master,"path",None))
+        before=perf_counter()
         self.deiconify()
         self.lift()
         self.update_idletasks()
         if not self.winfo_viewable():
             self.wait_visibility()
+        log_event(f"modal_mapeamento | {round((perf_counter()-before)*1000)}ms",database=getattr(self.master,"path",None))
         self.grab_set()
         self.focus_set()
         self.body._parent_canvas.yview_moveto(0)
@@ -84,12 +89,12 @@ class EditorModal(ctk.CTkToplevel):
                 self.lift()
 
 def list_actions(master,tree,editor,new_label,on_new,on_edit,row=0):
-    bar=ctk.CTkFrame(master,fg_color="transparent")
+    bar=NativeFrame(master,fg_color="transparent")
     bar.grid(row=row,column=0,sticky="ew",pady=(0,8))
-    ctk.CTkButton(bar,text=new_label,command=on_new,fg_color=C["primary"]).pack(side="left",padx=(0,8))
-    edit=ctk.CTkButton(bar,text="Editar selecionado",command=on_edit,state="disabled",fg_color=C["primary"])
+    NativeButton(bar,text=new_label,command=on_new,fg_color=C["primary"]).pack(side="left",padx=(0,8))
+    edit=NativeButton(bar,text="Editar selecionado",command=on_edit,state="disabled",fg_color=C["primary"])
     edit.pack(side="left",padx=(0,8))
-    resume=ctk.CTkButton(bar,text="Retomar formulário",command=editor.open,state="disabled",fg_color=C["muted"])
+    resume=NativeButton(bar,text="Retomar formulário",command=editor.open,state="disabled",fg_color=C["muted"])
     resume.pack(side="left")
     def sync(_=None):
         edit.configure(state="normal" if tree.selection() else "disabled")
