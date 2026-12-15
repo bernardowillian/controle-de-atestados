@@ -17,6 +17,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\dist\installer
 OutputBaseFilename=GauchaControle-Setup-1.0.0-x64
+SetupIconFile=..\app\assets\GauchaControle.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

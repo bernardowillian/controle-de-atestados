@@ -1,4 +1,6 @@
 from datetime import date
+from pathlib import Path
+import sys
 from time import perf_counter
 import customtkinter as ctk
 from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
@@ -23,6 +25,13 @@ class MainWindow(ctk.CTk):
         ctk.set_appearance_mode("light")
         super().__init__(fg_color=C["background"])
         self.authenticated = False
+        if sys.platform == "win32":
+            icon = Path(__file__).resolve().parents[1] / "assets" / "GauchaControle.ico"
+            if icon.is_file():
+                try:
+                    self.iconbitmap(default=str(icon))
+                except Exception as exc:
+                    log_event("falha_icone_janela",exc)
         self.title(APP_NAME)
         self.geometry("480x450")
         self.path = database_path()

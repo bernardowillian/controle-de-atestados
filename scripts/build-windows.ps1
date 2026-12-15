@@ -3,7 +3,10 @@ Set-Location (Join-Path $PSScriptRoot "..")
 
 if ($env:OS -ne "Windows_NT") { throw "Execute este script no Windows." }
 
-python -m PyInstaller --noconfirm --clean --onedir --windowed --name GauchaControle --collect-all customtkinter --collect-data reportlab main.py
+$icon = "app/assets/GauchaControle.ico"
+if (-not (Test-Path -LiteralPath $icon -PathType Leaf)) { throw "Icone ausente: adicione app/assets/GauchaControle.ico antes de compilar." }
+
+python -m PyInstaller --noconfirm --clean --onedir --windowed --name GauchaControle --icon $icon --add-data "app/assets/GauchaControle.ico:app/assets" --collect-all customtkinter --collect-data reportlab main.py
 if ($LASTEXITCODE -ne 0) { throw "Falha no PyInstaller." }
 
 $exe = Join-Path $PWD "dist\GauchaControle\GauchaControle.exe"

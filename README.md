@@ -274,3 +274,7 @@ O executável Windows inicia em `%LOCALAPPDATA%\SSTControl\Producao` (conta, ban
 ### Capacidade de anexos e backups 1.0.0
 
 Novos backups usam snapshot SQLite em disco e leitura/escrita em blocos de 1 MiB. Arquivos protegidos usam o formato SSTBACKUP2 (AES-256-CTR + HMAC-SHA256 sobre cabeçalho e ciphertext, com chaves distintas derivadas por scrypt); sem senha mantém o formato PLAIN1 e checksum SHA-256. Formato Fernet SSTBACKUP1 antigo continua importável dentro de seu limite histórico de 128 MiB. Versões anteriores não leem SSTBACKUP2. Antes da restauração, valida-se a autenticação/checksum e o esquema; nenhum dado é aplicado se houver corrupção. Cópias temporárias privadas no disco local são removidas ao concluir ou tratar falhas, mas uma interrupção abrupta pode deixar temporários; proteção de disco e ACLs continuam necessárias. Espaço livre suficiente para o snapshot, arquivo de backup e, na restauração, a cópia preventiva e arquivos transacionais é necessário. Bancos maiores podem demorar e a interface ainda aguarda o término da operação. Testes de regressão criam 140 MiB de anexos fictícios, com e sem senha, e recuperam ambos os tipos de anexos em outra base. Sem alteração de esquema ou dependências.
+
+### Ícone Windows
+
+A compilação da versão 1.0.0 utiliza `app/assets/GauchaControle.ico` como recurso do executável e do instalador. Adicione o ICO autorizado conforme `app/assets/README.md` antes de disparar o workflow manual. O atalho e o menu Iniciar herdam o ícone do executável. Nenhuma alteração nos dados ou dependências.
