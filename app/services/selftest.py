@@ -42,5 +42,7 @@ def run():
         assert attachment_data(path,record,attachment)[1] == pdf.read_bytes()
         info = diagnose(path)
         assert info["integrity"] and info["foreign_keys"] and info["invalid_attachments"] == 0
+        from app.services.full_restore_smoke import run_full_restore
+        run_full_restore(root/"recuperacao_integral","Ab12xy")
         from app.services.gui_smoke import run_login_flow
         run_login_flow(root/"interface"/"dados"/"controle.db")

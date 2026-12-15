@@ -3,12 +3,12 @@ from datetime import datetime
 from pathlib import Path
 import traceback
 from app import __version__
-from app.paths import development_dir
+from app.paths import data_dir
 from app.services.storage import private_directory, private_file
 
 def log_path(database=None):
     if database is None:
-        root = development_dir()
+        root = data_dir()
     else:
         parent = Path(database).parent
         root = parent.parent if parent.name == "dados" else parent

@@ -5,7 +5,7 @@ from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel,
 from tkinter import messagebox
 from app import __version__
 from app.database.connection import initialize, connect
-from app.paths import database_path
+from app.paths import database_path, is_production
 from app.theme import APP_NAME, COLORS as C, FONT
 from app.views.security import login
 from app.views.fast_scroll import FastScrollFrame
@@ -106,7 +106,8 @@ class MainWindow(ctk.CTk):
         self.header_title = NativeLabel(self.content,text='',font=(FONT,28,'bold'),text_color=C['text'])
         self.header_title.grid(row=0,column=0,columnspan=2,sticky='w',padx=12,pady=(8,4))
         self.header_notice = NativeLabel(self.content,text='AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.',font=(FONT,13,'bold'),text_color=C['danger'],wraplength=550,justify='left')
-        self.header_notice.grid(row=1,column=0,columnspan=2,sticky='w',padx=12,pady=(0,10))
+        if not is_production():
+            self.header_notice.grid(row=1,column=0,columnspan=2,sticky='w',padx=12,pady=(0,10))
         self._active_module = None
         self.draft_views = {}
         self.view_revisions = {}

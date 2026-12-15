@@ -1,4 +1,4 @@
-# Gaúcha – Controle de Atestados 1.0.0-rc13
+# Gaúcha – Controle de Atestados 1.0.0
 
 Para o instalador e o roteiro de testes, consulte [HOMOLOGACAO.md](HOMOLOGACAO.md).
 
@@ -6,14 +6,13 @@ Para o instalador e o roteiro de testes, consulte [HOMOLOGACAO.md](HOMOLOGACAO.m
 
 1. Baixe o artefato GauchaControle-Windows-x64 da execução bem-sucedida do workflow Compilar Windows, na aba Actions do repositório. Pode ser necessário entrar na sua conta GitHub.
 2. Extraia todos os arquivos do ZIP para uma pasta local. Não execute dentro do ZIP.
-3. Abra GauchaControle.exe. Mantenha a pasta _internal junto ao executável.
+3. Abra GauchaControle.exe com o argumento --homologacao para testar. Mantenha a pasta _internal junto ao executável.
 4. Crie a conta local no primeiro acesso. Use apenas dados fictícios.
 5. Teste todos os módulos e as operações de backup e restauração.
 
 Não é necessário instalar Python. O pacote ainda não é um instalador e não possui assinatura digital. Se o Windows ou a política da empresa bloquear a execução, solicite avaliação ao responsável de TI; não desative as proteções.
 
-Os dados ficam fora do pacote, no perfil do usuário:
-%LOCALAPPDATA%\SSTControl\Desenvolvimento\dados\controle.db
+Os dados ficam fora do pacote, no perfil do usuário. Execução normal: %LOCALAPPDATA%\SSTControl\Producao\dados\controle.db. Com --homologacao: %LOCALAPPDATA%\SSTControl\Desenvolvimento\dados\controle.db.
 A conta de acesso está em seguranca.db na mesma pasta.
 Substituir a pasta do programa não remove os dados. Faça backup antes de atualizar.
 

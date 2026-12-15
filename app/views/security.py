@@ -10,6 +10,7 @@ from app.services.auth import account_exists, create_account, authenticate, chan
 from app.services.session import actor
 from app.services.audit import event, recent
 from app.services.startup_log import log_event
+from app.paths import is_production
 from app.views.report_widgets import DataTable
 
 def login(root,path):
@@ -39,7 +40,7 @@ def login(root,path):
     if first:
         confirmation = ctk.CTkEntry(panel,placeholder_text="Confirme a senha *",show="*",width=320,height=36)
         confirmation.pack(pady=5)
-    info = NativeLabel(panel,text="* Campos obrigatórios. Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
+    info = NativeLabel(panel,text="* Campos obrigatórios. Acesso autorizado." if is_production() else "* Campos obrigatórios. Somente dados fictícios nesta versão.",wraplength=340,text_color=C["danger"])
     info.pack(pady=8)
 
     def cancel():
@@ -193,7 +194,7 @@ class BackupView(NativeFrame):
         self.on_restored = None
         self.grid_columnconfigure(0,weight=1)
         NativeLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
-        NativeLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui os anexos armazenados no banco; a conta de acesso não é incluída.",
+        NativeLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui todos os cadastros, atestados, CATs, CIDs, auditoria e anexos. A conta de acesso não é incluída. Prefira senha e guarde a cópia fora deste computador.",
                      wraplength=610,justify="left").pack(anchor="w",padx=16,pady=6)
         self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup (opcional)",show="*",width=340,height=35)
         self.password.pack(anchor="w",padx=16,pady=5)

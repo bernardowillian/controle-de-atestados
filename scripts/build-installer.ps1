@@ -16,7 +16,7 @@ if (-not $iscc) { throw "Inno Setup 6 nao encontrado." }
 
 & $iscc "installer\GauchaControle.iss"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar instalador." }
-$setup = Join-Path $PWD "dist\installer\GauchaControle-Setup-1.0.0-rc13-x64.exe"
+$setup = Join-Path $PWD "dist\installer\GauchaControle-Setup-1.0.0-x64.exe"
 if (-not (Test-Path $setup)) { throw "Instalador ausente." }
 
 # This integration test is intended for the disposable CI runner only.
@@ -25,7 +25,7 @@ if ($env:GITHUB_ACTIONS -eq "true") {
     $target = Join-Path $root "app"
     $marker = Join-Path $root "self-test.txt"
     New-Item -ItemType Directory -Path $root -Force | Out-Null
-    $data = Join-Path $env:LOCALAPPDATA "SSTControl\Desenvolvimento\dados"
+    $data = Join-Path $env:LOCALAPPDATA "SSTControl\Producao\dados"
     New-Item -ItemType Directory -Path $data -Force | Out-Null
     $sentinel = Join-Path $data ("ci-preservacao-" + [guid]::NewGuid().ToString() + ".txt")
     Set-Content -LiteralPath $sentinel -Value "ficticio" -Encoding UTF8

@@ -1,8 +1,8 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc13 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
-Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
+Aplicativo desktop offline para o setor de Segurança do Trabalho. O código-fonte utiliza ambiente de desenvolvimento; o executável Windows 1.0.0 utiliza pasta de produção separada. A utilização de dados reais depende da aprovação de segurança e homologação operacional da empresa. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
 ## Executar no Windows
 
@@ -266,3 +266,7 @@ O experimento foi integrado à main como RC13 após homologação de desempenho 
 - Medições no computador Windows de homologação: banco 3 ms, autenticação 193 ms, painel após login 335 ms, primeira navegação 74–226 ms, navegação em cache 4–18 ms, criação + exibição de modal de atestado 210 ms e de cadastro 101 ms. A operadora de desenvolvimento confirmou a fluidez visual. Não são garantias de latência para outros computadores ou bases maiores.
 - No Ubuntu/Wayland, o benchmark Tk puro apresentou cerca de 5,2 s de layout contra 2,1 ms no Xvfb; forte evidência de gargalo no ambiente gráfico. Usar Xvfb para a suíte automatizada; não há migração de tecnologia.
 - Inclui correção da criação do log no primeiro acesso do Windows e teste de regressão, ainda a validar na versão integrada. Sem alteração de esquema/dependências ou liberação para dados reais. Build de instalador continua manual; nenhuma build disparada na integração.
+
+## 1.0.0 — Preparação da distribuição
+
+O executável Windows inicia em `%LOCALAPPDATA%\SSTControl\Producao` (conta, banco, log e backups preventivos). Não importa automaticamente bases de teste. O código-fonte e o executável com `--homologacao` continuam em Desenvolvimento. O instalador não remove a base operacional. O catálogo CID deve ser importado uma vez usando o ZIP conferido, sem copiar a base de desenvolvimento. Não redistribuímos o catálogo sem confirmar os direitos. O autoteste agora restaura todas as 11 tabelas operacionais e compara conteúdo, anexos, auditoria e conta local separada. Limites existentes: 10 MiB por arquivo, 60 MiB de anexos no banco e 128 MiB por backup. Monitorar volume e tratar ampliação antes de atingir os limites. O backup substitui a base, preserva uma cópia anterior e não inclui credenciais ou arquivos externos. O instalador permanece condicionado à homologação e é compilado somente por ação manual.
