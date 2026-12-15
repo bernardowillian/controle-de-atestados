@@ -1,10 +1,10 @@
-# Gaúcha – Controle de Atestados 1.0.0-rc9
+# Gaúcha – Controle de Atestados 1.0.0-rc10
 
 Versão candidata para testes no computador Windows da empresa. Não introduzir dados reais até homologação de segurança.
 
 ## Instalação
 
-1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc9-x64.exe para o computador autorizado.
+1. Baixe o artefato GauchaControle-Instalador-Windows-x64 da execução bem-sucedida do GitHub Actions. Extraia o ZIP e copie o arquivo GauchaControle-Setup-1.0.0-rc10-x64.exe para o computador autorizado.
 2. Abra o instalador. Siga as instruções em português e escolha se deseja o atalho na área de trabalho.
 3. Abra o programa pelo menu Iniciar ou pelo atalho. Crie a conta local com PIN de seis dígitos.
 4. Não é necessário instalar Python ou ter internet para usar o programa.
@@ -57,3 +57,7 @@ Testar filtros combinados com busca, unidades sem documentos, concluir anexos e 
 ## RC9
 
 Validar modais aprovados, seleção de CAT de qualquer motivo, exclusão de cadastros sem vínculos, situação Excluído em cadastros vinculados e bloqueio de novos vínculos. Com dados fictícios, confirmar contagem, cancelamento e exclusão completa de funcionário com CAT emitida, CID e anexos. Conferir outros funcionários intactos e restauração do backup. Sem build Windows.
+
+## RC10
+
+Comparar primeira abertura e retornos aos módulos. Confirmar formulário criado sob demanda, retomar rascunho, atualização de dados após mudanças em outro módulo e restauração de backup. Verificar indicador de carregamento e tempos em logs/inicializacao.log. Sem build Windows.

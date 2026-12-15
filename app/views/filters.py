@@ -36,8 +36,10 @@ class FilterBar(ctk.CTkFrame):
         field=self.fields[label]
         choices=[ALL]+list(dict.fromkeys(v for v in values if v and v!=ALL))
         current=field.get()
-        field.configure(values=choices)
-        field.set(current if current in choices else ALL)
+        if list(field.cget('values'))!=choices:
+            field.configure(values=choices)
+        if current not in choices:
+            field.set(ALL)
 
     def value(self,label):
         v=self.fields[label].get()

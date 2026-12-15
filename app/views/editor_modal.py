@@ -45,6 +45,7 @@ class EditorModal(ctk.CTkToplevel):
         y=max(0, min(root.winfo_rooty()+(root.winfo_height()-h)//2,self.winfo_screenheight()-h-40))
         self.geometry(f"{w}x{h}+{x}+{y}")
         self.minsize(min(620,w),min(350,h))
+        self.update_idletasks()
         self.deiconify()
         self.lift()
         self.update_idletasks()

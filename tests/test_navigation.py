@@ -124,8 +124,9 @@ def test_list_first_editor(window,module):
     view=window.draft_views[module]
     assert not view.editor.winfo_viewable()
     assert view.search.winfo_manager()=="grid"
-    assert view.form.winfo_toplevel()==view.editor
+    assert view.form is None
     view.open_new()
+    assert view.form.winfo_toplevel()==view.editor
     window.update_idletasks()
     assert view.editor.winfo_viewable()
     assert view.editor.grab_current()==view.editor
@@ -161,6 +162,7 @@ def test_atestado_form_without_employee_filters(window):
     assert not hasattr(view,"employee_filters")
     assert "Unidade" in view.filters.fields
     assert "Cargo" in view.filters.fields
+    view.ensure_form()
     assert view.employee_search.winfo_manager()=="grid"
 
 def test_modal_destroy_on_restore(window):
@@ -178,4 +180,41 @@ def test_cat_modal_without_record_filters(window):
     view=window.draft_views["Controle de CAT"]
     assert not hasattr(view,"record_filters")
     assert "Unidade" in view.filters.fields and "Cargo" in view.filters.fields
+    view.ensure_form()
     assert view.query.winfo_manager()=="grid"
+
+
+def test_unchanged_page_does_not_reload(window,monkeypatch):
+    window.navigate("Unidades")
+    view=window.draft_views["Unidades"]
+    calls=[]
+    original=view.resume
+    def refresh():
+        calls.append(True)
+        original()
+    monkeypatch.setattr(view,"resume",refresh)
+    window.navigate("Cargos")
+    window.navigate("Unidades")
+    assert not calls
+    from app.services.cadastros import save_catalog
+    key=save_catalog(window.path,"unidades","Nova unidade")
+    window.navigate("Unidades")
+    assert calls==[True]
+    assert str(key) in view.table.get_children()
+    assert view.form is None
+
+def test_loading_overlay_is_removed(window):
+    window.request_navigation("Atestados")
+    window.update()
+    assert "Atestados" in window.draft_views
+    assert not window._navigation_busy
+    assert not window._navigation_pending
+    assert not window.loading.winfo_manager()
+    assert window.draft_views["Atestados"].form is None
+
+def test_restore_invalidates_page_revisions(window):
+    window.navigate("Médicos")
+    assert "Médicos" in window.view_revisions
+    window.discard_drafts()
+    assert not window.view_revisions
+    assert not window.draft_views

@@ -226,3 +226,11 @@ Branch isolada `experimento/layout-modais`, derivada da RC8. O experimento foi a
 - Médicos, unidades e cargos: exclusão física sem vínculos; com vínculos, situação Excluído, sem novos vínculos ou edição do cadastro excluído. Identificação histórica preservada. Unidades/cargos usam vínculos atuais e correspondência normalizada do nome histórico (o esquema anterior não guardava IDs históricos desses catálogos). Nomes de unidades/cargos excluídos mas retidos continuam reservados pela unicidade.
 - Funcionário: confirmação com contagem de atestados, CATs e anexos; exclusão definitiva em uma transação, inclusive CATs emitidas e vínculos de CID. Catálogos compartilhados, auditoria, backups anteriores e cópias exportadas não são apagados. A empresa deve aprovar a retenção de documentos antes da exclusão real.
 - Migração de esquema 7 para 8, compatibilidade de restauração de backups anteriores. Backup antes de atualizar. Nenhuma dependência nova. Build Windows somente manual.
+
+## RC10 — Desempenho da navegação
+
+- Formulários dos seis módulos de cadastro são construídos sob demanda, apenas na primeira abertura, mantendo rascunhos na sessão. Listas são carregadas primeiro.
+- Reutilização de listas e formulários em memória: só atualizar ao retornar se houver nova revisão de auditoria ou mudança de data. Restauração de backup invalida o cache. Relatórios, backup, configurações e painel continuam consultados ao abrir.
+- Indicador estático de carregamento antes da montagem; conteúdo revelado após processamento do layout. Sem threads de Tkinter, sem percentual artificial. Consultas extensas ainda podem ocupar a interface durante a execução.
+- Evita reconstruir opções de filtros inalteradas e consultas ao banco a cada tecla na lista de médicos; inserção de resultados nos seletores em lote.
+- Log local de duração de navegação em ms (inicializacao.log), sem conteúdo dos registros. Sem alteração de esquema ou dependências. Compilação Windows manual.

@@ -19,10 +19,29 @@ class CatsView(ctk.CTkFrame):
         self.path = path
         self.selected = None
         self.grid_columnconfigure(0,weight=1)
-        self.records = list_records(path)
+        self.records = []
+        self.form = None
         ctk.CTkLabel(self,text="Controle interno • qualquer atestado pode ser vinculado; avalie a necessidade da CAT. Não transmite ao eSocial.",
                      text_color=C["muted"],anchor="w").grid(row=0,column=0,sticky="ew",pady=(0,6))
         self.editor=EditorModal(self,"Controle de CAT",1050,670)
+        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel.grid(row=2,column=0,sticky="ew",pady=5)
+        search_panel.grid_columnconfigure(0,weight=1)
+        self.search = ctk.CTkEntry(search_panel,placeholder_text="Pesquisar CAT por nome, unidade, número ou situação")
+        self.search.grid(row=0,column=0,sticky="ew")
+        self.filters=FilterBar(search_panel,["Unidade","Cargo","Tipo","Situação"],self.render)
+        self.filters.grid(row=1,column=0,sticky="ew")
+        self.search.bind("<KeyRelease>",lambda _:self.render())
+        self.table = DataTable(self,["Funcionário","Atestado","Unidade","Motivo","Tipo","Situação","Número","Emissão"],
+                               [175,90,130,180,145,100,160,105],height=16)
+        self.table.grid(row=3,column=0,sticky="ew")
+        list_actions(self,self.table.tree,self.editor,"+ Nova CAT",self.open_new,self.select,row=1)
+        self.refresh()
+
+    def ensure_form(self):
+        if self.form is not None:
+            return False
+        self.records=list_records(self.path)
         form = self.form = ctk.CTkFrame(self.editor.body,fg_color=C["surface"])
         form.grid(row=0,column=0,sticky="ew",pady=(0,10))
         form.grid_columnconfigure(1,weight=1)
@@ -72,24 +91,13 @@ class CatsView(ctk.CTkFrame):
         self.attachment_button=ctk.CTkButton(form,text="Anexos do registro",command=self.manage_attachments,
                                              fg_color=C["primary"],state="disabled")
         self.attachment_button.grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(0,10))
-        search_panel=ctk.CTkFrame(self,fg_color="transparent")
-        search_panel.grid(row=2,column=0,sticky="ew",pady=5)
-        search_panel.grid_columnconfigure(0,weight=1)
-        self.search = ctk.CTkEntry(search_panel,placeholder_text="Pesquisar CAT por nome, unidade, número ou situação")
-        self.search.grid(row=0,column=0,sticky="ew")
-        self.filters=FilterBar(search_panel,["Unidade","Cargo","Tipo","Situação"],self.render)
-        self.filters.grid(row=1,column=0,sticky="ew")
-        self.search.bind("<KeyRelease>",lambda _:self.render())
-        self.table = DataTable(self,["Funcionário","Atestado","Unidade","Motivo","Tipo","Situação","Número","Emissão"],
-                               [175,90,130,180,145,100,160,105],height=16)
-        self.table.grid(row=3,column=0,sticky="ew")
-        list_actions(self,self.table.tree,self.editor,"+ Nova CAT",self.open_new,self.select,row=1)
         self.query_trace = self.query_var.trace_add("write",lambda *_:self.filter_records())
-        self.refresh()
         self.clear()
+        return True
 
     def destroy(self):
-        self.query_var.trace_remove("write",self.query_trace)
+        if hasattr(self,"query_trace"):
+            self.query_var.trace_remove("write",self.query_trace)
         super().destroy()
 
     def field(self,label,row,col):
@@ -117,12 +125,14 @@ class CatsView(ctk.CTkFrame):
         self.record_map = {cat_record_label(r):r for r in matches}
         self.result_labels = list(self.record_map)
         current = self.record.get()
-        self.record.configure(values=self.result_labels or [""])
+        values=self.result_labels or [""]
+        if list(self.record.cget("values"))!=values:
+            self.record.configure(values=values)
         self.record.set(current if current in self.record_map else "")
         self.result_list.configure(state="normal")
         self.result_list.delete(0,"end")
-        for label in self.result_labels:
-            self.result_list.insert("end",label)
+        if self.result_labels:
+            self.result_list.insert("end",*self.result_labels)
         self.result_caption.configure(text=f"{len(matches)} resultado(s) • clique para selecionar"
                                       if matches else "Nenhum atestado encontrado")
         self.record_changed()
@@ -205,8 +215,9 @@ class CatsView(ctk.CTkFrame):
 
     def open_new(self):
         if self.editor.allow_replace():
-            self.resume()
-            self.clear()
+            if not self.ensure_form():
+                self.records=list_records(self.path)
+                self.clear()
             self.editor.open()
 
     def select(self,_=None):
@@ -221,6 +232,8 @@ class CatsView(ctk.CTkFrame):
             self.editor.open()
 
     def load_record(self,r):
+        if not self.ensure_form():
+            self.records=list_records(self.path)
         self.selected = r["id"]
         self.heading.configure(text=f'Editar CAT #{r["id"]}')
         self.set_entry(self.query,"")
@@ -273,6 +286,9 @@ class CatsView(ctk.CTkFrame):
             self.editor.hide(keep=False)
 
     def resume(self):
+        if self.form is None:
+            self.refresh()
+            return
         current=self.record_map.get(self.record.get())
         key=current["id"] if current else None
         self.records=list_records(self.path)

@@ -272,31 +272,39 @@ class DoctorsView(ctk.CTkFrame):
         self.path=path
         self.grid_columnconfigure(0,weight=1)
         self.editor=EditorModal(self,"Médicos",720,420)
-        self.form=DoctorForm(self.editor.body,path,self.saved,self.deleted)
-        self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
+        self.form=None
         search_panel=ctk.CTkFrame(self,fg_color="transparent")
         search_panel.grid(row=1,column=0,sticky="ew",pady=4)
         search_panel.grid_columnconfigure(0,weight=1)
         self.search=ctk.CTkEntry(search_panel,placeholder_text="Buscar nome do médico ou identificador")
         self.search.grid(row=0,column=0,sticky="ew")
-        self.filters=FilterBar(search_panel,["Situação"],self.refresh)
+        self.filters=FilterBar(search_panel,["Situação"],self.render_rows)
         self.filters.options("Situação",["Ativo","Inativo","Excluído"])
         self.filters.grid(row=1,column=0,sticky="ew")
-        self.search.bind("<KeyRelease>",lambda _:self.refresh())
+        self.search.bind("<KeyRelease>",lambda _:self.render_rows())
         self.table=DataTable(self,["Nome","Identificador","Situação"],[360,110,100],height=16)
         self.table.grid(row=2,column=0,sticky="ew")
         list_actions(self,self.table.tree,self.editor,"+ Novo médico",self.open_new,self.select)
         self.refresh()
 
     def refresh(self):
-        q=search_key(self.search.get())
         self.rows=list_doctors(self.path)
+        self.render_rows()
+
+    def render_rows(self):
+        q=search_key(self.search.get())
         self.table.populate((r["id"],(r["nome"],f'#{r["id"]}',
              catalog_status(r))) for r in self.rows if self.filters.matches(Situação=catalog_status(r)) and (not q or q in
              search_key(doctor_label(r))))
 
+    def ensure_form(self):
+        if self.form is None:
+            self.form=DoctorForm(self.editor.body,self.path,self.saved,self.deleted)
+            self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
+
     def open_new(self):
         if self.editor.allow_replace():
+            self.ensure_form()
             self.form.clear()
             self.editor.open()
 
@@ -308,6 +316,7 @@ class DoctorsView(ctk.CTkFrame):
                 messagebox.showinfo("Médicos","Médico excluído, mantido para preservar o histórico.",parent=self)
                 return
             if row and self.editor.allow_replace():
+                self.ensure_form()
                 self.form.load(row)
                 self.editor.open()
 

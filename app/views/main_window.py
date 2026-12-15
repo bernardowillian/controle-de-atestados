@@ -1,8 +1,10 @@
 import sys
+from datetime import date
+from time import perf_counter
 import customtkinter as ctk
 from tkinter import messagebox
 from app import __version__
-from app.database.connection import initialize
+from app.database.connection import initialize, connect
 from app.paths import database_path
 from app.services.dashboard import summary
 from app.theme import APP_NAME, COLORS as C, FONT
@@ -78,7 +80,7 @@ class MainWindow(ctk.CTk):
             button = ctk.CTkButton(self.sidebar, text=name, anchor="w",
                 font=(FONT, 14), height=38, fg_color="transparent",
                 hover_color=C["primary_hover"], text_color=C["sidebar_text"],
-                command=lambda n=name: self.navigate(n))
+                command=lambda n=name: self.request_navigation(n))
             button.grid(row=row, column=0, sticky="ew", padx=12, pady=2)
             self.buttons[name] = button
         ctk.CTkLabel(self.sidebar, text=f"Uso interno • v{__version__}", font=(FONT, 12),
@@ -106,6 +108,13 @@ class MainWindow(ctk.CTk):
             self.bind("<Button-4>", self.linux_page_wheel, add="+")
             self.bind("<Button-5>", self.linux_page_wheel, add="+")
         self.draft_views = {}
+        self.view_revisions = {}
+        self._navigation_busy = False
+        self._navigation_pending = False
+        self.loading = ctk.CTkFrame(self,fg_color=C['background'],corner_radius=0)
+        self.loading_label = ctk.CTkLabel(self.loading,text='',font=(FONT,20,'bold'),text_color=C['primary'])
+        self.loading_label.place(relx=.5,rely=.46,anchor='center')
+        ctk.CTkLabel(self.loading,text='Preparando a tela...',text_color=C['muted']).place(relx=.5,rely=.53,anchor='center')
         self.navigate("Visão geral")
         self.deiconify()
         self.update_idletasks()
@@ -161,7 +170,53 @@ class MainWindow(ctk.CTk):
             canvas.yview_scroll(-1 if event.num == 4 else 1, "units")
             return "break"
 
-    def navigate(self, name):
+    def request_navigation(self,name):
+        if self._navigation_busy or self._navigation_pending:
+            return
+        self._navigation_pending=True
+        self._show_loading(name)
+        self.after_idle(lambda: self._requested_navigation(name))
+
+    def _requested_navigation(self,name):
+        self._navigation_pending=False
+        self.navigate(name)
+
+    def _show_loading(self,name):
+        self.loading_label.configure(text=f"Carregando {name.lower()}...")
+        self.loading.grid(row=1,column=1,sticky="nsew",padx=18,pady=(4,16))
+        self.loading.tkraise()
+        self.content.grid_remove()
+        self.update_idletasks()
+
+    def _revision(self):
+        # All application mutations are audited; date also invalidates time-sensitive statuses.
+        with connect(self.path) as db:
+            return (db.execute("SELECT COALESCE(max(id),0) FROM auditoria").fetchone()[0],date.today())
+
+    def navigate(self,name):
+        if self._navigation_busy:
+            return
+        self._navigation_busy=True
+        started=perf_counter()
+        try:
+            if not self.loading.winfo_manager():
+                self._show_loading(name)
+            revision=self._revision()
+            self._navigate(name,revision)
+            self.view_revisions[name]=revision
+        except Exception as exc:
+            self.view_revisions.pop(name,None)
+            log_event("falha_navegacao",exc,database=self.path)
+            messagebox.showerror(APP_NAME,"Não foi possível carregar a tela. Tente novamente.",parent=self)
+        finally:
+            self.content.grid()
+            self.loading.tkraise()
+            self.update_idletasks()
+            self.loading.grid_remove()
+            self._navigation_busy=False
+            log_event(f"navegacao_{name} | {round((perf_counter()-started)*1000)}ms",database=self.path)
+
+    def _navigate(self, name, revision):
         for label, button in self.buttons.items():
             selected = label == name
             button.configure(fg_color=C["accent"] if selected else "transparent",
@@ -182,7 +237,8 @@ class MainWindow(ctk.CTk):
                      wraplength=550, justify="left").grid(row=1, column=0, columnspan=2, sticky="w", padx=12, pady=(0, 20))
         if name in self.draft_views:
             view=self.draft_views[name]
-            view.resume()
+            if self.view_revisions.get(name)!=revision:
+                view.resume()
             view.grid()
             return
         if name == "Visão geral":
@@ -218,6 +274,7 @@ class MainWindow(ctk.CTk):
         for view in self.draft_views.values():
             view.destroy()
         self.draft_views.clear()
+        self.view_revisions.clear()
 
     def dashboard(self):
         try:

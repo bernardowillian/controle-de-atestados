@@ -23,10 +23,49 @@ class AtestadosView(ctk.CTkFrame):
         super().__init__(master, fg_color=C["background"])
         self.path = path
         self.selected = None
-        self.employees = list_employees(path)
+        self.employees = []
+        self.form = None
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
         self.editor=EditorModal(self,"Atestado",1050,690)
+        self.history_search=ctk.CTkFrame(self,fg_color="transparent")
+        self.history_search.grid(row=2,column=0,sticky="ew",pady=4)
+        self.history_search.grid_columnconfigure(0,weight=1)
+        self.search = ctk.CTkEntry(self.history_search, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
+        self.search.grid(row=0, column=0, sticky="ew", pady=4)
+        self.filters=FilterBar(self.history_search,["Unidade","Cargo","Tipo","Motivo","Situação"],self.render_rows)
+        self.filters.grid(row=1,column=0,sticky="ew")
+        self.search.bind("<KeyRelease>", lambda _: self.render_rows())
+        self.info = ctk.CTkLabel(self, text="", text_color=C["muted"])
+        self.info.grid(row=3, column=0, sticky="w")
+        area = ctk.CTkFrame(self, fg_color=C["surface"])
+        area.grid(row=4, column=0, sticky="ew")
+        self.history_area = area
+        area.grid_columnconfigure(0, weight=1)
+        columns = ("nome","cpf","unidade","cargo","inicio","termino","dias","tipo","motivo","situacao","cid","medico")
+        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=16)
+        titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação","CID","Médico")
+        widths = (170,125,140,130,105,105,60,180,190,120,85,230)
+        for key, title, width in zip(columns, titles, widths):
+            self.table.heading(key, text=title)
+            self.table.column(key, width=width, minwidth=60, stretch=False)
+        self.table.grid(row=0, column=0, sticky="ew")
+        y = ttk.Scrollbar(area, orient="vertical", command=self.table.yview)
+        x = ttk.Scrollbar(area, orient="horizontal", command=self.table.xview)
+        y.grid(row=0, column=1, sticky="ns")
+        x.grid(row=1, column=0, sticky="ew")
+        self.table.configure(yscrollcommand=y.set, xscrollcommand=x.set)
+        list_actions(self,self.table,self.editor,"+ Novo atestado",self.open_new,self.select)
+        for sequence in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
+            self.table.bind(sequence, self.table_wheel)
+        for sequence in ("<Shift-Button-4>", "<Shift-Button-5>", "<Shift-MouseWheel>"):
+            self.table.bind(sequence, lambda event: self.table_wheel(event, horizontal=True))
+        self.refresh()
+
+    def ensure_form(self):
+        if self.form is not None:
+            return False
+        self.employees = list_employees(self.path)
         self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.form.grid_columnconfigure(1, weight=1)
@@ -90,7 +129,6 @@ class AtestadosView(ctk.CTkFrame):
         ctk.CTkButton(medical,text="+ Cadastrar médico",command=self.add_doctor,fg_color=C["primary"]).grid(row=1,column=2,sticky="ew",padx=8,pady=5)
         self.doctor_map = {"Não informado":None}
         self.doctor.set("Não informado")
-        self.fill_doctors()
         ctk.CTkLabel(self.form, text="Observações (opcional; evite diagnósticos desnecessários)",
                      text_color=C["text"]).grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(4,0))
         self.notes = ctk.CTkTextbox(self.form,height=80,fg_color=C["notes_background"],
@@ -107,45 +145,13 @@ class AtestadosView(ctk.CTkFrame):
         self.attachment_button = ctk.CTkButton(self.form, text="Anexos do registro", command=self.manage_attachments,
                                                 fg_color=C["primary"], hover_color=C["primary_hover"], state="disabled")
         self.attachment_button.grid(row=12,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
-        self.history_search=ctk.CTkFrame(self,fg_color="transparent")
-        self.history_search.grid(row=2,column=0,sticky="ew",pady=4)
-        self.history_search.grid_columnconfigure(0,weight=1)
-        self.search = ctk.CTkEntry(self.history_search, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
-        self.search.grid(row=0, column=0, sticky="ew", pady=4)
-        self.filters=FilterBar(self.history_search,["Unidade","Cargo","Tipo","Motivo","Situação"],self.render_rows)
-        self.filters.grid(row=1,column=0,sticky="ew")
-        self.search.bind("<KeyRelease>", lambda _: self.render_rows())
-        self.info = ctk.CTkLabel(self, text="", text_color=C["muted"])
-        self.info.grid(row=3, column=0, sticky="w")
-        area = ctk.CTkFrame(self, fg_color=C["surface"])
-        area.grid(row=4, column=0, sticky="ew")
-        self.history_area = area
-        area.grid_columnconfigure(0, weight=1)
-        columns = ("nome","cpf","unidade","cargo","inicio","termino","dias","tipo","motivo","situacao","cid","medico")
-        self.table = ttk.Treeview(area, columns=columns, show="headings", selectmode="browse", height=16)
-        titles = ("Funcionário","CPF","Unidade","Cargo","Início","Término","Dias","Tipo","Motivo","Situação","CID","Médico")
-        widths = (170,125,140,130,105,105,60,180,190,120,85,230)
-        for key, title, width in zip(columns, titles, widths):
-            self.table.heading(key, text=title)
-            self.table.column(key, width=width, minwidth=60, stretch=False)
-        self.table.grid(row=0, column=0, sticky="ew")
-        y = ttk.Scrollbar(area, orient="vertical", command=self.table.yview)
-        x = ttk.Scrollbar(area, orient="horizontal", command=self.table.xview)
-        y.grid(row=0, column=1, sticky="ns")
-        x.grid(row=1, column=0, sticky="ew")
-        self.table.configure(yscrollcommand=y.set, xscrollcommand=x.set)
-        list_actions(self,self.table,self.editor,"+ Novo atestado",self.open_new,self.select)
-        for sequence in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
-            self.table.bind(sequence, self.table_wheel)
-        for sequence in ("<Shift-Button-4>", "<Shift-Button-5>", "<Shift-MouseWheel>"):
-            self.table.bind(sequence, lambda event: self.table_wheel(event, horizontal=True))
         self.employee_trace = self.employee_query.trace_add("write", lambda *_: self.filter_employees())
-        self.refresh()
         self.clear()
-        self.show_history()
+        return True
 
     def destroy(self):
-        self.employee_query.trace_remove("write", self.employee_trace)
+        if hasattr(self,"employee_trace"):
+            self.employee_query.trace_remove("write", self.employee_trace)
         super().destroy()
 
     def scroll_to_top(self):
@@ -156,11 +162,13 @@ class AtestadosView(ctk.CTkFrame):
 
     def open_new(self):
         if self.editor.allow_replace():
-            self.resume()
-            self.clear()
+            if not self.ensure_form():
+                self.employees=list_employees(self.path)
+                self.clear()
             self.editor.open()
 
     def show_form(self):
+        self.ensure_form()
         self.editor.open()
 
     def show_history(self):
@@ -201,12 +209,14 @@ class AtestadosView(ctk.CTkFrame):
         self.employee_results = matching_employees(self.employees, self.employee_search.get())
         self.employee_map = {self.employee_label(e): e for e in self.employee_results}
         current = self.employee.get()
-        self.employee.configure(values=list(self.employee_map) or [""])
+        values=list(self.employee_map) or [""]
+        if list(self.employee.cget("values"))!=values:
+            self.employee.configure(values=values)
         self.employee.set(current if current in self.employee_map else "")
         self.result_list.configure(state="normal")
         self.result_list.delete(0, "end")
-        for emp in self.employee_results:
-            self.result_list.insert("end", self.employee_label(emp))
+        if self.employee_map:
+            self.result_list.insert("end", *self.employee_map)
         self.result_caption.configure(text=f"{len(self.employee_results)} resultado(s) • clique para selecionar" if self.employee_results else "Nenhum funcionário encontrado")
         if self.selected is not None:
             self.result_list.configure(state="disabled")
@@ -324,6 +334,9 @@ class AtestadosView(ctk.CTkFrame):
             messagebox.showwarning("Médicos","O médico cadastrado está inativo e não foi vinculado ao atestado.",parent=self.form)
 
     def resume(self):
+        if self.form is None:
+            self.refresh()
+            return
         current=self.employee_map.get(self.employee.get())
         key=current["id"] if current else None
         doctor_id=self.doctor_map.get(self.doctor.get())
@@ -412,6 +425,8 @@ class AtestadosView(ctk.CTkFrame):
             self.load_record(row)
 
     def load_record(self,row):
+        if not self.ensure_form():
+            self.employees=list_employees(self.path)
         self.selected = row["id"]
         self.delete_button.configure(state="normal")
         self.heading.configure(text=f'Editar atestado #{row["id"]}')

@@ -17,6 +17,7 @@ class CadastroView(ctk.CTkFrame):
         self.path, self.kind = path, kind
         self.employee = kind == "funcionarios"
         self.selected = None
+        self.form = None
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
         search_panel=ctk.CTkFrame(self,fg_color="transparent")
@@ -28,27 +29,6 @@ class CadastroView(ctk.CTkFrame):
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
         self.editor=EditorModal(self,{"funcionarios":"Funcionário","unidades":"Unidade","cargos":"Cargo"}[kind],850,500)
-        self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
-        self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        self.form.grid_columnconfigure(1, weight=1)
-        self.form.grid_columnconfigure(3, weight=1)
-        self.heading = ctk.CTkLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
-        self.heading.grid(row=0, column=0, columnspan=4, padx=14, pady=(12, 8), sticky="w")
-        required_hint(self.form).grid(row=0,column=2,columnspan=2,sticky="e",padx=14)
-        self.name = self.entry("Nome", 1, 0,required=True)
-        if self.employee:
-            self.cpf = self.entry("CPF", 1, 2,required=True,cpf=True)
-            self.registration = self.entry("Matrícula (opcional)", 2, 0)
-            self.unit = self.combo("Unidade", 2, 2)
-            self.role = self.combo("Cargo", 3, 0)
-        self.active = ctk.CTkCheckBox(self.form, text="Ativo", fg_color=C["primary"], hover_color=C["primary_hover"])
-        self.active.grid(row=4, column=0, columnspan=2, sticky="w", padx=14, pady=8)
-        actions = ctk.CTkFrame(self.form, fg_color="transparent")
-        actions.grid(row=5, column=0, columnspan=4, sticky="w", padx=14, pady=(6, 14))
-        ctk.CTkButton(actions, text="Salvar", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
-        ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
-        self.delete_button=ctk.CTkButton(actions,text="Excluir cadastro",command=self.delete_selected,fg_color=C["danger"],state="disabled")
-        self.delete_button.pack(side="left",padx=8)
         self.status = ctk.CTkLabel(self, text="", text_color=C["muted"], wraplength=600, justify="left")
         self.status.grid(row=2, column=0, sticky="w")
         area = ctk.CTkFrame(self, fg_color=C["surface"])
@@ -70,7 +50,33 @@ class CadastroView(ctk.CTkFrame):
         self.table.configure(xscrollcommand=horizontal.set)
         list_actions(self,self.table,self.editor,{"funcionarios":"+ Novo funcionário","unidades":"+ Nova unidade","cargos":"+ Novo cargo"}[kind],self.open_new,self.select)
         self.refresh()
+
+    def ensure_form(self):
+        if self.form is not None:
+            return False
+        self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
+        self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        self.form.grid_columnconfigure(1, weight=1)
+        self.form.grid_columnconfigure(3, weight=1)
+        self.heading = ctk.CTkLabel(self.form, text="Novo cadastro", font=(FONT, 17, "bold"), text_color=C["text"])
+        self.heading.grid(row=0, column=0, columnspan=4, padx=14, pady=(12, 8), sticky="w")
+        required_hint(self.form).grid(row=0,column=2,columnspan=2,sticky="e",padx=14)
+        self.name = self.entry("Nome", 1, 0,required=True)
+        if self.employee:
+            self.cpf = self.entry("CPF", 1, 2,required=True,cpf=True)
+            self.registration = self.entry("Matrícula (opcional)", 2, 0)
+            self.unit = self.combo("Unidade", 2, 2)
+            self.role = self.combo("Cargo", 3, 0)
+        self.active = ctk.CTkCheckBox(self.form, text="Ativo", fg_color=C["primary"], hover_color=C["primary_hover"])
+        self.active.grid(row=4, column=0, columnspan=2, sticky="w", padx=14, pady=8)
+        actions = ctk.CTkFrame(self.form, fg_color="transparent")
+        actions.grid(row=5, column=0, columnspan=4, sticky="w", padx=14, pady=(6, 14))
+        ctk.CTkButton(actions, text="Salvar", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
+        ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
+        self.delete_button=ctk.CTkButton(actions,text="Excluir cadastro",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        self.delete_button.pack(side="left",padx=8)
         self.clear()
+        return True
 
     def entry(self, label, row, column, required=False, cpf=False):
         field_label(self.form,label,required).grid(row=row, column=column, padx=(14,6), pady=6, sticky="w")
@@ -140,7 +146,8 @@ class CadastroView(ctk.CTkFrame):
 
     def open_new(self):
         if self.editor.allow_replace():
-            self.clear()
+            if not self.ensure_form():
+                self.clear()
             self.editor.open()
 
     def select(self, _event=None):
@@ -158,6 +165,7 @@ class CadastroView(ctk.CTkFrame):
             self.editor.open()
 
     def load_record(self,row):
+        self.ensure_form()
         self.selected = row["id"]
         self.heading.configure(text="Editar cadastro")
         self.delete_button.configure(state="normal")
@@ -219,7 +227,7 @@ class CadastroView(ctk.CTkFrame):
             self.editor.hide(keep=False)
 
     def resume(self):
-        if self.employee:
+        if self.employee and self.form is not None:
             current={fk:self.maps[fk].get(field.get()) for fk,field in
                      (("unidade_id",self.unit),("cargo_id",self.role))}
             self.fill_choices(current)
