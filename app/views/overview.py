@@ -151,7 +151,9 @@ class CalendarView(ctk.CTkFrame):
         self.canvas.delete("tooltip")
         self.hovered=None
         self.canvas.configure(cursor="")
-        self.detail.configure(text="Passe o mouse sobre uma faixa para consultar o atestado.")
+        hint="Passe o mouse sobre uma faixa para consultar o atestado."
+        if self.detail.cget("text")!=hint:
+            self.detail.configure(text=hint)
 
     def motion(self,event):
         x=self.canvas.canvasx(event.x)
@@ -207,16 +209,16 @@ class OverviewView(ctk.CTkFrame):
         self.period=ctk.CTkLabel(toolbar,text="",text_color=C["muted"],font=(FONT,12))
         self.period.pack(side="left")
         ctk.CTkButton(toolbar,text="Atualizar painel",command=self.refresh,fg_color=C["primary"]).pack(side="right")
-        self.card_area=ctk.CTkFrame(self,fg_color="transparent")
+        self.card_area=tk.Frame(self,bg=C["background"],bd=0,highlightthickness=0)
         self.card_area.grid(row=1,column=0,sticky="ew",pady=(0,10))
         self.cards=[]
         self.labels={}
         self.columns=None
         for label,key,color in self.CARDS:
-            card=ctk.CTkFrame(self.card_area,fg_color=C["surface"],border_width=1,border_color=C["border"])
-            caption=ctk.CTkLabel(card,text=label,text_color=C["muted"],font=(FONT,12),wraplength=175,justify="left",anchor="w",height=35)
+            card=tk.Frame(self.card_area,bg=C["surface"],bd=0,highlightthickness=1,highlightbackground=C["border"])
+            caption=tk.Label(card,text=label,bg=C["surface"],fg=C["muted"],font=self._apply_font_scaling((FONT,12)),wraplength=175,justify="left",anchor="w",height=2)
             caption.pack(anchor="w",padx=10,pady=(7,0))
-            value=ctk.CTkLabel(card,text="—",text_color=C[color],font=(FONT,26,"bold"),anchor="w")
+            value=tk.Label(card,text="—",bg=C["surface"],fg=C[color],font=self._apply_font_scaling((FONT,26,"bold")),anchor="w",bd=0)
             value.pack(anchor="w",padx=10,pady=(0,7))
             self.labels[key]=value
             self.cards.append(card)
@@ -254,7 +256,9 @@ class OverviewView(ctk.CTkFrame):
         data=overview(self.path,today)
         self.period.configure(text=f"Indicadores de {MONTHS[today.month-1]} {today.year} • {today:%d/%m/%Y}")
         for key,label in self.labels.items():
-            label.configure(text=str(len(data[key]) if key=="retornos" else data[key]))
+            value=str(len(data[key]) if key=="retornos" else data[key])
+            if label.cget("text")!=value:
+                label.configure(text=value)
         returns=data["retornos"]
         count_today=sum(r["retorno"]==today.isoformat() for r in returns)
         self.return_info.configure(text=f"{count_today} retorno(s) hoje • {len(returns)} no período" if returns else "Nenhum retorno previsto no período.")

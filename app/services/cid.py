@@ -111,16 +111,30 @@ def search_cid(path,query="",limit=200,*,origin=""):
     q=search_key(query)
     terms=q.split()
     code=q.replace(".","")
+    # Catalog descriptions are normalized on import/manual registration.
+    # Filter in SQLite, returning only the requested rows.
+    if len(terms)>100 or limit<0:
+        with connect(path) as db:
+            rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo").fetchall()
+        matches=[dict(r) for r in rows if (not origin or r["origem"]==origin) and
+                 (not q or r["codigo"].replace(".","").startswith(code) or
+                  all(t in search_key(r["descricao"]) for t in terms))]
+        matches.sort(key=lambda r:(r["codigo"].replace(".","")!=code,
+                                   not r["codigo"].replace(".","").startswith(code),r["codigo"]))
+        return matches[:limit],len(matches)
+    conditions=[]
+    params=[]
+    if origin:
+        conditions.append("origem=?")
+        params.append(origin)
+    if q:
+        conditions.append("(instr(replace(codigo,'.',''),?)=1 OR ("+
+                          " AND ".join("instr(descricao,?)>0" for _ in terms)+"))")
+        params.extend([code,*terms])
+    where=" WHERE "+" AND ".join(conditions) if conditions else ""
     with connect(path) as db:
-        rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo").fetchall()
-    matches=[]
-    for row in rows:
-        if origin and row["origem"]!=origin:
-            continue
-        k=row["codigo"].replace(".","")
-        desc=search_key(row["descricao"])
-        if not q or k.startswith(code) or all(t in desc for t in terms):
-            matches.append(dict(row))
-    matches.sort(key=lambda r:(r["codigo"].replace(".","")!=code,
-                               not r["codigo"].replace(".","").startswith(code),r["codigo"]))
-    return matches[:limit],len(matches)
+        total=db.execute("SELECT count(*) FROM cid_catalogo"+where,params).fetchone()[0]
+        rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo"+where+
+                        " ORDER BY (replace(codigo,'.','')!=?), (instr(replace(codigo,'.',''),?)!=1),codigo LIMIT ?",
+                        [*params,code,code,limit]).fetchall()
+        return [dict(r) for r in rows],total

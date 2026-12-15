@@ -9,6 +9,7 @@ class DataTable(ctk.CTkFrame):
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(0,weight=1)
         ids = tuple(f"c{i}" for i in range(len(columns)))
+        self._last_rows=None
         self.tree = ttk.Treeview(self,columns=ids,show="headings",height=height,selectmode="browse")
         for key,title,width in zip(ids,columns,widths):
             self.tree.heading(key,text=title)
@@ -30,8 +31,14 @@ class DataTable(ctk.CTkFrame):
         return "break"
 
     def populate(self,rows):
+        rows=[(str(key),tuple(values)) for key,values in rows]
+        # Compare the Python snapshot; check current native values if callers edited cells.
+        if self._last_rows==rows and self.tree.get_children()==tuple(key for key,_ in rows):
+            if all(tuple(map(str,self.tree.item(key,"values")))==tuple(map(str,values)) for key,values in rows):
+                return
         items = self.tree.get_children()
         if items:
             self.tree.delete(*items)
         for key,values in rows:
-            self.tree.insert("","end",iid=str(key),values=values)
+            self.tree.insert("","end",iid=key,values=values)
+        self._last_rows=rows

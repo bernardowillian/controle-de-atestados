@@ -1,6 +1,9 @@
 """List-first editor with a reusable, scrollable modal and session draft."""
 import customtkinter as ctk
 from tkinter import messagebox
+from time import perf_counter
+from app.views.fast_scroll import FastScrollFrame
+from app.services.startup_log import log_event
 from app.theme import COLORS as C
 
 class EditorModal(ctk.CTkToplevel):
@@ -16,27 +19,28 @@ class EditorModal(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW",self.hide)
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(0,weight=1)
-        self.body=ctk.CTkScrollableFrame(self,fg_color=C["background"])
-        self.body.grid(row=0,column=0,sticky="nsew",padx=8,pady=8)
-        self.body.grid_columnconfigure(0,weight=1)
+        self._body=None
+
+    @property
+    def body(self):
+        if self._body is not None:
+            return self._body
+        self._body=FastScrollFrame(self,fg_color=C["background"])
+        self._body.grid(row=0,column=0,sticky="nsew",padx=8,pady=8)
+        self._body.grid_columnconfigure(0,weight=1)
         footer=ctk.CTkFrame(self,fg_color="transparent")
         footer.grid(row=1,column=0,sticky="ew",padx=12,pady=(0,10))
         ctk.CTkLabel(footer,text="Voltar mantém o formulário nesta sessão.",text_color=C["muted"]).pack(side="left")
         ctk.CTkButton(footer,text="Voltar à lista",command=self.hide,fg_color=C["primary"]).pack(side="right")
-        # X11 wheel events: scroll the form, not native lists/textboxes.
-        self.bind("<Button-4>",self._wheel,add="+")
-        self.bind("<Button-5>",self._wheel,add="+")
-
-    def _wheel(self,event):
-        if event.widget.winfo_class() in ("Treeview","Listbox","Text"):
-            return
-        self.body._parent_canvas.yview_scroll(-1 if event.num==4 else 1,"units")
-        return "break"
+        for sequence in ("<MouseWheel>","<Button-4>","<Button-5>"):
+            self.bind(sequence,self._body.wheel,add="+")
+        return self._body
 
     def open(self):
         if self.winfo_viewable():
             self.lift()
             return
+        started=perf_counter()
         w,h=self.preferred_size
         w=min(w,max(320,self.winfo_screenwidth()-64))
         h=min(h,max(280,self.winfo_screenheight()-120))
@@ -56,6 +60,7 @@ class EditorModal(ctk.CTkToplevel):
         self.body._parent_canvas.yview_moveto(0)
         self.retained=True
         self.on_state()
+        log_event(f"modal_exibido | {round((perf_counter()-started)*1000)}ms",database=getattr(self.master,"path",None))
 
     def hide(self,keep=True):
         if self.grab_current()==self:

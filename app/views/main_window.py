@@ -1,4 +1,3 @@
-import sys
 from datetime import date
 from time import perf_counter
 import customtkinter as ctk
@@ -6,14 +5,9 @@ from tkinter import messagebox
 from app import __version__
 from app.database.connection import initialize, connect
 from app.paths import database_path
-from app.views.overview import OverviewView
 from app.theme import APP_NAME, COLORS as C, FONT
-from app.views.cadastros import CadastroView
-from app.views.atestados import AtestadosView
-from app.views.medical import DoctorsView
-from app.views.cats import CatsView
-from app.views.relatorios import RelatoriosView
-from app.views.security import login, SecurityView, BackupView
+from app.views.security import login
+from app.views.fast_scroll import FastScrollFrame
 from app.services.session import actor
 from app.services.audit import event
 from app.services.storage import prepare_storage
@@ -24,17 +18,19 @@ NAV = ("Visão geral", "Funcionários", "Unidades", "Cargos", "Médicos", "Atest
 
 class MainWindow(ctk.CTk):
     def __init__(self):
+        started=perf_counter()
         ctk.set_appearance_mode("light")
         super().__init__(fg_color=C["background"])
         self.authenticated = False
         self.title(APP_NAME)
         self.geometry("480x450")
         self.path = database_path()
-        log_event("janela_principal_criada",database=self.path)
+        log_event(f"janela_principal_criada | {round((perf_counter()-started)*1000)}ms",database=self.path)
+        started=perf_counter()
         try:
             prepare_storage(self.path)
             initialize(self.path)
-            log_event("banco_inicializado",database=self.path)
+            log_event(f"banco_inicializado | {round((perf_counter()-started)*1000)}ms",database=self.path)
         except Exception as exc:
             log_event("falha_banco",exc,database=self.path)
             messagebox.showerror(APP_NAME, "Não foi possível iniciar o banco local. Verifique as permissões e a versão.")
@@ -50,6 +46,7 @@ class MainWindow(ctk.CTk):
         if username is None:
             self.destroy()
             return
+        started=perf_counter()
         actor.set(username)
         log_event("montando_painel",database=self.path)
         self.title(APP_NAME)
@@ -98,14 +95,13 @@ class MainWindow(ctk.CTk):
             border_width=1, border_color=C["border"], command=self.toggle_fullscreen)
         self.fullscreen_toggle.grid(row=0, column=2, sticky="e")
         ctk.CTkButton(self.toolbar,text="Sair",width=70,height=32,fg_color=C["muted"],command=self.close_session).grid(row=0,column=3,padx=(8,0))
-        self.content = ctk.CTkScrollableFrame(self, fg_color=C["background"], corner_radius=0)
+        self.content = FastScrollFrame(self, fg_color=C["background"])
         self.content.grid(row=1, column=1, sticky="nsew", padx=18, pady=(4,16))
         self.bind("<F11>", self.toggle_fullscreen, add="+")
         self.bind("<Escape>", self.exit_fullscreen, add="+")
         self.content.grid_columnconfigure((0, 1), weight=1)
-        if sys.platform.startswith("linux"):
-            self.bind("<Button-4>", self.linux_page_wheel, add="+")
-            self.bind("<Button-5>", self.linux_page_wheel, add="+")
+        for sequence in ("<MouseWheel>","<Button-4>","<Button-5>"):
+            self.bind(sequence,self.content.wheel,add="+")
         self.header_title = ctk.CTkLabel(self.content,text='',font=(FONT,28,'bold'),text_color=C['text'])
         self.header_title.grid(row=0,column=0,columnspan=2,sticky='w',padx=12,pady=(8,4))
         self.header_notice = ctk.CTkLabel(self.content,text='AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.',font=(FONT,13,'bold'),text_color=C['danger'],wraplength=550,justify='left')
@@ -119,11 +115,12 @@ class MainWindow(ctk.CTk):
         self.loading_label = ctk.CTkLabel(self.loading,text='',font=(FONT,20,'bold'),text_color=C['primary'])
         self.loading_label.place(relx=.5,rely=.46,anchor='center')
         ctk.CTkLabel(self.loading,text='Preparando a tela...',text_color=C['muted']).place(relx=.5,rely=.53,anchor='center')
+        log_event(f"estrutura_painel | {round((perf_counter()-started)*1000)}ms",database=self.path)
         self.navigate("Visão geral")
         self.deiconify()
         self.update_idletasks()
         self.lift()
-        log_event("painel_exibido",database=self.path)
+        log_event(f"painel_exibido | {round((perf_counter()-started)*1000)}ms apos login",database=self.path)
 
     def report_callback_exception(self,exc_type,exc_value,exc_traceback):
         log_event("falha_interface",exc_value,database=getattr(self,"path",None))
@@ -161,18 +158,6 @@ class MainWindow(ctk.CTk):
             self.set_fullscreen(False)
             return "break"
         return None
-
-    def linux_page_wheel(self, event):
-        # Linux/X11 often reports wheel movement as buttons 4 and 5.
-        widget = event.widget
-        if not str(widget).startswith(str(self.content) + ".") and widget is not self.content:
-            return
-        if widget.winfo_class() in ("Treeview", "Listbox", "Text"):
-            return  # Native scrollable controls retain their own wheel behavior.
-        canvas = getattr(self.content, "_parent_canvas", None)
-        if canvas is not None:
-            canvas.yview_scroll(-1 if event.num == 4 else 1, "units")
-            return "break"
 
     def request_navigation(self,name):
         if self._navigation_busy or self._navigation_pending:
@@ -255,10 +240,12 @@ class MainWindow(ctk.CTk):
             view.grid()
             return
         if name == "Visão geral":
+            from app.views.overview import OverviewView
             view=OverviewView(self.content,self.path)
             self.draft_views[name]=view
             view.grid(row=2,column=0,columnspan=2,sticky="ew",padx=12)
         elif name in ("Funcionários", "Unidades", "Cargos"):
+            from app.views.cadastros import CadastroView
             kind = {"Funcionários": "funcionarios", "Unidades": "unidades", "Cargos": "cargos"}[name]
             try:
                 view = CadastroView(self.content, self.path, kind)
@@ -268,15 +255,24 @@ class MainWindow(ctk.CTk):
                 ctk.CTkLabel(self.content, text="Não foi possível abrir o cadastro.",
                              text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=12)
         elif name in ("Atestados","Médicos"):
-            view = (AtestadosView if name=="Atestados" else DoctorsView)(self.content,self.path)
+            if name=="Atestados":
+                from app.views.atestados import AtestadosView as View
+            else:
+                from app.views.medical import DoctorsView as View
+            view=View(self.content,self.path)
             self.draft_views[name]=view
             view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
         elif name in ("Controle de CAT", "Relatórios"):
-            view = (CatsView if name == "Controle de CAT" else RelatoriosView)(self.content, self.path)
+            if name=="Controle de CAT":
+                from app.views.cats import CatsView as View
+            else:
+                from app.views.relatorios import RelatoriosView as View
+            view=View(self.content,self.path)
             if name=="Controle de CAT":
                 self.draft_views[name]=view
             view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
         elif name in ("Backup", "Configurações"):
+            from app.views.security import BackupView, SecurityView
             view = (BackupView if name == "Backup" else SecurityView)(self.content,self.path)
             if name=="Backup":
                 view.on_restored=self.discard_drafts

@@ -241,3 +241,11 @@ Branch isolada `experimento/layout-modais`, derivada da RC8. O experimento foi a
 - Calendário mensal em Canvas nativo, com faixas inclusivas, divisão entre semanas/meses, cores de situação, rolagem e detalhes ao passar o mouse. Comparecimentos aparecem em cinza, sem contabilizar afastamento. Nome, unidade/cargo histórico, tipo/motivo e período; não exibe CPF, CID ou observações clínicas.
 - Retornos previstos hoje e próximos sete dias, unindo afastamentos sobrepostos ou consecutivos, CATs pendentes e documentos sem anexo (todos os períodos). Retorno é previsão, não liberação médica; ausência de anexo não indica irregularidade.
 - Painel reaproveitado em memória, cabeçalhos fixos e sem indicador de espera em listas já atualizadas. Alterações auditadas, mudança de data e restauração invalidam o cache; botão Atualizar painel força consulta. Sem dependências nem migração de banco. Build Windows manual.
+
+## RC12 — Desempenho, sem novas funcionalidades
+
+- Importação dos módulos de tela sob demanda; rotinas de backup e diagnóstico não são importadas no login. Mantém o scrypt e todas as regras de segurança.
+- Rolagem nativa Tk/ttk na página e nos editores, sem os bindings globais por CTkScrollableFrame. Estrutura interna do editor criada apenas no primeiro uso. Cards do painel usam frames e rótulos nativos (bordas retas), preservando valores e layout.
+- Seletores só reconstroem menus nativos quando abertos e valores mudaram. Filtros leem opções uma vez por renderização. Busca CID filtra e limita resultados via SQLite (descrições normalizadas na gravação). Tabelas compartilhadas evitam redesenho idêntico.
+- Diagnóstico de tempos em logs/inicializacao.log: importações, janela, banco, login (sem tempo de digitação), estrutura do painel, painel exibido, navegação, construção de formulário e exibição do modal. Sem conteúdo de prontuários ou credenciais.
+- Para medir a abertura, execute `python main.py` separadamente de `python -m pytest -q --durations=15`. Não há build Windows nesta etapa, nem alterações no esquema ou dependências. Ganhos reais devem ser medidos em Linux e Windows; não há promessa de latência específica.

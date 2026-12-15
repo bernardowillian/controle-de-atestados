@@ -254,3 +254,19 @@ def test_calendar_draw_and_month_switch(window):
     assert any(r["id"]==a for r in panel.calendar.hits.values())
     panel.calendar.today()
     assert panel.calendar.month==date.today().replace(day=1)
+
+
+def test_native_scroll_and_lazy_editor(window):
+    from app.views.fast_scroll import FastScrollFrame
+    assert isinstance(window.content,FastScrollFrame)
+    window.navigate("Unidades")
+    view=window.draft_views["Unidades"]
+    assert view.form is None and view.editor._body is None
+    view.open_new()
+    assert isinstance(view.editor.body,FastScrollFrame)
+    assert view.form.winfo_toplevel()==view.editor
+    view.editor.hide()
+    window.navigate("Cargos")
+    assert window.draft_views["Cargos"].editor._body is None
+    window.navigate("Unidades")
+    assert view.editor.retained

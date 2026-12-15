@@ -1,3 +1,5 @@
+from time import perf_counter
+from app.services.startup_log import log_event
 """Interface do controle de atestados e consulta de histórico."""
 import sqlite3
 from datetime import date
@@ -65,6 +67,7 @@ class AtestadosView(ctk.CTkFrame):
     def ensure_form(self):
         if self.form is not None:
             return False
+        started=perf_counter()
         self.employees = list_employees(self.path)
         self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
@@ -147,6 +150,7 @@ class AtestadosView(ctk.CTkFrame):
         self.attachment_button.grid(row=12,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
         self.employee_trace = self.employee_query.trace_add("write", lambda *_: self.filter_employees())
         self.clear()
+        log_event(f'formulario_atestados | {round((perf_counter()-started)*1000)}ms',database=self.path)
         return True
 
     def destroy(self):
@@ -396,13 +400,14 @@ class AtestadosView(ctk.CTkFrame):
         self.render_rows()
 
     def render_rows(self):
+        matches=self.filters.matcher()
         q = search_key(self.search.get())
         children = self.table.get_children()
         if children:
             self.table.delete(*children)
         n = 0
         for r in self.rows:
-            if not self.filters.matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"],Tipo=TIPOS[r["tipo"]],Motivo=MOTIVOS[r["motivo"]],Situação=r["situacao"]):
+            if not matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"],Tipo=TIPOS[r["tipo"]],Motivo=MOTIVOS[r["motivo"]],Situação=r["situacao"]):
                 continue
             values = (r["nome"], format_cpf(r["cpf"]), r["unidade_historica"], r["cargo_historico"],
                       format_date(r["inicio"]), format_date(r["termino"]), r["dias"],

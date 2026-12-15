@@ -16,7 +16,7 @@ if (-not $iscc) { throw "Inno Setup 6 nao encontrado." }
 
 & $iscc "installer\GauchaControle.iss"
 if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar instalador." }
-$setup = Join-Path $PWD "dist\installer\GauchaControle-Setup-1.0.0-rc11-x64.exe"
+$setup = Join-Path $PWD "dist\installer\GauchaControle-Setup-1.0.0-rc12-x64.exe"
 if (-not (Test-Path $setup)) { throw "Instalador ausente." }
 
 # This integration test is intended for the disposable CI runner only.

@@ -1,3 +1,5 @@
+from time import perf_counter
+from app.services.startup_log import log_event
 """CID lookup and physician forms, usable both independently and in an atestado."""
 import sqlite3
 import webbrowser
@@ -292,15 +294,18 @@ class DoctorsView(ctk.CTkFrame):
         self.render_rows()
 
     def render_rows(self):
+        matches=self.filters.matcher()
         q=search_key(self.search.get())
         self.table.populate((r["id"],(r["nome"],f'#{r["id"]}',
-             catalog_status(r))) for r in self.rows if self.filters.matches(Situação=catalog_status(r)) and (not q or q in
+             catalog_status(r))) for r in self.rows if matches(Situação=catalog_status(r)) and (not q or q in
              search_key(doctor_label(r))))
 
     def ensure_form(self):
         if self.form is None:
+            started=perf_counter()
             self.form=DoctorForm(self.editor.body,self.path,self.saved,self.deleted)
             self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
+            log_event(f'formulario_medicos | {round((perf_counter()-started)*1000)}ms',database=self.path)
 
     def open_new(self):
         if self.editor.allow_replace():

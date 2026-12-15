@@ -1,3 +1,5 @@
+from time import perf_counter
+from app.services.startup_log import log_event
 """Telas de cadastro, edição, busca e inativação."""
 import sqlite3
 import customtkinter as ctk
@@ -54,6 +56,7 @@ class CadastroView(ctk.CTkFrame):
     def ensure_form(self):
         if self.form is not None:
             return False
+        started=perf_counter()
         self.form = ctk.CTkFrame(self.editor.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.form.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.form.grid_columnconfigure(1, weight=1)
@@ -76,6 +79,7 @@ class CadastroView(ctk.CTkFrame):
         self.delete_button=ctk.CTkButton(actions,text="Excluir cadastro",command=self.delete_selected,fg_color=C["danger"],state="disabled")
         self.delete_button.pack(side="left",padx=8)
         self.clear()
+        log_event(f'formulario_cadastros | {round((perf_counter()-started)*1000)}ms',database=self.path)
         return True
 
     def entry(self, label, row, column, required=False, cpf=False):
@@ -99,14 +103,15 @@ class CadastroView(ctk.CTkFrame):
         self.render_rows()
 
     def render_rows(self):
+        matches=self.filters.matcher()
         query = search_key(self.search.get())
         self.table.delete(*self.table.get_children())
         count = 0
         for row in self.rows:
             status = catalog_status(row)
-            if not self.filters.matches(Situação=status):
+            if not matches(Situação=status):
                 continue
-            if self.employee and not self.filters.matches(Unidade=row["unidade"],Cargo=row["cargo"]):
+            if self.employee and not matches(Unidade=row["unidade"],Cargo=row["cargo"]):
                 continue
             values = (row["nome"], format_cpf(row["cpf"]), row["unidade"]+(" (EXCLUIDO)" if row["unidade_excluida"] else ""), row["cargo"]+(" (EXCLUIDO)" if row["cargo_excluido"] else ""), status) if self.employee else (row["nome"], status)
             if query and query not in search_key(" ".join(str(v) for v in (*values, row.get("cpf",""), row.get("matricula") or ""))):

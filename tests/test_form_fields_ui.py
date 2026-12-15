@@ -74,3 +74,22 @@ def test_combobox_full_click_and_disabled(monkeypatch):
         assert len(opened)==4
     finally:
         root.destroy()
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux") and not os.environ.get("DISPLAY"),reason="Sem sessão gráfica")
+def test_menu_rebuilt_only_when_opened(monkeypatch):
+    root=ctk.CTk()
+    try:
+        field=FullClickComboBox(root,values=["A"],state="readonly")
+        field.pack()
+        root.update_idletasks()
+        field.configure(values=["B","C"])
+        assert field.cget("values")==["B","C"]
+        assert field._dropdown_menu.cget("values")==["A"]
+        monkeypatch.setattr(field._dropdown_menu,"open",lambda *_:None)
+        field._open_dropdown_menu()
+        assert field._dropdown_menu.cget("values")==["B","C"]
+        field._dropdown_callback("C")
+        assert field.get()=="C"
+    finally:
+        root.destroy()

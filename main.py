@@ -1,10 +1,13 @@
 import sys
 
 def main():
+    from time import perf_counter
+    started=perf_counter()
     from app.services.startup_log import log_event, log_path
     log_event("inicio_executavel")
     try:
         from app.views.main_window import MainWindow
+        log_event(f"importacoes_iniciais | {round((perf_counter()-started)*1000)}ms")
         app = MainWindow()
         if app.authenticated:
             app.mainloop()

@@ -45,9 +45,14 @@ class FilterBar(ctk.CTkFrame):
         v=self.fields[label].get()
         return "" if v==ALL else v
 
+    def matcher(self):
+        selected={k:search_key(self.value(k)) for k in self.fields}
+        def matches(**values):
+            return all(not selected[k] or search_key(str(v or ""))==selected[k] for k,v in values.items())
+        return matches
+
     def matches(self,**values):
-        return all(not self.value(k) or search_key(str(v or ""))==search_key(self.value(k))
-                   for k,v in values.items())
+        return self.matcher()(**values)
 
     def reset(self,notify=True):
         for field in self.fields.values():

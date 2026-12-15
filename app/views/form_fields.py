@@ -65,6 +65,7 @@ class FullClickComboBox(ctk.CTkComboBox):
     """
     def __init__(self,master,**kwargs):
         super().__init__(master,**kwargs)
+        self._menu_values=tuple(self.cget("values"))
         # The pinned CTk version exposes no public canvas binding API.
         # Remove both native tag click handlers so one click opens only once.
         for tag in ("right_parts","dropdown_arrow"):
@@ -81,9 +82,21 @@ class FullClickComboBox(ctk.CTkComboBox):
                               "arrow" if self.cget("state")=="disabled" else "xterm")
 
     def configure(self,require_redraw=False,**kwargs):
+        # CTk 5.2.2 eagerly rebuilds one native menu command per value.
+        # Search results may contain thousands of employees/records. Store the
+        # choices immediately, but construct the native menu only on opening.
+        if "values" in kwargs and hasattr(self,"_menu_values"):
+            self._values=list(kwargs.pop("values"))
         super().configure(require_redraw=require_redraw,**kwargs)
         if "state" in kwargs and hasattr(self,"_entry"):
             self._update_entry_cursor()
+
+    def _open_dropdown_menu(self):
+        values=tuple(self.cget("values"))
+        if values!=self._menu_values:
+            self._dropdown_menu.configure(values=list(values))
+            self._menu_values=values
+        super()._open_dropdown_menu()
 
     def _open_from_canvas(self,event=None):
         if self.cget("state")!="disabled" and self.cget("values"):

@@ -1,5 +1,6 @@
 """Login local e telas de segurança, auditoria e backup."""
 from datetime import datetime
+from time import perf_counter
 from pathlib import Path
 import customtkinter as ctk
 from tkinter import messagebox, filedialog, StringVar
@@ -7,13 +8,12 @@ from app.theme import COLORS as C, FONT
 from app.services.auth import account_exists, create_account, authenticate, change_password, change_username
 from app.services.session import actor
 from app.services.audit import event, recent
-from app.services.backups import create_backup, restore_backup, verify_backup
-from app.services.diagnostics import diagnose
 from app.services.startup_log import log_event
 from app.views.report_widgets import DataTable
 
 def login(root,path):
     """Show authentication in the actual main window, not a secondary dialog."""
+    started=perf_counter()
     first = not account_exists(path)
     root.title("Gaúcha | Primeiro acesso" if first else "Gaúcha | Acesso ao sistema")
     root.minsize(400,340)
@@ -47,6 +47,7 @@ def login(root,path):
     def submit(_=None):
         if done.get()!="pending":
             return
+        started=perf_counter()
         try:
             if not account_exists(path):
                 if confirmation is None or password.get()!=confirmation.get():
@@ -63,7 +64,7 @@ def login(root,path):
             finally:
                 actor.reset(token)
             result.append(name)
-            log_event("login_autorizado",database=path)
+            log_event(f"login_autorizado | {round((perf_counter()-started)*1000)}ms",database=path)
             done.set("accepted")
         except ValueError as exc:
             info.configure(text=str(exc))
@@ -87,7 +88,7 @@ def login(root,path):
     root.update_idletasks()
     root.lift()
     user.focus_set()
-    log_event("janela_login_exibida",database=path)
+    log_event(f"janela_login_exibida | {round((perf_counter()-started)*1000)}ms",database=path)
     try:
         if done.get()=="pending":
             root.wait_variable(done)
@@ -130,6 +131,7 @@ class SecurityView(ctk.CTkFrame):
 
     def diagnostics(self):
         try:
+            from app.services.diagnostics import diagnose
             info = diagnose(self.path)
             ok = info["integrity"] and info["foreign_keys"] and info["invalid_attachments"]==0
             self.diagnostic_label.configure(text=(
@@ -217,6 +219,7 @@ class BackupView(ctk.CTkFrame):
         if not dest:
             return
         try:
+            from app.services.backups import create_backup
             create_backup(self.path,dest,password)
         except ValueError as exc:
             messagebox.showwarning("Backup",str(exc),parent=self)
@@ -232,6 +235,7 @@ class BackupView(ctk.CTkFrame):
         if not source:
             return
         try:
+            from app.services.backups import verify_backup
             info = verify_backup(self.path,source,self.password.get())
         except ValueError as exc:
             messagebox.showwarning("Backup",str(exc),parent=self)
@@ -247,6 +251,7 @@ class BackupView(ctk.CTkFrame):
         if not source or not messagebox.askyesno("Restaurar backup","Substituir os dados atuais? O progresso dos formulários abertos será limpo. Uma cópia anterior será criada com a mesma proteção do backup escolhido.",parent=self):
             return
         try:
+            from app.services.backups import restore_backup
             previous = restore_backup(self.path,source,self.password.get())
         except ValueError as exc:
             messagebox.showwarning("Backup",str(exc),parent=self)

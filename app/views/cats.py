@@ -1,3 +1,5 @@
+from time import perf_counter
+from app.services.startup_log import log_event
 import sqlite3
 import customtkinter as ctk
 from tkinter import messagebox, Listbox, StringVar, ttk
@@ -41,6 +43,7 @@ class CatsView(ctk.CTkFrame):
     def ensure_form(self):
         if self.form is not None:
             return False
+        started=perf_counter()
         self.records=list_records(self.path)
         form = self.form = ctk.CTkFrame(self.editor.body,fg_color=C["surface"])
         form.grid(row=0,column=0,sticky="ew",pady=(0,10))
@@ -93,6 +96,7 @@ class CatsView(ctk.CTkFrame):
         self.attachment_button.grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(0,10))
         self.query_trace = self.query_var.trace_add("write",lambda *_:self.filter_records())
         self.clear()
+        log_event(f'formulario_cats | {round((perf_counter()-started)*1000)}ms',database=self.path)
         return True
 
     def destroy(self):
@@ -201,10 +205,11 @@ class CatsView(ctk.CTkFrame):
         self.render()
 
     def render(self):
+        matches=self.filters.matcher()
         q = search_key(self.search.get())
         rows=[]
         for r in self.rows:
-            if not self.filters.matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"],Tipo=TIPOS_CAT[r["tipo"]],Situação=STATUS_CAT[r["status"]]):
+            if not matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"],Tipo=TIPOS_CAT[r["tipo"]],Situação=STATUS_CAT[r["status"]]):
                 continue
             values = (r["nome"],f'#{r["atestado_id"]}',r["unidade_historica"],MOTIVOS[r["motivo"]],
                       TIPOS_CAT[r["tipo"]],STATUS_CAT[r["status"]],r["numero"] or "",
