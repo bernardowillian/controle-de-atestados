@@ -83,7 +83,7 @@ class ImagePreview(ctk.CTkToplevel):
 
     def set_zoom(self,zoom):
         self.fitted=False
-        self.zoom=max(min(0.05,self.zoom),min(zoom,4.0))
+        self.zoom=max(0.01,min(zoom,4.0))
         self.render()
 
     def change_zoom(self,factor):

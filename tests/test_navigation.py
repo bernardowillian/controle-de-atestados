@@ -270,3 +270,37 @@ def test_native_scroll_and_lazy_editor(window):
     assert window.draft_views["Cargos"].editor._body is None
     window.navigate("Unidades")
     assert view.editor.retained
+
+
+def test_attachment_image_viewer_returns_to_parent(window):
+    from datetime import date
+    from io import BytesIO
+    from PIL import Image
+    from app.services.cadastros import save_catalog,save_employee
+    from app.services.atestados import save_record
+    from app.services.anexos import add_attachment_bytes,attachment_data
+    from app.views.anexos import AttachmentsDialog
+    from app.views.image_preview import ImagePreview
+    p=window.path
+    u=save_catalog(p,"unidades","Unidade")
+    c=save_catalog(p,"cargos","Cargo")
+    person=save_employee(p,"Pessoa ficticia","00000000191",u,c)
+    day=date(2025,1,2)
+    record=save_record(p,person,day,day,"medico","doenca_comum")
+    with BytesIO() as stream:
+        Image.new("RGB",(120,80),"green").save(stream,format="PNG")
+        data=stream.getvalue()
+    key=add_attachment_bytes(p,record,"imagem.png",data)
+    dialog=AttachmentsDialog(window,p,record)
+    try:
+        dialog.table.tree.selection_set(str(key))
+        dialog.preview()
+        viewer=next(w for w in dialog.winfo_children() if isinstance(w,ImagePreview))
+        assert viewer.grab_current()==viewer
+        viewer.set_zoom(1)
+        assert viewer.photo.width()==120
+        viewer.close()
+        assert dialog.grab_current()==dialog
+        assert attachment_data(p,record,key)[1]==data
+    finally:
+        dialog.destroy()

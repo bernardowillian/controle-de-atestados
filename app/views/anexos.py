@@ -31,14 +31,14 @@ class AttachmentsDialog(ctk.CTkToplevel):
         self.table.grid(row=2,column=0,sticky="nsew",padx=16)
         buttons = NativeFrame(self,fg_color="transparent")
         buttons.grid(row=3,column=0,sticky="ew",padx=16,pady=12)
-        for label,command,color in (
+        for index,(label,command,color) in enumerate((
             ("Visualizar",self.preview,C["primary"]),
             ("Adicionar arquivos",self.add,C["primary"]),
             ("Colar imagem (Ctrl+V)",self.paste,C["primary"]),
             ("Salvar no PC",self.copy,C["primary"]),
             ("Remover",self.remove,C["danger"]),
-            ("Concluir",self.destroy,C["primary"])):
-            NativeButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).pack(side="left",padx=(0,6))
+            ("Concluir",self.destroy,C["primary"]))):
+            NativeButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).grid(row=index//3,column=index%3,sticky="w",padx=(0,6),pady=3)
         self.table.tree.bind("<Double-1>",self.double_click)
         self.table.tree.bind("<Return>",lambda _:self.preview())
         self.bind("<Control-v>",self.paste,add="+")

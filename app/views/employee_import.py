@@ -25,7 +25,7 @@ class EmployeeImportDialog(ctk.CTkToplevel):
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(5,weight=1)
         Label(self,text="Importar funcionários de planilha",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,4))
-        Label(self,text="XLS ou XLSX • Nome e CPF obrigatórios. Unidade, Cargo e Matrícula opcionais. Nenhum cadastro existente será alterado ou excluído.",wraplength=700,justify="left").grid(row=1,column=0,sticky="w",padx=16)
+        Label(self,text="XLS ou XLSX • Nome e CPF obrigatórios. Unidade, Cargo e Matrícula opcionais. Arquivos de várias unidades precisam da coluna Unidade. Nenhum cadastro existente será alterado ou excluído.",wraplength=700,justify="left").grid(row=1,column=0,sticky="w",padx=16)
         source=Frame(self)
         source.grid(row=2,column=0,sticky="ew",padx=16,pady=8)
         Button(source,text="Escolher planilha",command=self.choose,fg_color=C["primary"]).pack(side="left")

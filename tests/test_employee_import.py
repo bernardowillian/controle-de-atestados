@@ -78,3 +78,20 @@ def test_stale_preview_not_applied(existing):
     save_employee(path,"Outra","00000000272",u,c)
     with pytest.raises(ValueError,match="prévia"):
         apply_import(path,rows,plan,"U",True)
+
+
+def test_legacy_xls_layout(tmp_path,existing):
+    import xlwt
+    path,*_=existing
+    book=xlwt.Workbook()
+    sheet=book.add_sheet("Exportacao")
+    for i,row in enumerate([["Cód Emp","Nome","CPF"],["999","Pessoa nova","00000000272"]]):
+        for j,value in enumerate(row):
+            sheet.write(i,j,value)
+    file=tmp_path/"ficticio.xls"
+    book.save(str(file))
+    rows=read_employees(file)
+    assert len(rows.rows)==1 and not rows.has_unit
+    plan=preview_import(path,rows,"UNIDADE B",True)
+    assert import_counts(plan)=={"new":1}
+    assert apply_import(path,rows,plan,"UNIDADE B",True)==1
