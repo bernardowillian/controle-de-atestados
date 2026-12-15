@@ -10,7 +10,6 @@ from app.database.connection import connect, next_record_id
 from app.services.audit import event
 
 MAX_FILE = 10 * 1024 * 1024
-MAX_TOTAL = 60 * 1024 * 1024
 EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
 
 def _signature(data, suffix):
@@ -61,10 +60,6 @@ def add_attachment_bytes(path,record_id,name,data,*,owner="atestado"):
             raise ValueError("Salve o registro antes de anexar documentos.")
         if db.execute(f"SELECT 1 FROM {table} WHERE {column}=? AND sha256=?",(record_id,digest)).fetchone():
             raise ValueError("Este arquivo já está anexado ao registro.")
-        total=db.execute("""SELECT (SELECT COALESCE(SUM(length(conteudo)),0) FROM anexos)
-            +(SELECT COALESCE(SUM(length(conteudo)),0) FROM cat_anexos)""").fetchone()[0]
-        if total+len(data)>MAX_TOTAL:
-            raise ValueError("Limite de 60 MiB de anexos desta versão atingido.")
         return db.execute(f"""INSERT INTO {table}(id,{column},caminho_relativo,nome_original,conteudo,sha256,criado_em)
             VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP)""",(next_record_id(db,table),record_id,"interno/"+uuid.uuid4().hex,name,data,digest)).lastrowid
 

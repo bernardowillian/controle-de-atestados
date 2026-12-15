@@ -99,7 +99,8 @@ def test_six_character_backup(path,tmp_path):
     with pytest.raises(ValueError):
         restore_backup(path,dest,"Ab12xz")
     previous=restore_backup(path,dest,"Ab12xy")
-    assert previous.read_bytes().startswith(b"SSTBACKUP1\n")
+    from app.services.backups import STREAM_MAGIC
+    assert previous.read_bytes().startswith(STREAM_MAGIC)
 
 def test_unprotected_backup(path,tmp_path):
     from app.services.backups import PLAIN_MAGIC

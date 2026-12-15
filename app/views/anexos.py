@@ -25,7 +25,7 @@ class AttachmentsDialog(ctk.CTkToplevel):
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(2,weight=1)
         NativeLabel(self,text=f"Anexos {label} #{record_id}",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(14,4))
-        NativeLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • 60 MiB no total do banco.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem.\nOs arquivos ficam no banco local, sem criptografia própria." + ("" if is_production() else "\nSomente dados fictícios."),
+        NativeLabel(self,text="PDF, JPG, JPEG ou PNG • até 10 MiB por arquivo • sem limite total imposto pelo sistema.\nCopie uma imagem e pressione Ctrl+V ou clique em Colar imagem.\nOs arquivos ficam no banco local, sem criptografia própria." + ("" if is_production() else "\nSomente dados fictícios."),
                      justify="left",wraplength=690,text_color=C["muted"]).grid(row=1,column=0,sticky="w",padx=16,pady=(0,8))
         self.table = DataTable(self,["Arquivo","Tamanho","Incluído (UTC)"],[340,100,160],height=9)
         self.table.grid(row=2,column=0,sticky="nsew",padx=16)

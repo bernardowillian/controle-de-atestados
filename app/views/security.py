@@ -194,7 +194,7 @@ class BackupView(NativeFrame):
         self.on_restored = None
         self.grid_columnconfigure(0,weight=1)
         NativeLabel(self,text="Backup de dados",font=(FONT,18,"bold")).pack(anchor="w",padx=16,pady=(16,6))
-        NativeLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui todos os cadastros, atestados, CATs, CIDs, auditoria e anexos. A conta de acesso não é incluída. Prefira senha e guarde a cópia fora deste computador.",
+        NativeLabel(self,text="A senha é opcional (mín. 6 caracteres se preenchida). Deixe os dois campos em branco para criar sem senha. Sem senha, o arquivo não é criptografado. Inclui todos os cadastros, atestados, CATs, CIDs, auditoria e anexos. A conta de acesso não é incluída. Prefira senha e guarde a cópia fora deste computador. Backups grandes podem levar mais tempo e precisam de espaço temporário no disco.",
                      wraplength=610,justify="left").pack(anchor="w",padx=16,pady=6)
         self.password = ctk.CTkEntry(self,placeholder_text="Senha do backup (opcional)",show="*",width=340,height=35)
         self.password.pack(anchor="w",padx=16,pady=5)
@@ -227,7 +227,7 @@ class BackupView(NativeFrame):
             messagebox.showwarning("Backup",str(exc),parent=self)
             return
         except Exception:
-            messagebox.showerror("Backup","Falha na criação da cópia.",parent=self)
+            messagebox.showerror("Backup","Falha na criação da cópia. Confira o espaço livre nos discos e as permissões.",parent=self)
             return
         self.clear()
         messagebox.showinfo("Backup","Cópia criada. Guarde em local autorizado fora deste computador.",parent=self)
@@ -243,7 +243,7 @@ class BackupView(NativeFrame):
             messagebox.showwarning("Backup",str(exc),parent=self)
             return
         except Exception:
-            messagebox.showerror("Backup","Falha na verificação do arquivo.",parent=self)
+            messagebox.showerror("Backup","Falha na verificação do arquivo. Confira o espaço livre no disco e as permissões.",parent=self)
             return
         self.clear()
         messagebox.showinfo("Backup",f'Backup compatível e íntegro. Anexos: {info["attachments"]}. Nenhum registro foi restaurado.',parent=self)
@@ -259,7 +259,7 @@ class BackupView(NativeFrame):
             messagebox.showwarning("Backup",str(exc),parent=self)
             return
         except Exception:
-            messagebox.showerror("Backup","Não foi possível restaurar. Verifique a integridade e as permissões.",parent=self)
+            messagebox.showerror("Backup","Não foi possível restaurar. Verifique a integridade, o espaço livre no disco e as permissões.",parent=self)
             return
         if self.on_restored:
             self.on_restored()

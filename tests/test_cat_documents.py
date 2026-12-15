@@ -76,14 +76,12 @@ def test_cat_notes_and_attachments(sample,tmp_path):
     assert attachment_data(p,cat,cat_key,owner="cat")[1]==data
     assert any(r["entidade"]=="cat_anexos" and r["acao"]=="anexo_copia" for r in recent(p))
 
-def test_shared_attachment_limit(sample,monkeypatch):
-    from app.services import anexos
+def test_no_shared_attachment_limit(sample):
     p,a,cat=sample
     data=image_to_png(Image.new("RGB",(10,10)))
     add_attachment_bytes(p,a,"a.png",data)
-    monkeypatch.setattr(anexos,"MAX_TOTAL",len(data)*2-1)
-    with pytest.raises(ValueError,match="Limite"):
-        add_attachment_bytes(p,cat,"b.png",data,owner="cat")
+    add_attachment_bytes(p,cat,"b.png",data,owner="cat")
+    assert diagnose(p)["attachments"]==2
 
 def test_migrate_v6_backup(sample,tmp_path):
     p,a,cat=sample
