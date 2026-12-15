@@ -35,7 +35,7 @@ def test_refuse_symlink(tmp_path):
 
 def test_diagnostics(path):
     info=diagnose(path)
-    assert info["version"]==7
+    assert info["version"]==8
     assert info["integrity"] and info["foreign_keys"]
     assert info["invalid_attachments"]==0
     assert info["database_bytes"]>0
@@ -47,7 +47,7 @@ def test_verify_backup_without_restoring(path,tmp_path,password):
     create_backup(path,dest,password)
     save_catalog(path,"unidades","Posterior")
     info=verify_backup(path,dest,password)
-    assert info["version"]==7
+    assert info["version"]==8
     with connect(path) as db:
         assert db.execute("SELECT count(*) FROM unidades").fetchone()[0]==2
     if password:

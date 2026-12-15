@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc8 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc9 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -210,10 +210,19 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 
 ## Experimento de interface — rc8-modal1
 
-Branch isolada `experimento/layout-modais`, derivada da RC8. A branch main permanece sem alterações. Nenhuma alteração de banco, dependências ou workflow de compilação.
+Branch isolada `experimento/layout-modais`, derivada da RC8. O experimento foi aprovado e incorporado à main na RC9. Nenhuma alteração de banco, dependências ou workflow de compilação.
 
 - Funcionários, unidades, cargos, médicos, atestados e CAT: listas e filtros como tela principal. Novo cadastro e Editar selecionado abrem um modal com rolagem; duplo clique ou Enter sobre a linha também abre a edição. Selecionar uma linha com clique simples não altera o formulário.
 - Voltar à lista (ou fechar pelo X) mantém o formulário em memória; Retomar formulário reabre o progresso. Abrir outro registro pede confirmação se existir formulário retido. Continuar após salvar mantém a edição; Limpar progresso fecha o formulário e retorna à lista.
 - Atestados: retirados somente os filtros de unidade/cargo do seletor de funcionários no formulário. Histórico continua com filtros. Busca de funcionário e seleção permanecem.
 - Modais internos de CID, médico, anexos e confirmação utilizam o editor como pai; o foco modal retorna ao formulário ao fechá-los.
 - Testar com dados fictícios. Usar o mesmo banco de desenvolvimento é possível porque o esquema continua 7, mas alterações nos registros são compartilhadas entre branches; faça backup antes de experimentar.
+
+
+## RC9 — Interface aprovada e exclusões
+
+- Layout de listas e modais aprovado, integrado à main.
+- CAT: sem filtros de unidade/cargo dentro do modal; todos os atestados podem ser vinculados, independentemente do motivo. A escolha cabe à operadora responsável; não implica enquadramento legal automático nem transmissão oficial. Filtros da lista mantidos.
+- Médicos, unidades e cargos: exclusão física sem vínculos; com vínculos, situação Excluído, sem novos vínculos ou edição do cadastro excluído. Identificação histórica preservada. Unidades/cargos usam vínculos atuais e correspondência normalizada do nome histórico (o esquema anterior não guardava IDs históricos desses catálogos). Nomes de unidades/cargos excluídos mas retidos continuam reservados pela unicidade.
+- Funcionário: confirmação com contagem de atestados, CATs e anexos; exclusão definitiva em uma transação, inclusive CATs emitidas e vínculos de CID. Catálogos compartilhados, auditoria, backups anteriores e cópias exportadas não são apagados. A empresa deve aprovar a retenção de documentos antes da exclusão real.
+- Migração de esquema 7 para 8, compatibilidade de restauração de backups anteriores. Backup antes de atualizar. Nenhuma dependência nova. Build Windows somente manual.

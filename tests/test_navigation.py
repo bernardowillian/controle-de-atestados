@@ -171,3 +171,11 @@ def test_modal_destroy_on_restore(window):
     editor=view.editor
     window.discard_drafts()
     assert not editor.winfo_exists()
+
+
+def test_cat_modal_without_record_filters(window):
+    window.navigate("Controle de CAT")
+    view=window.draft_views["Controle de CAT"]
+    assert not hasattr(view,"record_filters")
+    assert "Unidade" in view.filters.fields and "Cargo" in view.filters.fields
+    assert view.query.winfo_manager()=="grid"

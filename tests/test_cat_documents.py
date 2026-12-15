@@ -66,7 +66,7 @@ def test_cat_notes_and_attachments(sample,tmp_path):
     assert diagnose(p)["attachments"]==2
     dest=tmp_path/"copia.sstbackup"
     create_backup(p,dest,"Ab12xy")
-    assert verify_backup(p,dest,"Ab12xy")=={"version":7,"attachments":2}
+    assert verify_backup(p,dest,"Ab12xy")=={"version":8,"attachments":2}
     remove_attachment(p,cat,cat_key,owner="cat")
     assert attachment_data(p,a,at_key)[1]==data
     save_cat(p,a,"inicial","pendente",cat_id=cat,notes="")
@@ -88,6 +88,8 @@ def test_shared_attachment_limit(sample,monkeypatch):
 def test_migrate_v6_backup(sample,tmp_path):
     p,a,cat=sample
     with connect(p) as db:
+        for table in ("unidades","cargos","medicos"):
+            db.execute(f"ALTER TABLE {table} DROP COLUMN excluido")
         db.execute("DROP TABLE cat_anexos")
         db.execute("ALTER TABLE cats DROP COLUMN observacoes")
         db.execute("PRAGMA user_version=6")

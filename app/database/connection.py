@@ -174,6 +174,20 @@ def migrate_cat_documents(db):
             VALUES (audit_actor(),'{action}','cat_anexos',{ref}.id); END;""")
     db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=7;\nCOMMIT;")
 
+def migrate_deleted_catalogs(db):
+    """Schema 7 -> 8: distinguish deletion from ordinary inactivation."""
+    statements = [f"ALTER TABLE {table} ADD COLUMN excluido INTEGER NOT NULL DEFAULT 0 CHECK(excluido IN (0,1) AND (excluido=0 OR ativo=0));"
+                  for table in ("unidades","cargos","medicos")]
+    db.executescript("BEGIN IMMEDIATE;\n"+"\n".join(statements)+"\nPRAGMA user_version=8;\nCOMMIT;")
+
+def next_record_id(db,table):
+    if table not in ("unidades","cargos","medicos","funcionarios","atestados","cats","anexos","cat_anexos"):
+        raise ValueError("Tabela inválida.")
+    return db.execute(f"""SELECT max(
+        (SELECT COALESCE(max(id),0) FROM {table}),
+        (SELECT COALESCE(max(registro_id),0) FROM auditoria WHERE entidade=?)
+    )+1""",(table,)).fetchone()[0]
+
 def initialize(path: Path):
     with connect(path) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -214,5 +228,8 @@ def initialize(path: Path):
             version = 6
         if version == 6:
             migrate_cat_documents(db)
-        elif version != 7:
+            version = 7
+        if version == 7:
+            migrate_deleted_catalogs(db)
+        elif version != 8:
             raise RuntimeError("Versão de banco incompatível com este aplicativo.")

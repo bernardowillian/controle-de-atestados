@@ -19,8 +19,7 @@ def sample(tmp_path):
 
 def test_cat_validation_and_edit(sample):
     p,a,b = sample
-    with pytest.raises(ValueError):
-        save_cat(p,b,"inicial","pendente")
+    assert save_cat(p,b,"inicial","pendente")
     with pytest.raises(ValueError):
         save_cat(p,a,"inicial","emitida")
     k = save_cat(p,a,"inicial","pendente")
@@ -74,9 +73,11 @@ def test_live_cat_search(sample):
     from app.services.cats import matching_cat_records, cat_record_label
     p,a,b = sample
     records = list_records(p)
-    for query in ("", "pessoa FICTICIA", "000.000.001-91", "00000000191",
-                  f"#{a}", str(a), "unidade TESTE", "acidente de trabalho tipico"):
+    for query in ("", "pessoa FICTICIA", "000.000.001-91", "00000000191", "unidade TESTE"):
+        assert {r["id"] for r in matching_cat_records(records,query)} == {a,b}
+    for query in (f"#{a}", "acidente de trabalho tipico"):
         assert [r["id"] for r in matching_cat_records(records,query)] == [a]
-    assert matching_cat_records(records,"doença comum") == []
+    assert a in {r["id"] for r in matching_cat_records(records,str(a))}
+    assert [r["id"] for r in matching_cat_records(records,"doença comum")] == [b]
     assert matching_cat_records(records,"inexistente") == []
-    assert cat_record_label(matching_cat_records(records,"")[0]).startswith(f"#{a} |")
+    assert cat_record_label(matching_cat_records(records,f"#{a}")[0]).startswith(f"#{a} |")

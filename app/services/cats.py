@@ -2,7 +2,7 @@
 from datetime import date
 import re
 import unicodedata
-from app.database.connection import connect
+from app.database.connection import connect, next_record_id
 from app.services.text_rules import normalize_text
 from app.services.atestados import format_date, MOTIVOS
 from app.services.cadastros import format_cpf
@@ -19,9 +19,11 @@ def matching_cat_records(records, query):
         return "".join(c for c in unicodedata.normalize("NFKD",value.casefold())
                        if not unicodedata.combining(c))
     q = " ".join(normalized(query).split())
-    eligible = [r for r in records if r["motivo"] in MOTIVOS_CAT]
+    eligible = list(records)
     if not q:
         return eligible
+    if re.fullmatch(r"#[0-9]+",q):
+        return [r for r in eligible if str(r["id"])==q[1:]]
     if re.fullmatch(r"[0-9.\-\s]+",q):
         digits = re.sub(r"[^0-9]","",q)
         if not digits:
@@ -57,8 +59,8 @@ def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=Non
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
         record = db.execute("SELECT motivo FROM atestados WHERE id=?", (atestado_id,)).fetchone()
-        if not record or record["motivo"] not in MOTIVOS_CAT:
-            raise ValueError("Vincule um atestado com motivo relacionado ao trabalho.")
+        if not record:
+            raise ValueError("Vincule um atestado existente.")
         if number and any(normalize_text(r["numero"]) == number for r in db.execute(
                 "SELECT numero FROM cats WHERE numero IS NOT NULL AND id != ?",(cat_id or 0,))):
             raise ValueError("Número de CAT já cadastrado.")
@@ -67,8 +69,8 @@ def save_cat(path, atestado_id, kind, status, number="", issued=None, cat_id=Non
             raise ValueError("Já existe uma CAT pendente deste tipo para o atestado.")
         values = (kind, status, number or None, issued.isoformat() if issued else None)
         if cat_id is None:
-            return db.execute("""INSERT INTO cats(atestado_id,tipo,status,numero,data_emissao,observacoes)
-                VALUES (?,?,?,?,?,?)""", (atestado_id,*values,normalize_text(notes or "") or None)).lastrowid
+            return db.execute("""INSERT INTO cats(id,atestado_id,tipo,status,numero,data_emissao,observacoes)
+                VALUES (?,?,?,?,?,?,?)""", (next_record_id(db,"cats"),atestado_id,*values,normalize_text(notes or "") or None)).lastrowid
         old = db.execute("SELECT atestado_id FROM cats WHERE id=?", (cat_id,)).fetchone()
         if not old or old["atestado_id"] != atestado_id:
             raise ValueError("Não é possível alterar o vínculo de uma CAT existente.")

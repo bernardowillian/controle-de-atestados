@@ -5,7 +5,8 @@ from tkinter import StringVar, messagebox, filedialog
 import customtkinter as ctk
 from app.theme import COLORS as C, FONT
 from app.services.cid import SOURCE_URL, ALTERNATIVE_URL, catalog_count, import_catalog, search_cid, save_manual_cid
-from app.services.medicos import HomonymError, list_doctors, save_doctor, doctor_label
+from app.services.medicos import HomonymError, list_doctors, save_doctor, doctor_label, delete_doctor
+from app.services.cadastros import catalog_status
 from app.services.text_rules import search_key
 from app.views.form_fields import field_label, required_hint, FullClickComboBox
 from app.views.report_widgets import DataTable
@@ -178,9 +179,10 @@ def choose_cid(master,path,initial=()):
     return result[0] if result else None
 
 class DoctorForm(ctk.CTkFrame):
-    def __init__(self,master,path,on_saved=None):
+    def __init__(self,master,path,on_saved=None,on_deleted=None):
         super().__init__(master,fg_color=C["surface"])
         self.path,self.on_saved=path,on_saved
+        self.on_deleted=on_deleted
         self.selected=None
         self.grid_columnconfigure(1,weight=1)
         required_hint(self).grid(row=0,column=0,columnspan=2,sticky="w",padx=12,pady=6)
@@ -193,18 +195,36 @@ class DoctorForm(ctk.CTkFrame):
         actions.grid(row=3,column=0,columnspan=2,sticky="w",padx=12,pady=8)
         ctk.CTkButton(actions,text="Salvar médico",command=self.save,fg_color=C["primary"]).pack(side="left",padx=(0,6))
         ctk.CTkButton(actions,text="Novo / limpar",command=self.clear,fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        self.delete_button=ctk.CTkButton(actions,text="Excluir médico",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        if on_deleted is not None:
+            self.delete_button.pack(side="left",padx=6)
         self.clear()
 
     def clear(self):
         self.selected=None
+        self.delete_button.configure(state="disabled")
         self.name.delete(0,"end")
         self.active.select()
 
     def load(self,row):
         self.selected=row["id"]
+        self.delete_button.configure(state="disabled" if row.get("excluido") else "normal")
         self.name.delete(0,"end")
         self.name.insert(0,row["nome"])
         self.active.select() if row["ativo"] else self.active.deselect()
+
+    def delete_selected(self):
+        if self.selected is None or self.on_deleted is None:
+            return
+        if not messagebox.askyesno("Excluir médico","Excluir este médico? Se houver atestados vinculados, ele ficará marcado como Excluído e o histórico será preservado.",parent=self,default="no"):
+            return
+        try:
+            result=delete_doctor(self.path,self.selected)
+        except (ValueError,sqlite3.Error) as exc:
+            messagebox.showwarning("Médicos",str(exc),parent=self)
+            return
+        self.clear()
+        self.on_deleted(result)
 
     def choose_homonym(self,rows):
         win=modal(self,"Gaúcha | Nome já cadastrado",520,300)
@@ -252,7 +272,7 @@ class DoctorsView(ctk.CTkFrame):
         self.path=path
         self.grid_columnconfigure(0,weight=1)
         self.editor=EditorModal(self,"Médicos",720,420)
-        self.form=DoctorForm(self.editor.body,path,self.saved)
+        self.form=DoctorForm(self.editor.body,path,self.saved,self.deleted)
         self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
         search_panel=ctk.CTkFrame(self,fg_color="transparent")
         search_panel.grid(row=1,column=0,sticky="ew",pady=4)
@@ -260,7 +280,7 @@ class DoctorsView(ctk.CTkFrame):
         self.search=ctk.CTkEntry(search_panel,placeholder_text="Buscar nome do médico ou identificador")
         self.search.grid(row=0,column=0,sticky="ew")
         self.filters=FilterBar(search_panel,["Situação"],self.refresh)
-        self.filters.options("Situação",["Ativo","Inativo"])
+        self.filters.options("Situação",["Ativo","Inativo","Excluído"])
         self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>",lambda _:self.refresh())
         self.table=DataTable(self,["Nome","Identificador","Situação"],[360,110,100],height=16)
@@ -272,7 +292,7 @@ class DoctorsView(ctk.CTkFrame):
         q=search_key(self.search.get())
         self.rows=list_doctors(self.path)
         self.table.populate((r["id"],(r["nome"],f'#{r["id"]}',
-             "Ativo" if r["ativo"] else "Inativo")) for r in self.rows if self.filters.matches(Situação="Ativo" if r["ativo"] else "Inativo") and (not q or q in
+             catalog_status(r))) for r in self.rows if self.filters.matches(Situação=catalog_status(r)) and (not q or q in
              search_key(doctor_label(r))))
 
     def open_new(self):
@@ -284,9 +304,17 @@ class DoctorsView(ctk.CTkFrame):
         keys=self.table.tree.selection()
         if keys:
             row=next((r for r in self.rows if str(r["id"])==keys[0]),None)
+            if row and row.get("excluido"):
+                messagebox.showinfo("Médicos","Médico excluído, mantido para preservar o histórico.",parent=self)
+                return
             if row and self.editor.allow_replace():
                 self.form.load(row)
                 self.editor.open()
+
+    def deleted(self,result):
+        self.refresh()
+        self.editor.hide(keep=False)
+        messagebox.showinfo("Médicos","Médico marcado como Excluído; histórico preservado." if result=="retained" else "Médico excluído.",parent=self)
 
     def saved(self,row):
         self.refresh()

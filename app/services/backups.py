@@ -11,7 +11,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 from app.services.session import actor
 from app.services.audit import event
-from app.database.connection import connect, migrate_attachments, migrate_medical, migrate_simple_medical, migrate_cat_documents
+from app.database.connection import connect, migrate_attachments, migrate_medical, migrate_simple_medical, migrate_cat_documents, migrate_deleted_catalogs
 from app.services.storage import private_directory
 
 MAGIC = b"SSTBACKUP1\n"
@@ -120,7 +120,10 @@ def _validated_backup(path,source,password=""):
             version=6
         if version==6:
             migrate_cat_documents(incoming)
-        elif version!=7:
+            version=7
+        if version==7:
+            migrate_deleted_catalogs(incoming)
+        elif version!=8:
             raise ValueError("Versão do backup incompatível.")
         with connect(path) as live:
             if _schema(incoming)!=_schema(live):

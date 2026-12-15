@@ -24,7 +24,7 @@ def test_catalog(path):
     with pytest.raises(ValueError):
         save_catalog(path, "unidades", "unidade TESTE")
     save_catalog(path, "unidades", "Unidade renomeada", False, uid)
-    assert list_catalog(path, "unidades") == [{"id": uid, "nome": "UNIDADE RENOMEADA", "ativo": 0}]
+    assert list_catalog(path, "unidades") == [{"id": uid, "nome": "UNIDADE RENOMEADA", "ativo": 0, "excluido": 0}]
 
 def test_employee_and_history(path):
     u = save_catalog(path, "unidades", "Unidade fictícia")

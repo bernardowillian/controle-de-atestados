@@ -74,6 +74,8 @@ def test_legacy_v3_backup(sample,tmp_path):
     path,a,b = sample
     # Reconstruct the pre-v4 schema, removing v5 and v4 additions.
     with connect(path) as db:
+        for table in ("unidades","cargos","medicos"):
+            db.execute(f"ALTER TABLE {table} DROP COLUMN excluido")
         db.execute("DROP TABLE cat_anexos")
         db.execute("ALTER TABLE cats DROP COLUMN observacoes")
         db.execute("DROP TABLE atestado_cids")
@@ -90,5 +92,5 @@ def test_legacy_v3_backup(sample,tmp_path):
     initialize(path)
     restore_backup(path,dest)
     with connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0]==7
+        assert db.execute("PRAGMA user_version").fetchone()[0]==8
         assert db.execute("SELECT count(*) FROM atestados").fetchone()[0]==2

@@ -3,7 +3,7 @@ import sqlite3
 import customtkinter as ctk
 from tkinter import ttk, messagebox
 from app.services.cadastros import (list_catalog, save_catalog, list_employees,
-                                    save_employee, format_cpf)
+                                    save_employee, format_cpf, catalog_status, delete_catalog, delete_employee, employee_dependencies)
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
 from app.views.form_fields import CPFEntry, field_label, required_hint, FullClickComboBox
@@ -47,6 +47,8 @@ class CadastroView(ctk.CTkFrame):
         actions.grid(row=5, column=0, columnspan=4, sticky="w", padx=14, pady=(6, 14))
         ctk.CTkButton(actions, text="Salvar", command=self.save, fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=(0,8))
         ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
+        self.delete_button=ctk.CTkButton(actions,text="Excluir cadastro",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        self.delete_button.pack(side="left",padx=8)
         self.status = ctk.CTkLabel(self, text="", text_color=C["muted"], wraplength=600, justify="left")
         self.status.grid(row=2, column=0, sticky="w")
         area = ctk.CTkFrame(self, fg_color=C["surface"])
@@ -84,7 +86,7 @@ class CadastroView(ctk.CTkFrame):
 
     def refresh(self):
         self.rows = list_employees(self.path) if self.employee else list_catalog(self.path, self.kind)
-        self.filters.options("Situação",["Ativo","Inativo"])
+        self.filters.options("Situação",["Ativo","Inativo"] if self.employee else ["Ativo","Inativo","Excluído"])
         if self.employee:
             self.filters.options("Unidade",catalog_options(self.path,"unidades",self.rows,"unidade"))
             self.filters.options("Cargo",catalog_options(self.path,"cargos",self.rows,"cargo"))
@@ -95,12 +97,12 @@ class CadastroView(ctk.CTkFrame):
         self.table.delete(*self.table.get_children())
         count = 0
         for row in self.rows:
-            status = "Ativo" if row["ativo"] else "Inativo"
+            status = catalog_status(row)
             if not self.filters.matches(Situação=status):
                 continue
             if self.employee and not self.filters.matches(Unidade=row["unidade"],Cargo=row["cargo"]):
                 continue
-            values = (row["nome"], format_cpf(row["cpf"]), row["unidade"], row["cargo"], status) if self.employee else (row["nome"], status)
+            values = (row["nome"], format_cpf(row["cpf"]), row["unidade"]+(" (EXCLUIDO)" if row["unidade_excluida"] else ""), row["cargo"]+(" (EXCLUIDO)" if row["cargo_excluido"] else ""), status) if self.employee else (row["nome"], status)
             if query and query not in search_key(" ".join(str(v) for v in (*values, row.get("cpf",""), row.get("matricula") or ""))):
                 continue
             self.table.insert("", "end", iid=str(row["id"]), values=values)
@@ -111,8 +113,8 @@ class CadastroView(ctk.CTkFrame):
         self.maps = {}
         for field, table, fk in ((self.unit, "unidades", "unidade_id"), (self.role, "cargos", "cargo_id")):
             current = selected[fk] if selected else None
-            options = {f'{r["nome"]} [#{r["id"]}]' + (" (inativo)" if not r["ativo"] else ""): r["id"]
-                       for r in list_catalog(self.path, table) if r["ativo"] or r["id"] == current}
+            options = {f'{r["nome"]} [#{r["id"]}]' + (" (EXCLUIDO)" if r["excluido"] else " (inativo)" if not r["ativo"] else ""): r["id"]
+                       for r in list_catalog(self.path, table) if r["ativo"] or (self.selected is not None and r["id"] == current)}
             self.maps[fk] = options
             field.configure(values=list(options) or [""])
             field.set(next((label for label, key in options.items() if key == current), ""))
@@ -127,6 +129,7 @@ class CadastroView(ctk.CTkFrame):
         for item in self.table.selection():
             self.table.selection_remove(item)
         self.heading.configure(text="Novo cadastro")
+        self.delete_button.configure(state="disabled")
         self.set_entry(self.name, "")
         self.active.select()
         if self.employee:
@@ -147,6 +150,9 @@ class CadastroView(ctk.CTkFrame):
         row = next((r for r in self.rows if str(r["id"]) == selection[0]), None)
         if row is None:
             return
+        if row.get("excluido"):
+            messagebox.showinfo("Cadastro","Este cadastro está excluído e foi mantido apenas para preservar o histórico.",parent=self)
+            return
         if self.editor.allow_replace():
             self.load_record(row)
             self.editor.open()
@@ -154,12 +160,42 @@ class CadastroView(ctk.CTkFrame):
     def load_record(self,row):
         self.selected = row["id"]
         self.heading.configure(text="Editar cadastro")
+        self.delete_button.configure(state="normal")
         self.set_entry(self.name, row["nome"])
         self.active.select() if row["ativo"] else self.active.deselect()
         if self.employee:
             self.set_entry(self.cpf, format_cpf(row["cpf"]))
             self.set_entry(self.registration, row["matricula"])
             self.fill_choices(row)
+
+    def delete_selected(self):
+        if self.selected is None:
+            return
+        key=self.selected
+        try:
+            if self.employee:
+                counts=employee_dependencies(self.path,key)
+                warning=(f"Excluir definitivamente este funcionário?\n\n"
+                         f"Serão excluídos {counts['atestados']} atestado(s), {counts['cats']} CAT(s), "
+                         f"{counts['anexos']} anexo(s) e todos os vínculos de CID. "
+                         "Isso inclui CATs emitidas. A ação não pode ser desfeita no sistema. "
+                         "A auditoria e os backups anteriores permanecem. Confira a política de retenção da empresa.")
+                if not messagebox.askyesno("Excluir funcionário e histórico",warning,parent=self.form,default="no"):
+                    return
+                delete_employee(self.path,key)
+                result="Funcionário e registros vinculados excluídos."
+            else:
+                if not messagebox.askyesno("Excluir cadastro","Excluir este cadastro? Se houver vínculos, será marcado como Excluído e ficará indisponível para novos vínculos.",parent=self.form,default="no"):
+                    return
+                retained=delete_catalog(self.path,self.kind,key)
+                result="Cadastro marcado como Excluído; vínculos preservados." if retained=="retained" else "Cadastro excluído."
+        except (ValueError,sqlite3.Error) as exc:
+            messagebox.showwarning("Cadastro",str(exc),parent=self.form)
+            return
+        self.clear()
+        self.refresh()
+        self.editor.hide(keep=False)
+        messagebox.showinfo("Cadastro",result,parent=self)
 
     def save(self):
         try:

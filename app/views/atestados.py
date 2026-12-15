@@ -235,7 +235,7 @@ class AtestadosView(ctk.CTkFrame):
             index = next(i for i, item in enumerate(self.employee_results) if item["id"] == emp["id"])
             self.result_list.selection_set(index)
             self.result_list.see(index)
-        self.lot.configure(text=f'Unidade: {emp["unidade"]}  |  Cargo: {emp["cargo"]}' if emp else "Selecione um resultado à direita." if self.employee_results else "Cadastre um funcionário ou ajuste a busca.")
+        self.lot.configure(text=(f'Unidade: {emp["unidade"]}' + (" (EXCLUIDO)" if emp["unidade_excluida"] else "") + f'  |  Cargo: {emp["cargo"]}' + (" (EXCLUIDO)" if emp["cargo_excluido"] else "")) if emp else "Selecione um resultado à direita." if self.employee_results else "Cadastre um funcionário ou ajuste a busca.")
 
     def kind_changed(self, _=None):
         if self.kind.get() == TIPOS["comparecimento"]:
@@ -312,7 +312,7 @@ class AtestadosView(ctk.CTkFrame):
     def fill_doctors(self,doctor_id=None):
         doctors=list_doctors(self.path)
         self.doctor_map={"Não informado":None}
-        self.doctor_map.update((doctor_label(r),r["id"]) for r in doctors if r["ativo"] or r["id"]==doctor_id)
+        self.doctor_map.update((doctor_label(r),r["id"]) for r in doctors if r["ativo"] or (self.selected is not None and r["id"]==doctor_id))
         self.doctor.configure(values=list(self.doctor_map))
         self.doctor.set(next((k for k,v in self.doctor_map.items() if v==doctor_id),"Não informado"))
 
@@ -328,6 +328,11 @@ class AtestadosView(ctk.CTkFrame):
         key=current["id"] if current else None
         doctor_id=self.doctor_map.get(self.doctor.get())
         self.employees=list_employees(self.path)
+        if self.selected is not None and not any(r["id"]==self.selected for r in list_records(self.path)):
+            self.clear()
+            self.editor.hide(keep=False)
+            self.refresh()
+            return
         self.filter_employees()
         if key is not None:
             label=next((k for k,e in self.employee_map.items() if e["id"]==key),None)
@@ -389,7 +394,7 @@ class AtestadosView(ctk.CTkFrame):
             values = (r["nome"], format_cpf(r["cpf"]), r["unidade_historica"], r["cargo_historico"],
                       format_date(r["inicio"]), format_date(r["termino"]), r["dias"],
                       TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"], ", ".join(c["codigo"] for c in r["cids"]),
-                      f'{r["medico_nome"]} [#{r["medico_id"]}]' if r["medico_id"] else "")
+                      (f'{r["medico_nome"]} [#{r["medico_id"]}]' + (" (EXCLUIDO)" if r["medico_excluido"] else "")) if r["medico_id"] else "")
             if q and q not in search_key(" ".join(map(str, (*values, r["cpf"], " ".join(c["descricao"] for c in r["cids"]))))):
                 continue
             self.table.insert("", "end", iid=str(r["id"]), values=values)

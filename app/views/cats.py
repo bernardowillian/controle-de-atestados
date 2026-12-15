@@ -9,7 +9,7 @@ from app.views.filters import FilterBar, catalog_options
 from app.views.editor_modal import EditorModal, list_actions
 from app.views.anexos import AttachmentsDialog
 from app.services.anexos import list_attachments
-from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
+from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, matching_cat_records, cat_record_label
 from app.services.atestados import list_records, format_date, parse_date, MOTIVOS
 from app.views.report_widgets import DataTable
 
@@ -19,8 +19,8 @@ class CatsView(ctk.CTkFrame):
         self.path = path
         self.selected = None
         self.grid_columnconfigure(0,weight=1)
-        self.records = [r for r in list_records(path) if r["motivo"] in MOTIVOS_CAT]
-        ctk.CTkLabel(self,text="Controle interno • não emite nem transmite CAT ao eSocial.",
+        self.records = list_records(path)
+        ctk.CTkLabel(self,text="Controle interno • qualquer atestado pode ser vinculado; avalie a necessidade da CAT. Não transmite ao eSocial.",
                      text_color=C["muted"],anchor="w").grid(row=0,column=0,sticky="ew",pady=(0,6))
         self.editor=EditorModal(self,"Controle de CAT",1050,670)
         form = self.form = ctk.CTkFrame(self.editor.body,fg_color=C["surface"])
@@ -55,10 +55,7 @@ class CatsView(ctk.CTkFrame):
         x.grid(row=2,column=0,sticky="ew")
         self.result_list.configure(yscrollcommand=y.set,xscrollcommand=x.set)
         self.result_list.bind("<<ListboxSelect>>",self.choose_result)
-        self.record_filters=FilterBar(results,["Unidade","Cargo"],self.filter_records)
-        self.record_filters.grid(row=3,column=0,columnspan=2,sticky="ew")
         self.result_labels = []
-        self.update_record_filters()
         self.kind = self.combo("Tipo de CAT",4,0,list(TIPOS_CAT.values()))
         self.status = self.combo("Situação",4,2,list(STATUS_CAT.values()),self.status_changed)
         self.number = self.field("Número",5,0)
@@ -115,14 +112,8 @@ class CatsView(ctk.CTkFrame):
         field.delete(0,"end")
         field.insert(0,value or "")
 
-    def update_record_filters(self):
-        self.record_filters.options("Unidade",catalog_options(self.path,"unidades",self.records,"unidade_historica"))
-        self.record_filters.options("Cargo",catalog_options(self.path,"cargos",self.records,"cargo_historico"))
-
     def filter_records(self):
         matches = matching_cat_records(self.records,self.query_var.get())
-        if self.selected is None:
-            matches=[r for r in matches if self.record_filters.matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"])]
         self.record_map = {cat_record_label(r):r for r in matches}
         self.result_labels = list(self.record_map)
         current = self.record.get()
@@ -133,7 +124,7 @@ class CatsView(ctk.CTkFrame):
         for label in self.result_labels:
             self.result_list.insert("end",label)
         self.result_caption.configure(text=f"{len(matches)} resultado(s) • clique para selecionar"
-                                      if matches else "Nenhum atestado elegível encontrado")
+                                      if matches else "Nenhum atestado encontrado")
         self.record_changed()
         if self.selected is not None:
             self.result_list.configure(state="disabled")
@@ -165,7 +156,7 @@ class CatsView(ctk.CTkFrame):
             self.result_list.configure(state="disabled")
         self.detail.configure(text=f'{r["unidade_historica"]} | {r["cargo_historico"]}' if r else
                               "Selecione um atestado nos resultados à direita." if self.result_labels else
-                              "Cadastre um atestado de motivo ocupacional ou ajuste a busca.")
+                              "Cadastre um atestado ou ajuste a busca.")
 
     def status_changed(self,_=None):
         issued = self.status.get()=="Emitida"
@@ -181,8 +172,6 @@ class CatsView(ctk.CTkFrame):
         for key in self.table.tree.selection():
             self.table.tree.selection_remove(key)
         self.heading.configure(text="Nova CAT")
-        self.record_filters.enabled(True)
-        self.record_filters.reset(notify=False)
         self.notes.delete("1.0","end")
         self.update_attachment_button()
         self.record.configure(state="readonly")
@@ -233,7 +222,6 @@ class CatsView(ctk.CTkFrame):
 
     def load_record(self,r):
         self.selected = r["id"]
-        self.record_filters.enabled(False)
         self.heading.configure(text=f'Editar CAT #{r["id"]}')
         self.set_entry(self.query,"")
         self.filter_records()
@@ -265,7 +253,7 @@ class CatsView(ctk.CTkFrame):
         try:
             r = self.record_map.get(self.record.get())
             if not r:
-                raise ValueError("Selecione um atestado elegível.")
+                raise ValueError("Selecione um atestado.")
             kind = next(k for k,v in TIPOS_CAT.items() if v==self.kind.get())
             status = next(k for k,v in STATUS_CAT.items() if v==self.status.get())
             issued = parse_date(self.issued.get()) if status=="emitida" else None
@@ -287,13 +275,16 @@ class CatsView(ctk.CTkFrame):
     def resume(self):
         current=self.record_map.get(self.record.get())
         key=current["id"] if current else None
-        self.records=[r for r in list_records(self.path) if r["motivo"] in MOTIVOS_CAT]
-        self.update_record_filters()
+        self.records=list_records(self.path)
+        if self.selected is not None and not any(r["id"]==self.selected for r in list_cats(self.path)):
+            self.clear()
+            self.editor.hide(keep=False)
+            self.refresh()
+            return
         self.filter_records()
         if key is not None:
             label=next((k for k,r in self.record_map.items() if r["id"]==key),None)
             if label is None:
-                self.record_filters.reset(notify=False)
                 self.set_entry(self.query,"")
                 self.filter_records()
                 if self.selected is not None:
