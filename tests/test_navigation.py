@@ -83,3 +83,33 @@ def test_continue_edits_instead_of_creating_duplicate(window,monkeypatch):
     monkeypatch.setattr(cadastros,"saved_card",lambda *_:False)
     view.save()
     assert view.selected is None and view.name.get()==""
+
+
+def test_history_filters_and_search(window):
+    from datetime import date
+    from app.services.cadastros import save_catalog,save_employee
+    from app.services.atestados import save_record
+    p=window.path
+    u=save_catalog(p,"unidades","São José")
+    v=save_catalog(p,"unidades","Outra unidade")
+    save_catalog(p,"unidades","Sem atestados")
+    c=save_catalog(p,"cargos","Cargo")
+    f=save_employee(p,"Pessoa fictícia","00000000191",u,c)
+    d=date(2025,1,2)
+    a=save_record(p,f,d,d,"medico","doenca_comum")
+    save_employee(p,"Pessoa fictícia","00000000191",v,c,employee_id=f)
+    b=save_record(p,f,date(2025,1,3),date(2025,1,3),"medico","doenca_comum")
+    window.navigate("Atestados")
+    view=window.draft_views["Atestados"]
+    view.show_history()
+    assert set(view.table.get_children())=={str(a),str(b)}
+    assert "SEM ATESTADOS" in view.filters.fields["Unidade"].cget("values")
+    view.filters.fields["Unidade"].set("SAO JOSE")
+    view.render_rows()
+    assert view.table.get_children()==(str(a),)
+    view.search.insert(0,"não corresponde")
+    view.render_rows()
+    assert not view.table.get_children()
+    view.search.delete(0,"end")
+    view.filters.reset()
+    assert set(view.table.get_children())=={str(a),str(b)}

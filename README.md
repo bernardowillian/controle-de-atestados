@@ -1,6 +1,6 @@
 # Gaúcha – Controle de Atestados
 
-Versão 1.0.0-rc7 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
+Versão 1.0.0-rc8 | Controle de atestados | Ubuntu / Windows | Português (Brasil)
 
 Aplicativo desktop offline para o setor de Segurança do Trabalho. Esta versão é um **protótipo de desenvolvimento, exclusivamente para dados fictícios**. Possui autenticação local e backups com criptografia opcional, mas o banco operacional continua sem criptografia própria e a auditoria é local e alterável por quem controla os arquivos. Não usar com dados reais antes da homologação de segurança.
 
@@ -197,3 +197,12 @@ O repositório contém apenas código e documentação. Nunca incluir CPF real, 
 - Pillow >=11.2.1; Linux precisa de xclip (X11) ou wl-clipboard (Wayland) para a leitura de imagem. Windows usa o clipboard nativo. A origem precisa oferecer dados de imagem, não apenas link.
 - CAT: observações opcionais normalizadas e anexos separados dos do atestado. Salvar e anexar ou abrir anexos de uma CAT existente. Auditoria, diagnóstico e backups incluem ambos. Limites mantidos: 10 MiB por arquivo, 60 MiB compartilhados; imagem colada até 25 megapixels.
 - Migração do esquema 6 para 7, backups anteriores preservados na restauração. Compilação Windows exclusivamente manual. Homologar com dados fictícios.
+
+
+## RC8 — Filtros, exclusão de atestado e nome da conta
+
+- Anexos: Concluir encerra a janela; arquivos são gravados ao adicionar/colar. Salvar no PC exporta uma cópia sem retirar o anexo do banco.
+- Busca textual preservada. Filtros combináveis nos históricos de atestados e CAT, cadastros e médicos, seleção de funcionário/atestado e origem no dicionário CID. Unidades/cargos incluem cadastrados e valores históricos; filtros comparam grafias normalizadas. Relatórios mantêm seus filtros e ganham limpeza.
+- Excluir atestado disponível na edição com confirmação. Exclui anexos próprios e vínculos CID na mesma transação, mantém catálogo CID e funcionário, registra auditoria. Bloqueia exclusão de qualquer atestado com CAT vinculada. Backups anteriores não são alterados. IDs de atestados não são reutilizados enquanto presentes na auditoria.
+- Configurações: alteração do nome da conta mediante senha atual, sem alterar senha. Atualiza o usuário da sessão; auditoria anterior preservada.
+- Sem alteração de esquema ou dependências. Build Windows continua manual.

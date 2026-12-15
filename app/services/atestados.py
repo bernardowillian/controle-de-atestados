@@ -177,10 +177,15 @@ def save_record(path, employee_id, start, end, kind, reason, absence=True,
                 raise OverlapError([r["id"] for r in conflicts])
         values = (start.isoformat(), end.isoformat(), kind, reason, normalize_text(notes) or None, int(absence), minutes, *cid, *doctor)
         if old is None:
-            record_id = db.execute("""INSERT INTO atestados(funcionario_id,unidade_historica,cargo_historico,
+            # Do not reuse an ID that still appears in the audit trail.
+            record_id = db.execute("""SELECT max(
+                (SELECT COALESCE(max(id),0) FROM atestados),
+                (SELECT COALESCE(max(registro_id),0) FROM auditoria WHERE entidade='atestados')
+            )+1""").fetchone()[0]
+            record_id = db.execute("""INSERT INTO atestados(id,funcionario_id,unidade_historica,cargo_historico,
                 inicio,termino,tipo,motivo,observacoes,afastamento,minutos,
                 cid_codigo,cid_descricao,medico_id,medico_nome,medico_crm,medico_uf)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (employee_id, normalize_name(emp["unidade"]), normalize_name(emp["cargo"]), *values)).lastrowid
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (record_id,employee_id, normalize_name(emp["unidade"]), normalize_name(emp["cargo"]), *values)).lastrowid
         else:
             db.execute("""UPDATE atestados SET inicio=?,termino=?,tipo=?,motivo=?,observacoes=?,
             afastamento=?,minutos=?,cid_codigo=?,cid_descricao=?,medico_id=?,medico_nome=?,medico_crm=?,medico_uf=? WHERE id=?""", (*values, record_id))
@@ -212,3 +217,16 @@ def monthly_days(path, today=None):
                 start, end = a, b
         total += count_days(start, end)
     return total
+
+
+def delete_record(path,record_id):
+    """Delete one atestado and its own dependents atomically; never delete a CAT."""
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM atestados WHERE id=?",(record_id,)).fetchone():
+            raise ValueError("Atestado não encontrado.")
+        if db.execute("SELECT 1 FROM cats WHERE atestado_id=?",(record_id,)).fetchone():
+            raise ValueError("Este atestado possui CAT vinculada e não pode ser excluído.")
+        db.execute("DELETE FROM anexos WHERE atestado_id=?",(record_id,))
+        db.execute("DELETE FROM atestado_cids WHERE atestado_id=?",(record_id,))
+        db.execute("DELETE FROM atestados WHERE id=?",(record_id,))

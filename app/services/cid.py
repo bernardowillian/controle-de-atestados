@@ -105,7 +105,9 @@ def catalog_count(path):
     with connect(path) as db:
         return db.execute("SELECT count(*) FROM cid_catalogo").fetchone()[0]
 
-def search_cid(path,query="",limit=200):
+def search_cid(path,query="",limit=200,*,origin=""):
+    if origin not in ("","importado","manual"):
+        raise ValueError("Origem inválida.")
     q=search_key(query)
     terms=q.split()
     code=q.replace(".","")
@@ -113,6 +115,8 @@ def search_cid(path,query="",limit=200):
         rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo").fetchall()
     matches=[]
     for row in rows:
+        if origin and row["origem"]!=origin:
+            continue
         k=row["codigo"].replace(".","")
         desc=search_key(row["descricao"])
         if not q or k.startswith(code) or all(t in desc for t in terms):

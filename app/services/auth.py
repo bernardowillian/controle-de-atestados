@@ -72,3 +72,18 @@ def change_password(path,username,old,new):
     with connect(account_path(path)) as db:
         db.execute("UPDATE conta SET salt=?,hash=?,falhas=0,bloqueado_ate=0 WHERE id=1",
                    (salt,_hash(new,salt)))
+
+
+def change_username(path,username,password,new_username):
+    new_username=normalize_name(new_username)
+    if not 3<=len(new_username)<=80 or not new_username.isprintable():
+        raise ValueError("Informe um usuário de 3 a 80 caracteres.")
+    _initialize(path)
+    with connect(account_path(path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT * FROM conta WHERE id=1").fetchone()
+        if (not row or normalize_name(username)!=normalize_name(row["usuario"]) or
+                len(password)>256 or not hmac.compare_digest(_hash(password,row["salt"]),row["hash"])):
+            raise ValueError("Senha atual incorreta.")
+        db.execute("UPDATE conta SET usuario=? WHERE id=1",(new_username,))
+    return new_username

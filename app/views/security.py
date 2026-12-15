@@ -4,7 +4,7 @@ from pathlib import Path
 import customtkinter as ctk
 from tkinter import messagebox, filedialog, StringVar
 from app.theme import COLORS as C, FONT
-from app.services.auth import account_exists, create_account, authenticate, change_password
+from app.services.auth import account_exists, create_account, authenticate, change_password, change_username
 from app.services.session import actor
 from app.services.audit import event, recent
 from app.services.backups import create_backup, restore_backup, verify_backup
@@ -104,7 +104,15 @@ class SecurityView(ctk.CTkFrame):
         self.grid_columnconfigure(0,weight=1)
         form = ctk.CTkFrame(self,fg_color=C["surface"])
         form.grid(row=0,column=0,sticky="ew",pady=(0,12))
-        ctk.CTkLabel(form,text=f"Conta local: {actor.get()}",font=(FONT,17,"bold")).pack(anchor="w",padx=14,pady=8)
+        self.account_label=ctk.CTkLabel(form,text=f"Conta local: {actor.get()}",font=(FONT,17,"bold"))
+        self.account_label.pack(anchor="w",padx=14,pady=8)
+        ctk.CTkLabel(form,text="Alterar nome da conta",font=(FONT,14,"bold")).pack(anchor="w",padx=14,pady=(4,0))
+        self.new_username=ctk.CTkEntry(form,placeholder_text="Novo nome da conta *",width=330,height=35)
+        self.new_username.pack(anchor="w",padx=14,pady=4)
+        self.rename_password=ctk.CTkEntry(form,placeholder_text="Senha atual *",show="*",width=330,height=35)
+        self.rename_password.pack(anchor="w",padx=14,pady=4)
+        ctk.CTkButton(form,text="Alterar nome",fg_color=C["primary"],command=self.rename).pack(anchor="w",padx=14,pady=8)
+        ctk.CTkLabel(form,text="Alterar senha",font=(FONT,14,"bold")).pack(anchor="w",padx=14,pady=(6,0))
         self.fields = []
         for label in ("Senha atual *","Nova senha (6 dígitos) *","Confirmar nova senha *"):
             field = ctk.CTkEntry(form,placeholder_text=label,show="*",width=330,height=35)
@@ -135,6 +143,27 @@ class SecurityView(ctk.CTkFrame):
 
     def refresh(self):
         self.table.populate((r["id"],(r["criado_em"],r["ator"],r["acao"],r["entidade"],r["registro_id"] or "")) for r in recent(self.path))
+
+    def rename(self):
+        try:
+            name=change_username(self.path,actor.get(),self.rename_password.get(),self.new_username.get())
+        except ValueError as exc:
+            messagebox.showwarning("Segurança",str(exc),parent=self)
+            return
+        except Exception:
+            messagebox.showerror("Segurança","Não foi possível alterar o nome.",parent=self)
+            return
+        actor.set(name)
+        self.account_label.configure(text=f"Conta local: {name}")
+        self.new_username.delete(0,"end")
+        self.rename_password.delete(0,"end")
+        try:
+            event(self.path,"usuario_alterado")
+            self.refresh()
+        except Exception:
+            messagebox.showwarning("Segurança","Nome alterado, mas não foi possível atualizar a auditoria.",parent=self)
+            return
+        messagebox.showinfo("Segurança","Nome da conta alterado. Use o novo nome no próximo acesso.",parent=self)
 
     def change(self):
         old,new,confirmation = (f.get() for f in self.fields)

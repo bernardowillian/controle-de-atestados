@@ -10,6 +10,7 @@ from app.services.text_rules import search_key
 from app.views.form_fields import field_label, required_hint, FullClickComboBox
 from app.views.report_widgets import DataTable
 from app.views.progress import saved_card
+from app.views.filters import FilterBar
 
 def modal(master,title,width,height):
     win=ctk.CTkToplevel(master)
@@ -47,8 +48,14 @@ def choose_cid(master,path,initial=()):
     ctk.CTkLabel(win,text="CID-10 importado / códigos manuais • registre apenas o CID do documento. Não atribua diagnóstico.",
                  wraplength=740,justify="left").grid(row=1,column=0,sticky="w",padx=16,pady=4)
     query=StringVar(master=win)
-    field=ctk.CTkEntry(win,textvariable=query,placeholder_text="Pesquisar código ou condição")
-    field.grid(row=2,column=0,sticky="ew",padx=16,pady=4)
+    search_panel=ctk.CTkFrame(win,fg_color="transparent")
+    search_panel.grid(row=2,column=0,sticky="ew",padx=16,pady=4)
+    search_panel.grid_columnconfigure(0,weight=1)
+    field=ctk.CTkEntry(search_panel,textvariable=query,placeholder_text="Pesquisar código ou condição")
+    field.grid(row=0,column=0,sticky="ew",padx=(0,6))
+    origin=FullClickComboBox(search_panel,values=["Todas as origens","Importado","Manual"],state="readonly",command=lambda _:refresh(),width=155)
+    origin.set("Todas as origens")
+    origin.grid(row=0,column=1,sticky="e")
     tables=ctk.CTkFrame(win,fg_color="transparent")
     tables.grid(row=3,column=0,sticky="nsew",padx=16,pady=4)
     tables.grid_columnconfigure(0,weight=3)
@@ -72,7 +79,7 @@ def choose_cid(master,path,initial=()):
         chosen_title.configure(text=f"CIDs selecionados ({len(chosen)})")
         basket.populate((code,(code,r["descricao"])) for code,r in chosen.items())
     def refresh():
-        found,total=search_cid(path,query.get())
+        found,total=search_cid(path,query.get(),origin={"Importado":"importado","Manual":"manual"}.get(origin.get(),""))
         rows.clear()
         rows.update((r["codigo"],r) for r in found)
         table.populate((r["codigo"],("✓" if r["codigo"] in chosen else "□",r["codigo"],r["descricao"],r["origem"])) for r in found)
@@ -142,7 +149,9 @@ def choose_cid(master,path,initial=()):
                 messagebox.showwarning("CID",str(exc),parent=dialog)
                 return
             dialog.destroy()
+            origin.set("Todas as origens")
             query.set(key)
+            refresh()
             if table.tree.exists(key):
                 if key not in chosen:
                     toggle(key)
@@ -243,8 +252,14 @@ class DoctorsView(ctk.CTkFrame):
         self.grid_columnconfigure(0,weight=1)
         self.form=DoctorForm(self,path,self.saved)
         self.form.grid(row=0,column=0,sticky="ew",pady=(0,8))
-        self.search=ctk.CTkEntry(self,placeholder_text="Buscar nome do médico ou identificador")
-        self.search.grid(row=1,column=0,sticky="ew",pady=4)
+        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel.grid(row=1,column=0,sticky="ew",pady=4)
+        search_panel.grid_columnconfigure(0,weight=1)
+        self.search=ctk.CTkEntry(search_panel,placeholder_text="Buscar nome do médico ou identificador")
+        self.search.grid(row=0,column=0,sticky="ew")
+        self.filters=FilterBar(search_panel,["Situação"],self.refresh)
+        self.filters.options("Situação",["Ativo","Inativo"])
+        self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>",lambda _:self.refresh())
         self.table=DataTable(self,["Nome","Identificador","Situação"],[360,110,100],height=10)
         self.table.grid(row=2,column=0,sticky="ew")
@@ -255,8 +270,8 @@ class DoctorsView(ctk.CTkFrame):
         q=search_key(self.search.get())
         self.rows=list_doctors(self.path)
         self.table.populate((r["id"],(r["nome"],f'#{r["id"]}',
-             "Ativo" if r["ativo"] else "Inativo")) for r in self.rows if not q or q in
-             search_key(doctor_label(r)))
+             "Ativo" if r["ativo"] else "Inativo")) for r in self.rows if self.filters.matches(Situação="Ativo" if r["ativo"] else "Inativo") and (not q or q in
+             search_key(doctor_label(r))))
 
     def select(self,_=None):
         keys=self.table.tree.selection()

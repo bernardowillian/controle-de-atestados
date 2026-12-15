@@ -8,6 +8,7 @@ from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
 from app.views.form_fields import CPFEntry, field_label, required_hint, FullClickComboBox
 from app.views.progress import saved_card
+from app.views.filters import FilterBar, catalog_options
 
 class CadastroView(ctk.CTkFrame):
     def __init__(self, master, path, kind):
@@ -17,8 +18,13 @@ class CadastroView(ctk.CTkFrame):
         self.selected = None
         self.rows = []
         self.grid_columnconfigure(0, weight=1)
-        self.search = ctk.CTkEntry(self, placeholder_text="Buscar por nome, CPF, unidade ou cargo" if self.employee else "Buscar por nome", height=36)
-        self.search.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel.grid(row=0,column=0,sticky="ew",pady=(0,10))
+        search_panel.grid_columnconfigure(0,weight=1)
+        self.search = ctk.CTkEntry(search_panel, placeholder_text="Buscar por nome, CPF, unidade ou cargo" if self.employee else "Buscar por nome", height=36)
+        self.search.grid(row=0,column=0,sticky="ew")
+        self.filters=FilterBar(search_panel,["Unidade","Cargo","Situação"] if self.employee else ["Situação"],self.render_rows)
+        self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
         self.form = ctk.CTkFrame(self, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.form.grid(row=1, column=0, sticky="ew", pady=(0, 12))
@@ -76,6 +82,10 @@ class CadastroView(ctk.CTkFrame):
 
     def refresh(self):
         self.rows = list_employees(self.path) if self.employee else list_catalog(self.path, self.kind)
+        self.filters.options("Situação",["Ativo","Inativo"])
+        if self.employee:
+            self.filters.options("Unidade",catalog_options(self.path,"unidades",self.rows,"unidade"))
+            self.filters.options("Cargo",catalog_options(self.path,"cargos",self.rows,"cargo"))
         self.render_rows()
 
     def render_rows(self):
@@ -84,6 +94,10 @@ class CadastroView(ctk.CTkFrame):
         count = 0
         for row in self.rows:
             status = "Ativo" if row["ativo"] else "Inativo"
+            if not self.filters.matches(Situação=status):
+                continue
+            if self.employee and not self.filters.matches(Unidade=row["unidade"],Cargo=row["cargo"]):
+                continue
             values = (row["nome"], format_cpf(row["cpf"]), row["unidade"], row["cargo"], status) if self.employee else (row["nome"], status)
             if query and query not in search_key(" ".join(str(v) for v in (*values, row.get("cpf",""), row.get("matricula") or ""))):
                 continue

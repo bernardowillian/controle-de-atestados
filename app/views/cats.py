@@ -5,6 +5,7 @@ from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
 from app.views.form_fields import field_label, set_required, required_hint, FullClickComboBox
 from app.views.progress import saved_card
+from app.views.filters import FilterBar, catalog_options
 from app.views.anexos import AttachmentsDialog
 from app.services.anexos import list_attachments
 from app.services.cats import list_cats, save_cat, TIPOS_CAT, STATUS_CAT, MOTIVOS_CAT, matching_cat_records, cat_record_label
@@ -52,7 +53,10 @@ class CatsView(ctk.CTkFrame):
         x.grid(row=2,column=0,sticky="ew")
         self.result_list.configure(yscrollcommand=y.set,xscrollcommand=x.set)
         self.result_list.bind("<<ListboxSelect>>",self.choose_result)
+        self.record_filters=FilterBar(results,["Unidade","Cargo"],self.filter_records)
+        self.record_filters.grid(row=3,column=0,columnspan=2,sticky="ew")
         self.result_labels = []
+        self.update_record_filters()
         self.kind = self.combo("Tipo de CAT",4,0,list(TIPOS_CAT.values()))
         self.status = self.combo("Situação",4,2,list(STATUS_CAT.values()),self.status_changed)
         self.number = self.field("Número",5,0)
@@ -69,8 +73,13 @@ class CatsView(ctk.CTkFrame):
         self.attachment_button=ctk.CTkButton(form,text="Anexos do registro",command=self.manage_attachments,
                                              fg_color=C["primary"],state="disabled")
         self.attachment_button.grid(row=9,column=0,columnspan=4,sticky="w",padx=12,pady=(0,10))
-        self.search = ctk.CTkEntry(self,placeholder_text="Pesquisar CAT por nome, unidade, número ou situação")
-        self.search.grid(row=2,column=0,sticky="ew",pady=5)
+        search_panel=ctk.CTkFrame(self,fg_color="transparent")
+        search_panel.grid(row=2,column=0,sticky="ew",pady=5)
+        search_panel.grid_columnconfigure(0,weight=1)
+        self.search = ctk.CTkEntry(search_panel,placeholder_text="Pesquisar CAT por nome, unidade, número ou situação")
+        self.search.grid(row=0,column=0,sticky="ew")
+        self.filters=FilterBar(search_panel,["Unidade","Cargo","Tipo","Situação"],self.render)
+        self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>",lambda _:self.render())
         self.table = DataTable(self,["Funcionário","Atestado","Unidade","Motivo","Tipo","Situação","Número","Emissão"],
                                [175,90,130,180,145,100,160,105],height=9)
@@ -104,8 +113,14 @@ class CatsView(ctk.CTkFrame):
         field.delete(0,"end")
         field.insert(0,value or "")
 
+    def update_record_filters(self):
+        self.record_filters.options("Unidade",catalog_options(self.path,"unidades",self.records,"unidade_historica"))
+        self.record_filters.options("Cargo",catalog_options(self.path,"cargos",self.records,"cargo_historico"))
+
     def filter_records(self):
         matches = matching_cat_records(self.records,self.query_var.get())
+        if self.selected is None:
+            matches=[r for r in matches if self.record_filters.matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"])]
         self.record_map = {cat_record_label(r):r for r in matches}
         self.result_labels = list(self.record_map)
         current = self.record.get()
@@ -164,6 +179,8 @@ class CatsView(ctk.CTkFrame):
         for key in self.table.tree.selection():
             self.table.tree.selection_remove(key)
         self.heading.configure(text="Nova CAT")
+        self.record_filters.enabled(True)
+        self.record_filters.reset(notify=False)
         self.notes.delete("1.0","end")
         self.update_attachment_button()
         self.record.configure(state="readonly")
@@ -176,12 +193,18 @@ class CatsView(ctk.CTkFrame):
 
     def refresh(self):
         self.rows = list_cats(self.path)
+        self.filters.options("Unidade",catalog_options(self.path,"unidades",self.rows,"unidade_historica"))
+        self.filters.options("Cargo",catalog_options(self.path,"cargos",self.rows,"cargo_historico"))
+        self.filters.options("Tipo",TIPOS_CAT.values())
+        self.filters.options("Situação",STATUS_CAT.values())
         self.render()
 
     def render(self):
         q = search_key(self.search.get())
         rows=[]
         for r in self.rows:
+            if not self.filters.matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"],Tipo=TIPOS_CAT[r["tipo"]],Situação=STATUS_CAT[r["status"]]):
+                continue
             values = (r["nome"],f'#{r["atestado_id"]}',r["unidade_historica"],MOTIVOS[r["motivo"]],
                       TIPOS_CAT[r["tipo"]],STATUS_CAT[r["status"]],r["numero"] or "",
                       format_date(r["data_emissao"]) if r["data_emissao"] else "")
@@ -200,6 +223,7 @@ class CatsView(ctk.CTkFrame):
 
     def load_record(self,r):
         self.selected = r["id"]
+        self.record_filters.enabled(False)
         self.heading.configure(text=f'Editar CAT #{r["id"]}')
         self.set_entry(self.query,"")
         self.filter_records()
@@ -253,10 +277,12 @@ class CatsView(ctk.CTkFrame):
         current=self.record_map.get(self.record.get())
         key=current["id"] if current else None
         self.records=[r for r in list_records(self.path) if r["motivo"] in MOTIVOS_CAT]
+        self.update_record_filters()
         self.filter_records()
         if key is not None:
             label=next((k for k,r in self.record_map.items() if r["id"]==key),None)
             if label is None:
+                self.record_filters.reset(notify=False)
                 self.set_entry(self.query,"")
                 self.filter_records()
                 if self.selected is not None:

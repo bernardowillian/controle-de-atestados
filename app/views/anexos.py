@@ -32,9 +32,9 @@ class AttachmentsDialog(ctk.CTkToplevel):
         for label,command,color in (
             ("Adicionar arquivos",self.add,C["primary"]),
             ("Colar imagem (Ctrl+V)",self.paste,C["primary"]),
-            ("Salvar cópia",self.copy,C["primary"]),
+            ("Salvar no PC",self.copy,C["primary"]),
             ("Remover",self.remove,C["danger"]),
-            ("Fechar",self.destroy,C["muted"])):
+            ("Concluir",self.destroy,C["primary"])):
             ctk.CTkButton(buttons,text=label,command=command,fg_color=color,width=130 if command==self.paste else 105).pack(side="left",padx=(0,6))
         self.bind("<Control-v>",self.paste,add="+")
         self.bind("<Control-V>",self.paste,add="+")
@@ -100,7 +100,7 @@ class AttachmentsDialog(ctk.CTkToplevel):
         except (OSError,sqlite3.Error):
             messagebox.showerror("Anexos","Falha ao salvar a cópia.",parent=self)
         else:
-            messagebox.showinfo("Anexos","Cópia salva. Abra-a no leitor de PDF ou de imagens do computador.",parent=self)
+            messagebox.showinfo("Anexos","Arquivo salvo no PC. O anexo original permanece no sistema.",parent=self)
 
     def remove(self):
         row = self.selected()

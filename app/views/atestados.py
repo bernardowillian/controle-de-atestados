@@ -5,7 +5,7 @@ import customtkinter as ctk
 from tkinter import ttk, messagebox, Listbox, StringVar
 from app.services.cadastros import list_employees, format_cpf
 from app.services.atestados import (TIPOS, MOTIVOS, period, format_date,
-                                    list_records, save_record, OverlapError,
+                                    list_records, save_record, delete_record, OverlapError,
                                     matching_employees, infer_period_mode)
 from app.theme import COLORS as C, FONT
 from app.services.text_rules import search_key
@@ -15,6 +15,7 @@ from app.services.anexos import list_attachments
 from app.services.medicos import list_doctors, doctor_label
 from app.views.medical import choose_cid, new_doctor
 from app.views.progress import saved_card
+from app.views.filters import FilterBar, catalog_options
 
 class AtestadosView(ctk.CTkFrame):
     def __init__(self, master, path):
@@ -61,7 +62,10 @@ class AtestadosView(ctk.CTkFrame):
         self.result_list.configure(yscrollcommand=result_scroll.set)
         self.result_list.bind("<<ListboxSelect>>", self.choose_result)
         self.employee_search.bind("<Return>", self.choose_unique_result)
+        self.employee_filters=FilterBar(self.result_frame,["Unidade","Cargo"],self.filter_employees)
+        self.employee_filters.grid(row=2,column=0,columnspan=2,sticky="ew",pady=4)
         self.employee_results = []
+        self.update_employee_filters()
         self.kind = self.combo("Tipo", 3, 0, list(TIPOS.values()), self.kind_changed)
         self.reason = self.combo("Motivo", 3, 2, list(MOTIVOS.values()))
         self.absence = ctk.CTkCheckBox(self.form, text="Gera afastamento em dias", command=self.mode_changed,
@@ -107,11 +111,18 @@ class AtestadosView(ctk.CTkFrame):
         ctk.CTkButton(actions, text="Novo / limpar", command=self.clear, fg_color=C["accent"], hover_color=C["accent_hover"], text_color=C["text"]).pack(side="left")
         ctk.CTkButton(actions, text="Salvar e anexar", command=lambda: self.save(True),
                       fg_color=C["primary"], hover_color=C["primary_hover"]).pack(side="left", padx=8)
+        self.delete_button=ctk.CTkButton(actions,text="Excluir atestado",command=self.delete_selected,fg_color=C["danger"],state="disabled")
+        self.delete_button.pack(side="left",padx=(0,8))
         self.attachment_button = ctk.CTkButton(self.form, text="Anexos do registro", command=self.manage_attachments,
                                                 fg_color=C["primary"], hover_color=C["primary_hover"], state="disabled")
         self.attachment_button.grid(row=12,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
-        self.search = ctk.CTkEntry(self, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
-        self.search.grid(row=2, column=0, sticky="ew", pady=4)
+        self.history_search=ctk.CTkFrame(self,fg_color="transparent")
+        self.history_search.grid(row=2,column=0,sticky="ew",pady=4)
+        self.history_search.grid_columnconfigure(0,weight=1)
+        self.search = ctk.CTkEntry(self.history_search, placeholder_text="Buscar histórico: nome, CPF, unidade, cargo, tipo, motivo ou situação")
+        self.search.grid(row=0, column=0, sticky="ew", pady=4)
+        self.filters=FilterBar(self.history_search,["Unidade","Cargo","Tipo","Motivo","Situação"],self.render_rows)
+        self.filters.grid(row=1,column=0,sticky="ew")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
         self.info = ctk.CTkLabel(self, text="", text_color=C["muted"])
         self.info.grid(row=3, column=0, sticky="w")
@@ -153,7 +164,7 @@ class AtestadosView(ctk.CTkFrame):
             canvas.yview_moveto(0)
 
     def show_form(self):
-        self.search.grid_remove()
+        self.history_search.grid_remove()
         self.info.grid_remove()
         self.history_area.grid_remove()
         self.form.grid()
@@ -163,7 +174,7 @@ class AtestadosView(ctk.CTkFrame):
 
     def show_history(self):
         self.form.grid_remove()
-        self.search.grid()
+        self.history_search.grid()
         self.info.grid()
         self.history_area.grid()
         self.form_button.configure(fg_color=C["primary"], text_color="#FFFFFF")
@@ -200,8 +211,14 @@ class AtestadosView(ctk.CTkFrame):
     def employee_label(emp):
         return f'{emp["nome"]} | {format_cpf(emp["cpf"])}' + (" (inativo)" if not emp["ativo"] else "")
 
+    def update_employee_filters(self):
+        self.employee_filters.options("Unidade",catalog_options(self.path,"unidades",self.employees,"unidade"))
+        self.employee_filters.options("Cargo",catalog_options(self.path,"cargos",self.employees,"cargo"))
+
     def filter_employees(self):
         self.employee_results = matching_employees(self.employees, self.employee_search.get())
+        if self.selected is None:
+            self.employee_results=[e for e in self.employee_results if self.employee_filters.matches(Unidade=e["unidade"],Cargo=e["cargo"])]
         self.employee_map = {self.employee_label(e): e for e in self.employee_results}
         current = self.employee.get()
         self.employee.configure(values=list(self.employee_map) or [""])
@@ -331,10 +348,12 @@ class AtestadosView(ctk.CTkFrame):
         key=current["id"] if current else None
         doctor_id=self.doctor_map.get(self.doctor.get())
         self.employees=list_employees(self.path)
+        self.update_employee_filters()
         self.filter_employees()
         if key is not None:
             label=next((k for k,e in self.employee_map.items() if e["id"]==key),None)
             if label is None:
+                self.employee_filters.reset(notify=False)
                 self.set_entry(self.employee_search,"")
                 self.filter_employees()
                 if self.selected is not None:
@@ -351,6 +370,9 @@ class AtestadosView(ctk.CTkFrame):
         for item in self.table.selection():
             self.table.selection_remove(item)
         self.heading.configure(text="Novo atestado")
+        self.delete_button.configure(state="disabled")
+        self.employee_filters.enabled(True)
+        self.employee_filters.reset(notify=False)
         self.attachment_button.configure(state="disabled",text="Anexos do registro")
         self.employee.configure(state="readonly")
         self.set_entry(self.employee_search, "")
@@ -372,6 +394,11 @@ class AtestadosView(ctk.CTkFrame):
 
     def refresh(self):
         self.rows = list_records(self.path)
+        self.filters.options("Unidade",catalog_options(self.path,"unidades",self.rows,"unidade_historica"))
+        self.filters.options("Cargo",catalog_options(self.path,"cargos",self.rows,"cargo_historico"))
+        self.filters.options("Tipo",TIPOS.values())
+        self.filters.options("Motivo",MOTIVOS.values())
+        self.filters.options("Situação",sorted({r["situacao"] for r in self.rows}))
         self.render_rows()
 
     def render_rows(self):
@@ -381,6 +408,8 @@ class AtestadosView(ctk.CTkFrame):
             self.table.delete(*children)
         n = 0
         for r in self.rows:
+            if not self.filters.matches(Unidade=r["unidade_historica"],Cargo=r["cargo_historico"],Tipo=TIPOS[r["tipo"]],Motivo=MOTIVOS[r["motivo"]],Situação=r["situacao"]):
+                continue
             values = (r["nome"], format_cpf(r["cpf"]), r["unidade_historica"], r["cargo_historico"],
                       format_date(r["inicio"]), format_date(r["termino"]), r["dias"],
                       TIPOS[r["tipo"]], MOTIVOS[r["motivo"]], r["situacao"], ", ".join(c["codigo"] for c in r["cids"]),
@@ -402,6 +431,8 @@ class AtestadosView(ctk.CTkFrame):
 
     def load_record(self,row):
         self.selected = row["id"]
+        self.delete_button.configure(state="normal")
+        self.employee_filters.enabled(False)
         self.heading.configure(text=f'Editar atestado #{row["id"]}')
         self.update_attachment_button()
         self.set_entry(self.employee_search, "")
@@ -427,6 +458,24 @@ class AtestadosView(ctk.CTkFrame):
         self.fill_doctors(row["medico_id"])
         self.kind_changed()
         self.show_form()
+
+    def delete_selected(self):
+        if self.selected is None:
+            return
+        if not messagebox.askyesno("Excluir atestado",f"Excluir definitivamente o atestado #{self.selected}? Os anexos e vínculos de CID deste atestado também serão removidos. Cópias em backups anteriores permanecem.",parent=self):
+            return
+        try:
+            delete_record(self.path,self.selected)
+        except ValueError as exc:
+            messagebox.showwarning("Atestado",str(exc),parent=self)
+            return
+        except sqlite3.Error:
+            messagebox.showerror("Atestado","Não foi possível excluir o atestado.",parent=self)
+            return
+        self.clear()
+        self.refresh()
+        self.show_history()
+        messagebox.showinfo("Atestado","Atestado excluído com sucesso.",parent=self)
 
     def update_attachment_button(self):
         if self.selected is not None:

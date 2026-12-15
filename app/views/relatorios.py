@@ -5,6 +5,7 @@ from tkinter import filedialog, messagebox
 from app.theme import COLORS as C
 from app.views.form_fields import field_label, required_hint, FullClickComboBox
 from app.services.text_rules import search_key
+from app.views.filters import catalog_options
 from app.services.atestados import list_records, parse_date, TIPOS, MOTIVOS
 from app.services.relatorios import report, table_data, export_excel, export_pdf
 from app.views.report_widgets import DataTable
@@ -27,8 +28,8 @@ class RelatoriosView(ctk.CTkFrame):
         self.start = self.entry("De (DD/MM/AAAA)",0,0,today.replace(day=1).strftime("%d/%m/%Y"),required=True)
         self.end = self.entry("Até (DD/MM/AAAA)",0,2,today.strftime("%d/%m/%Y"),required=True)
         self.query = self.entry("Nome ou CPF",1,0)
-        self.unit = self.combo("Unidade",1,2,["Todas"]+sorted({search_key(r["unidade_historica"]) for r in rows}))
-        self.role = self.combo("Cargo",2,0,["Todos"]+sorted({search_key(r["cargo_historico"]) for r in rows}))
+        self.unit = self.combo("Unidade",1,2,["Todas"]+catalog_options(path,"unidades",rows,"unidade_historica"))
+        self.role = self.combo("Cargo",2,0,["Todos"]+catalog_options(path,"cargos",rows,"cargo_historico"))
         self.kind = self.combo("Tipo",2,2,["Todos"]+list(TIPOS.values()))
         self.reason = self.combo("Motivo",3,0,["Todos"]+list(MOTIVOS.values()))
         self.cat = self.combo("CAT",3,2,list(CAT_FILTERS))
@@ -37,6 +38,7 @@ class RelatoriosView(ctk.CTkFrame):
         ctk.CTkButton(actions,text="Consultar",command=self.refresh,fg_color=C["primary"]).pack(side="left",padx=(0,8))
         ctk.CTkButton(actions,text="Exportar Excel",command=lambda:self.export("xlsx"),fg_color=C["primary"]).pack(side="left",padx=(0,8))
         ctk.CTkButton(actions,text="Exportar PDF",command=lambda:self.export("pdf"),fg_color=C["accent"],text_color=C["text"]).pack(side="left")
+        ctk.CTkButton(actions,text="Limpar filtros",command=self.reset_filters,fg_color=C["muted"]).pack(side="left",padx=8)
         self.cpf = ctk.CTkCheckBox(self.form,text="Incluir CPF nos arquivos exportados (opcional)",fg_color=C["primary"])
         self.cpf.grid(row=5,column=0,columnspan=4,sticky="w",padx=12,pady=(0,12))
         required_hint(self.form).grid(row=6,column=0,columnspan=4,sticky="w",padx=12,pady=(0,8))
@@ -60,6 +62,12 @@ class RelatoriosView(ctk.CTkFrame):
         widget.set(values[0])
         widget.grid(row=row,column=col+1,sticky="ew",padx=10,pady=5)
         return widget
+
+    def reset_filters(self):
+        self.query.delete(0,"end")
+        for field in (self.unit,self.role,self.kind,self.reason,self.cat):
+            field.set(field.cget("values")[0])
+        self.refresh()
 
     def refresh(self):
         try:
