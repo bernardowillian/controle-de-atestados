@@ -47,14 +47,14 @@ def run():
         from openpyxl import Workbook
         from app.services.employee_import import read_employees,preview_import,apply_import
         book=Workbook()
-        book.active.append(["Cód Emp","Nome","CPF"])
-        book.active.append(["999","Pessoa nova","00000000272"])
+        book.active.append(["Cód Emp","Nome","Descrição cargo","CPF"])
+        book.active.append(["999","Pessoa nova","Cargo ficticio","00000000272"])
         sheet=root/"importacao.xlsx"
         book.save(sheet)
         book.close()
         rows=read_employees(sheet)
-        plan=preview_import(path,rows,"Unidade ficticia",True)
-        assert apply_import(path,rows,plan,"Unidade ficticia",True)==1
+        plan=preview_import(path,rows,"Unidade ficticia")
+        assert apply_import(path,rows,plan,"Unidade ficticia")==1
         assert attachment_data(path,record,attachment)[1]==pdf.read_bytes()
         from app.services.full_restore_smoke import run_full_restore
         run_full_restore(root/"recuperacao_integral","Ab12xy")

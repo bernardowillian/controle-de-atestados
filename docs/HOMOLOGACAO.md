@@ -81,3 +81,5 @@ Teste com o executável `--homologacao` antes de abrir normalmente. Confira a pa
 ## Atualização 1.1.0
 
 Crie e verifique um backup na versão instalada, feche o programa e execute o novo instalador no mesmo usuário/pasta, sem desinstalar. Abra com o mesmo login e confira registros, anexos, CIDs e CATs existentes. Teste duplo clique em imagens de atestado e CAT, zoom e retorno à lista; PDFs permanecem disponíveis por Salvar no PC. Em homologação, importe uma planilha fictícia XLS/XLSX com CPFs novos e existentes; confira unidade, NAO INFORMADO quando autorizado, conflitos, repetição da importação e preservação integral de atestados/anexos. Em produção, use as planilhas autorizadas localmente, após revisar a prévia e a distribuição das unidades.
+
+Conferir importação com cabeçalhos Descrição cargo e Descrição Dpto, incluindo uma lotação não mapeada que deve permanecer pendente. A coluna Unidade explícita tem prioridade. Não inferir vínculo atual por departamento de afastamento ou aposentadoria.

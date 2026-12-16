@@ -12,7 +12,20 @@ MAX_SHEET_BYTES = 25 * 1024 * 1024
 MAX_ROWS = 50000
 HEADERS = {
     "NOME": "name", "CPF": "cpf", "UNIDADE": "unit",
-    "CARGO": "role", "MATRICULA": "registration",
+    "CARGO": "role", "DESCRICAO CARGO": "role",
+    "DESCRICAO DPTO": "department", "MATRICULA": "registration",
+}
+
+# Explicit mapping to the operational unit names, not inferred from job title.
+# Other departments need an explicit Unidade column, filled by the operator.
+DEPARTMENT_UNITS = {
+    "COZINHA MATRIZ PATOS": "MATRIZ / COZINHA",
+    "ADMINISTRACAO": "MATRIZ / ADMINISTRATIVO",
+    "ACOUGUE": "MATRIZ / ACOUGUE",
+    "OFICINA": "MATRIZ / OFICINA",
+    "AGROCERES": "AGROCERES",
+    "SUINCO": "SUINCO",
+    "FASA": "FASA",
 }
 
 @dataclass(frozen=True)
@@ -23,6 +36,7 @@ class SourceRow:
     unit: str = ""
     role: str = ""
     registration: str = ""
+    department: str = ""
 
 @dataclass(frozen=True)
 class WorkbookRows:
@@ -63,9 +77,10 @@ def _parse_rows(values):
         if any(v is not None and str(v).strip() for v in raw):
             names=[normalize_name(str(v or "")) for v in raw]
             if "NOME" in names and "CPF" in names:
-                if any(names.count(k)>1 for k in HEADERS):
-                    raise ValueError("Cabeçalhos repetidos na planilha.")
-                header={HEADERS[k]:i for i,k in enumerate(names) if k in HEADERS}
+                recognized=[(HEADERS[k],i) for i,k in enumerate(names) if k in HEADERS]
+                if len({key for key,_ in recognized})!=len(recognized):
+                    raise ValueError("Cabeçalhos repetidos ou equivalentes na planilha.")
+                header=dict(recognized)
                 first=line
                 break
     if header is None:
@@ -80,14 +95,17 @@ def _parse_rows(values):
             col=header.get(key)
             return raw[col] if col is not None and col<len(raw) else None
         try:
+            department=_text(get("department"))
+            unit=(_text(get("unit")) if "unit" in header else
+                  DEPARTMENT_UNITS.get(normalize_name(department),""))
             row=SourceRow(line,_text(get("name")),_cpf_text(get("cpf")),
-                          _text(get("unit")),_text(get("role")),_text(get("registration")))
+                          unit,_text(get("role")),_text(get("registration")),department)
         except (ValueError,OverflowError):
             row=SourceRow(line,"","","","","")
         rows.append(row)
     if not rows:
         raise ValueError("Nenhum funcionário encontrado na planilha.")
-    return WorkbookRows(tuple(rows),"unit" in header)
+    return WorkbookRows(tuple(rows),"unit" in header or "department" in header)
 
 def read_employees(source):
     source=Path(source)
@@ -153,7 +171,12 @@ def _plan(db,workbook,default_unit,allow_unknown_role):
             cpf=normalize_cpf(raw.cpf)
             name=clean_name(raw.name)
             # A mixed-unit spreadsheet never uses a fallback for a missing unit.
-            unit=clean_name(raw.unit if workbook.has_unit else default_unit)
+            selected_unit=raw.unit if workbook.has_unit else default_unit
+            if not selected_unit.strip():
+                reason=("Departamento sem unidade confirmada: "+raw.department+
+                        ". Informe a coluna Unidade.") if raw.department else "Informe a unidade."
+                raise ValueError(reason)
+            unit=clean_name(selected_unit)
             role=normalize_name(raw.role)
             if not role and not allow_unknown_role:
                 raise ValueError("Cargo ausente; informe na planilha ou autorize NAO INFORMADO.")

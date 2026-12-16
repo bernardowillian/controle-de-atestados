@@ -25,7 +25,7 @@ class EmployeeImportDialog(ctk.CTkToplevel):
         self.grid_columnconfigure(0,weight=1)
         self.grid_rowconfigure(5,weight=1)
         Label(self,text="Importar funcionários de planilha",font=(FONT,20,"bold")).grid(row=0,column=0,sticky="w",padx=16,pady=(12,4))
-        Label(self,text="XLS ou XLSX • Nome e CPF obrigatórios. Unidade, Cargo e Matrícula opcionais. Arquivos de várias unidades precisam da coluna Unidade. Nenhum cadastro existente será alterado ou excluído.",wraplength=700,justify="left").grid(row=1,column=0,sticky="w",padx=16)
+        Label(self,text="XLS ou XLSX • Nome e CPF obrigatórios. Aceita Cargo ou Descrição cargo, Unidade ou Descrição Dpto. Departamentos não reconhecidos exigem Unidade explícita. Nenhum cadastro existente será alterado ou excluído.",wraplength=700,justify="left").grid(row=1,column=0,sticky="w",padx=16)
         source=Frame(self)
         source.grid(row=2,column=0,sticky="ew",padx=16,pady=8)
         Button(source,text="Escolher planilha",command=self.choose,fg_color=C["primary"]).pack(side="left")
@@ -78,7 +78,7 @@ class EmployeeImportDialog(ctk.CTkToplevel):
         self.unit.set("")
         self.combo.configure(state="disabled" if workbook.has_unit else "normal")
         self.invalidate()
-        self.info.configure(text=f"{len(workbook.rows)} linhas encontradas. "+("A coluna Unidade será usada; linhas sem unidade não serão importadas." if workbook.has_unit else "Escolha ou digite a unidade desta planilha. Para arquivos mistos, inclua a coluna Unidade."))
+        self.info.configure(text=f"{len(workbook.rows)} linhas encontradas. "+("Unidades por linha serão usadas. Departamentos reconhecidos são convertidos; os demais exigem Unidade explícita." if workbook.has_unit else "Escolha ou digite a unidade desta planilha. Para arquivos mistos, inclua a coluna Unidade."))
 
     def preview(self):
         if not self.workbook:

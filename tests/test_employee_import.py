@@ -95,3 +95,32 @@ def test_legacy_xls_layout(tmp_path,existing):
     plan=preview_import(path,rows,"UNIDADE B",True)
     assert import_counts(plan)=={"new":1}
     assert apply_import(path,rows,plan,"UNIDADE B",True)==1
+
+
+def test_payroll_headers_and_department_mapping(existing):
+    path,*_=existing
+    rows=_parse_rows([["Cód Emp","Nome","Descrição cargo","Descrição Dpto","CPF"],
+                      ["999","Pessoa nova","COZINHEIRO","COZINHA MATRIZ PATOS","00000000272"],
+                      ["999","Outra pessoa","AUXILIAR","DEPARTAMENTO NÃO MAPEADO","00000000353"]])
+    assert rows.has_unit
+    plan=preview_import(path,rows)
+    assert import_counts(plan)=={"new":1,"invalid":1}
+    assert plan[0].row.unit=="MATRIZ / COZINHA"
+    assert plan[0].row.role=="COZINHEIRO"
+    assert "Departamento sem unidade confirmada" in plan[1].reason
+    assert apply_import(path,rows,plan)==1
+
+def test_explicit_unit_overrides_department(existing):
+    path,*_=existing
+    rows=_parse_rows([["Nome","CPF","Descrição cargo","Descrição Dpto","Unidade"],
+                     ["Nova","00000000272","AUXILIAR","DEPARTAMENTO NÃO MAPEADO","UNIDADE B"]])
+    plan=preview_import(path,rows)
+    assert plan[0].row.unit=="UNIDADE B"
+    assert plan[0].status=="new"
+    rows=_parse_rows([["Nome","CPF","Descrição cargo"],["Nova","00000000272","AUXILIAR"]])
+    assert not rows.has_unit
+    assert preview_import(path,rows,"UNIDADE B")[0].row.role=="AUXILIAR"
+
+def test_duplicate_role_alias_rejected():
+    with pytest.raises(ValueError,match="equivalentes"):
+        _parse_rows([["Nome","CPF","Cargo","Descrição cargo"],["Nova","00000000272","A","B"]])
