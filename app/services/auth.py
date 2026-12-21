@@ -13,6 +13,10 @@ def _hash(password,salt):
     return hashlib.scrypt(password.encode("utf-8"),salt=salt,n=32768,r=8,p=1,
                           maxmem=64*1024*1024,dklen=32)
 
+def hash_pin(pin,salt):
+    """Derivação scrypt compartilhada (n=32768, r=8, p=1, 32 bytes)."""
+    return _hash(pin,salt)
+
 def validate_password(password):
     if not 12 <= len(password) <= 256 or not password.strip():
         raise ValueError("Use uma senha de 12 a 256 caracteres.")

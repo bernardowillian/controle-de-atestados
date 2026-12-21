@@ -1,71 +1,120 @@
-"""Exercise real first access and returning-user login with temporary data."""
-from app.services.session import actor
+"""Exercise real v2 login/logout against a temporary HTTPS backend.
+
+Uses only fictitious data in a temporary SQLite database owned by the local
+backend process (in-process Uvicorn thread strictly on loopback).
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+def _pump(root, predicate, timeout=10.0, description="condição da interface"):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            root.update()
+        except Exception:
+            break
+        if predicate():
+            return True
+        time.sleep(0.01)
+    raise AssertionError(f"Tempo esgotado aguardando {description}")
+
 
 def run_login_flow(path):
-    from tkinter import StringVar
+    from app.backend.config import Settings
+    from app.backend.dev_certs import generate_dev_certificates
+    from app.backend.local_server import LocalUvicornServer
+    from app.backend.main import create_app
+    from app.backend.user_service import create_first_account
+    from app.client.config import ClientConfig
     from app.views import main_window
-    original_path,original_login = main_window.database_path,main_window.login
-    original_error = main_window.messagebox.showerror
-    main_window.database_path = lambda: path
-    errors = []
 
-    def unexpected_dialog(*args,**kwargs):
-        raise AssertionError("Unexpected error dialog during login flow")
-
-    def login_driver(root,db):
-        def interact():
-            panel = root.login_panel
-            try:
-                assert root.state()=="normal" and root.winfo_viewable(), "Login window not visible"
-                panel.user_field.insert(0,"operador teste")
-                if panel.confirmation_field is None:
-                    panel.password_field.insert(0,"000000")
-                    panel.submit()
-                    assert panel.login_state.get()=="pending"
-                    assert "incorreto" in panel.info_label.cget("text")
-                    panel.password_field.delete(0,"end")
-                panel.password_field.insert(0,"083619")
-                if panel.confirmation_field is not None:
-                    panel.confirmation_field.insert(0,"083619")
-                panel.submit()
-                assert panel.login_state.get()=="accepted", "Login did not complete"
-            except Exception as exc:
-                errors.append(exc)
-                panel.cancel()
-        def timeout():
-            errors.append(AssertionError("Login timed out"))
-            if hasattr(root,"login_panel"):
-                root.login_panel.cancel()
-        job = root.after(700,interact)
-        watchdog = root.after(10000,timeout)
-        try:
-            return original_login(root,db)
-        finally:
-            for callback in (job,watchdog):
+    path = Path(path)
+    with TemporaryDirectory(prefix="sst-gui-certs-") as cert_dir:
+        certs = generate_dev_certificates(cert_dir)
+        settings = Settings(
+            database_path=path,
+            log_level="CRITICAL",
+        ).validated()
+        create_first_account(settings, "Operador teste", "operador teste", "083619")
+        application = create_app(settings)
+        with LocalUvicornServer(
+            application,
+            certfile=certs["cert"],
+            keyfile=certs["key"],
+        ) as server:
+            config = ClientConfig(
+                server_url=server.base_url,
+                ca_bundle=certs["ca"],
+                connect_timeout=3.0,
+                read_timeout=10.0,
+                write_timeout=10.0,
+                pool_timeout=3.0,
+                health_interval_ms=500,
+            ).validated()
+            for attempt in range(2):
+                window = main_window.MainWindow(config=config)
                 try:
-                    root.after_cancel(callback)
-                except Exception:
-                    pass
-
-    try:
-        main_window.messagebox.showerror = unexpected_dialog
-        main_window.login = login_driver
-        for _ in range(2):
-            window = main_window.MainWindow()
-            try:
-                if errors:
-                    raise errors[0]
-                assert window.authenticated, "Authentication failed"
-                settled = StringVar(master=window,value="pending")
-                window.after(700,lambda: settled.set("done"))
-                window.wait_variable(settled)
-                assert window.state()=="normal" and window.winfo_viewable(), "Dashboard window not visible"
-                assert window.content.winfo_viewable(), "Dashboard content not visible"
-                assert "Visão geral" in window.buttons
-            finally:
-                if window.authenticated:
+                    _pump(
+                        window,
+                        lambda: window.login_view is not None,
+                        description="tela de login",
+                    )
+                    _pump(
+                        window,
+                        lambda: window._connection_state[0] == "connected",
+                        description="servidor disponível",
+                    )
+                    panel = window.login_view
+                    panel.user_field.insert(0, "operador teste")
+                    if attempt == 0:
+                        panel.password_field.insert(0, "000000")
+                        assert panel.password_field.cget("show") == "*"
+                        panel.submit()
+                        _pump(
+                            window,
+                            lambda: (
+                                not panel.busy
+                                and "inválid" in panel.info_label.cget("text").lower()
+                            ),
+                            description="recusa de PIN incorreto",
+                        )
+                        assert not window.authenticated
+                        assert panel.password_field.get() == ""
+                        panel.password_field.focus_set()
+                        panel.password_field.delete(0, "end")
+                        panel.password_field.insert(0, "083619")
+                        assert panel.password_field.cget("show") == "*"
+                    else:
+                        panel.password_field.focus_set()
+                        panel.password_field.insert(0, "083619")
+                        assert panel.password_field.cget("show") == "*"
+                    panel.submit()
+                    _pump(
+                        window,
+                        lambda: window.authenticated and window.users_view is not None,
+                        description="painel após autenticação",
+                    )
+                    assert window.state() == "normal" and window.winfo_viewable()
+                    assert window.content.winfo_viewable()
+                    assert "Usuários" in window.buttons and "Visão geral" in window.buttons
+                    assert window.user and window.user["usuario"]
+                    _pump(
+                        window,
+                        lambda: str(1)
+                        in window.users_view.table.tree.get_children(),
+                        description="lista de usuários",
+                    )
+                    window.logout()
+                    _pump(
+                        window,
+                        lambda: (
+                            not window.authenticated and window.login_view is not None
+                        ),
+                        description="logout e retorno ao login",
+                    )
+                finally:
                     window.destroy()
-                actor.set("sistema")
-    finally:
-        main_window.database_path,main_window.login = original_path,original_login
-        main_window.messagebox.showerror = original_error

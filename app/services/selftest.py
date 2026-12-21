@@ -1,4 +1,5 @@
 """Smoke test isolado do executável: nunca utiliza o banco do usuário."""
+import sys
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -56,6 +57,18 @@ def run():
         plan=preview_import(path,rows,"Unidade ficticia")
         assert apply_import(path,rows,plan,"Unidade ficticia")==1
         assert attachment_data(path,record,attachment)[1]==pdf.read_bytes()
+        if getattr(sys, "frozen", False):
+            # O pacote desktop não distribui servidor nem credenciais de teste.
+            from app.client.config import ClientConfig
+            from app.views.main_window import MainWindow
+            window = MainWindow(config=ClientConfig())
+            window.after_cancel(window._health_after_id)
+            window._health_after_id = None
+            window.after_idle(window.close_session)
+            assert window.login_view is not None
+            window.mainloop()
+            assert window._closing
+            return
         from app.services.full_restore_smoke import run_full_restore
         run_full_restore(root/"recuperacao_integral","Ab12xy")
         from app.services.gui_smoke import run_login_flow

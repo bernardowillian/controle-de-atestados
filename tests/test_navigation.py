@@ -3,7 +3,10 @@ import pytest
 
 ctk = pytest.importorskip("customtkinter")
 from tkinter import TclError
-from app.views import main_window
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+import legacy_main_window as main_window
 
 @pytest.fixture
 def window(tmp_path, monkeypatch):

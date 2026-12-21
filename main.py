@@ -9,8 +9,7 @@ def main():
         from app.views.main_window import MainWindow
         log_event(f"importacoes_iniciais | {round((perf_counter()-started)*1000)}ms")
         app = MainWindow()
-        if app.authenticated:
-            app.mainloop()
+        app.mainloop()
         log_event("fim_executavel")
         return 0
     except Exception as exc:

@@ -1,0 +1,380 @@
+"""Camada HTTP centralizada (httpx) com TLS obrigatório e token só em memória."""
+from __future__ import annotations
+
+from contextvars import ContextVar
+import ssl
+import threading
+
+import httpx
+
+from app import __version__
+from app.client.config import ClientConfig
+from app.client.errors import (
+    ApiError,
+    AuthenticationError,
+    ClientClosedError,
+    PinChangeRequiredError,
+    ServerTimeoutError,
+    ServerUnavailableError,
+    SessionExpiredError,
+    TlsError,
+)
+
+
+def _is_tls_error(exc: BaseException) -> bool:
+    current: BaseException | None = exc
+    for _ in range(6):
+        if current is None:
+            break
+        if isinstance(current, ssl.SSLError):
+            return True
+        if "SSL" in type(current).__name__ or "Certificate" in type(current).__name__:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+class ApiClient:
+    """Cliente síncrono; a UI deve chamá-lo fora da thread principal."""
+
+    def __init__(self, config: ClientConfig):
+        self.config = config.validated()
+        self._token: str | None = None
+        self._session_generation = 0
+        self._closed = False
+        self._lock = threading.RLock()
+        self._scheduled_generation = ContextVar("scheduled_generation", default=None)
+        self._inflight = 0
+        self._client = httpx.Client(
+            base_url=self.config.base_url,
+            timeout=httpx.Timeout(
+                connect=self.config.connect_timeout,
+                read=self.config.read_timeout,
+                write=self.config.write_timeout,
+                pool=self.config.pool_timeout,
+            ),
+            verify=self.config.verify,
+            follow_redirects=False,
+            trust_env=False,
+            headers={
+                "User-Agent": f"GauchaControle/{__version__}",
+                "Accept": "application/json",
+            },
+        )
+
+    def __repr__(self) -> str:
+        return f"ApiClient(base_url={self.config.base_url!r}, authenticated={self.is_authenticated})"
+
+    @property
+    def is_authenticated(self) -> bool:
+        return self._token is not None
+
+    @property
+    def session_generation(self) -> int:
+        return self._session_generation
+
+    def clear_session(self, generation: int | None = None) -> bool:
+        """Descarta o token apenas da memória (sem persistência).
+
+        Quando `generation` é informada, só limpa se ainda corresponde à sessão
+        atual; respostas antigas nunca encerram uma sessão mais nova.
+        """
+        with self._lock:
+            if generation is not None and generation != self._session_generation:
+                return False
+            self._token = None
+            self._session_generation += 1
+            return True
+
+    def for_current_session(self, operation):
+        """Vincula a operação à geração da tela antes de entrar na fila."""
+        generation = self.session_generation
+        def run():
+            marker = self._scheduled_generation.set(generation)
+            try:
+                return operation()
+            finally:
+                self._scheduled_generation.reset(marker)
+        return run
+
+    def _headers(
+        self, idempotency_key: str | None = None, *, include_auth: bool = True
+    ) -> dict[str, str]:
+        headers: dict[str, str] = {}
+        if include_auth and self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        if idempotency_key:
+            headers["Idempotency-Key"] = str(idempotency_key)
+        return headers
+
+    def _error_payload(self, response: httpx.Response, default_message: str):
+        try:
+            data = response.json()
+            error = data.get("erro", {}) if isinstance(data, dict) else {}
+            code = str(error.get("codigo") or f"http_{response.status_code}")
+            message = str(error.get("mensagem") or default_message)
+        except Exception:
+            code = f"http_{response.status_code}"
+            message = default_message
+        retry_raw = response.headers.get("Retry-After")
+        try:
+            retry_after = int(retry_raw) if retry_raw else None
+        except ValueError:
+            retry_after = None
+        return code, message, retry_after
+
+    def _send(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: dict | None = None,
+        params: dict | None = None,
+        headers: dict | None = None,
+    ) -> httpx.Response:
+        with self._lock:
+            if self._closed:
+                raise ClientClosedError("Cliente encerrado.")
+            self._inflight += 1
+        try:
+            return self._client.request(
+                method, path, json=json, params=params, headers=headers
+            )
+        except httpx.TimeoutException as exc:
+            raise ServerTimeoutError(
+                "Tempo limite excedido ao comunicar com o servidor."
+            ) from exc
+        except httpx.ConnectError as exc:
+            if _is_tls_error(exc):
+                raise TlsError(
+                    "Certificado TLS do servidor não confiável ou incompatível."
+                ) from exc
+            raise ServerUnavailableError(
+                "Servidor indisponível. Verifique a conexão e tente novamente."
+            ) from exc
+        except httpx.TransportError as exc:
+            if _is_tls_error(exc):
+                raise TlsError(
+                    "Certificado TLS do servidor não confiável ou incompatível."
+                ) from exc
+            raise ServerUnavailableError(
+                "Servidor indisponível. Verifique a conexão e tente novamente."
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ServerUnavailableError(
+                "Falha de comunicação com o servidor."
+            ) from exc
+
+        finally:
+            with self._lock:
+                self._inflight -= 1
+                close_transport = self._closed and not self._inflight
+            if close_transport:
+                self._client.close()
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: dict | None = None,
+        params: dict | None = None,
+        idempotency_key: str | None = None,
+        login_request: bool = False,
+        require_auth: bool = True,
+        expected_generation: int | None = None,
+    ):
+        with self._lock:
+            if require_auth and not self._token:
+                raise SessionExpiredError("Sessão expirada. Entre novamente.")
+            request_generation = self._session_generation
+            scheduled = self._scheduled_generation.get()
+            if any(g is not None and g != request_generation for g in (expected_generation, scheduled)):
+                raise SessionExpiredError("Sessão substituída.")
+            headers = self._headers(idempotency_key, include_auth=require_auth)
+        response = self._send(method, path, json=json, params=params, headers=headers)
+        if require_auth and self.session_generation != request_generation:
+            error = SessionExpiredError("Resposta de uma sessão anterior.")
+            error.stale = True
+            raise error
+        if response.status_code == 401:
+            code, message, _ = self._error_payload(response, "Usuário ou PIN inválidos.")
+            if login_request:
+                raise AuthenticationError(message)
+            if code == "confirmacao_invalida":
+                # Reautenticação sensível recusada: a sessão continua válida.
+                raise ApiError(401, code, message)
+            current = require_auth and self.clear_session(request_generation)
+            error = SessionExpiredError("Sessão expirada. Entre novamente.")
+            if not current:
+                error.stale = True
+            raise error
+        if response.status_code == 403:
+            code, message, _ = self._error_payload(response, "Acesso não autorizado.")
+            if code == "troca_pin_obrigatoria":
+                raise PinChangeRequiredError(message)
+            raise ApiError(403, code, message)
+        if not (200 <= response.status_code < 300):
+            code, message, retry_after = self._error_payload(
+                response, "Não foi possível concluir a operação."
+            )
+            if response.status_code == 429:
+                raise ApiError(429, code, message, retry_after=retry_after)
+            raise ApiError(response.status_code, code, message)
+        if response.status_code == 204 or not response.content:
+            return {}
+        try:
+            data = response.json()
+        except Exception as exc:
+            raise ApiError(
+                502, "resposta_invalida", "Resposta inválida do servidor."
+            ) from exc
+        if not isinstance(data, dict):
+            raise ApiError(502, "resposta_invalida", "Resposta inválida do servidor.")
+        return data
+
+    def health(self) -> dict:
+        return self._request("GET", "/api/v1/health", require_auth=False)
+
+    def login(self, username: str, pin: str) -> dict:
+        # Um novo login nunca reutiliza token anterior e invalida respostas
+        # pendentes da sessão anterior.
+        with self._lock:
+            self._token = None
+            self._session_generation += 1
+            attempt_generation = self._session_generation
+        data = self._request(
+            "POST",
+            "/api/v1/auth/login",
+            json={"username": username, "pin": pin},
+            login_request=True,
+            require_auth=False,
+        )
+        with self._lock:
+            if self._closed or self._session_generation != attempt_generation:
+                raise SessionExpiredError("Autenticação substituída por outra sessão.")
+            token = data.get("token")
+            if not isinstance(token, str) or not token:
+                raise ApiError(502, "resposta_invalida", "Resposta inválida do servidor.")
+            self._token = token
+            self._session_generation += 1
+            return {key: value for key, value in data.items() if key != "token"}
+
+    def logout(self) -> dict:
+        generation = self.session_generation
+        try:
+            return self._request("POST", "/api/v1/auth/logout", expected_generation=generation)
+        finally:
+            self.clear_session(generation)
+
+    def me(self) -> dict:
+        return self._request("GET", "/api/v1/auth/me")
+
+    def change_pin(self, pin_atual: str, novo_pin: str) -> dict:
+        return self._request(
+            "POST",
+            "/api/v1/auth/change-pin",
+            json={"pin_atual": pin_atual, "novo_pin": novo_pin},
+        )
+
+    def list_users(self) -> list[dict]:
+        data = self._request("GET", "/api/v1/users")
+        users = data.get("usuarios", [])
+        return users if isinstance(users, list) else []
+
+    def create_user(
+        self,
+        nome: str,
+        login: str,
+        pin: str,
+        confirmacao_pin: str,
+        idempotency_key: str | None = None,
+    ) -> dict:
+        data = self._request(
+            "POST",
+            "/api/v1/users",
+            json={
+                "nome": nome,
+                "login": login,
+                "pin": pin,
+                "confirmacao_pin": confirmacao_pin,
+            },
+            idempotency_key=idempotency_key,
+        )
+        return data.get("usuario", {})
+
+    def update_user(
+        self,
+        user_id: int,
+        confirmacao_pin: str,
+        *,
+        nome: str | None = None,
+        login: str | None = None,
+        ativo: bool | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict:
+        payload: dict = {"confirmacao_pin": confirmacao_pin}
+        if nome is not None:
+            payload["nome"] = nome
+        if login is not None:
+            payload["login"] = login
+        if ativo is not None:
+            payload["ativo"] = ativo
+        data = self._request(
+            "PUT",
+            f"/api/v1/users/{int(user_id)}",
+            json=payload,
+            idempotency_key=idempotency_key,
+        )
+        return data.get("usuario", {})
+
+    def deactivate_user(
+        self,
+        user_id: int,
+        confirmacao_pin: str,
+        idempotency_key: str | None = None,
+    ) -> dict:
+        data = self._request(
+            "DELETE",
+            f"/api/v1/users/{int(user_id)}",
+            json={"confirmacao_pin": confirmacao_pin},
+            idempotency_key=idempotency_key,
+        )
+        return data.get("usuario", {})
+
+    def reset_pin(
+        self,
+        user_id: int,
+        novo_pin: str,
+        confirmacao_pin: str,
+        idempotency_key: str | None = None,
+    ) -> dict:
+        data = self._request(
+            "POST",
+            f"/api/v1/users/{int(user_id)}/reset-pin",
+            json={"novo_pin": novo_pin, "confirmacao_pin": confirmacao_pin},
+            idempotency_key=idempotency_key,
+        )
+        return data.get("usuario", {})
+
+    def list_audit(self, limit: int = 200) -> list[dict]:
+        data = self._request("GET", "/api/v1/auditoria", params={"limit": int(limit)})
+        events = data.get("eventos", [])
+        return events if isinstance(events, list) else []
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            self.clear_session()
+            if self._inflight:
+                return
+        self._client.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False

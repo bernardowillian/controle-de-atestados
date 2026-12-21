@@ -64,3 +64,23 @@ As metas abaixo são **propostas**, não resultados medidos. Devem ser medidas e
 ## Risco de hardware
 
 O HD apresentou **SMART PASSED**, mas possui **80.991 horas de funcionamento**. Validar recuperação de backup em disco separado antes de operação com dados reais.
+
+## Recorte da Entrega 1
+
+Em 21/12/2026, o responsável pelo projeto aprovou a homologação manual local da Entrega 1 com schema v10. Todos os cenários passaram, incluindo autenticação, gerenciamento de usuários, operação simultânea de dois clientes, revogação de sessões, auditoria e resiliência.
+
+A [validação automatizada](VALIDACAO_ENTREGA1.md) registrou 226 testes aprovados em cada uma de três execuções consecutivas e 200 casos sem falhas nas repetições direcionadas de estabilidade. A entrega está concluída no escopo local de desenvolvimento. Windows e rede corporativa continuam pendentes de homologação. Não há autorização para usar dados reais.
+
+### Roteiro para repetição local
+
+A [seção 9 do roteiro local](ENTREGA1.md#9-roteiro-manual-de-verificação) detalha certificados, primeira conta, backend e cliente. Usar somente contas sintéticas. Em duas janelas, entrar com a mesma conta, trocar o PIN em uma e confirmar a recusa da próxima operação na outra. Repetir com desativação e redefinição por outra conta. Verificar que a última conta ativa continua protegida.
+
+Interromper somente o backend sintético de teste durante a navegação. Conferir a mensagem de indisponibilidade, preservação dos campos não sensíveis, limpeza do PIN, ausência de repetição automática e possibilidade de fechar a janela. Restabelecer o backend e conferir a auditoria antes de reenviar. Testar CA incorreta, fechar antes de entrar e durante uma chamada. Não habilitar os módulos futuros.
+
+### Windows pendente
+
+Usar Python 3.12 x64 e executar `python scripts/test-windows.py` no ambiente de testes com dependências de desenvolvimento. O runner separa as raízes Tk dos arquivos gráficos em processos por caso. Validar DPI, fontes, foco, navegação, fechamento e o executável em estação isolada. Definir `SST_SERVER_URL` com origem HTTPS e `SST_CA_BUNDLE` com caminho absoluto da CA pública confiável no ambiente do processo. Distribuir somente o certificado público, sem chaves. Verificar ACLs e hostname. O cliente ignora proxies e variáveis TLS implícitas do ambiente HTTP.
+
+O desktop usa `requirements.txt`, o ambiente de teste inclui `requirements-backend.txt`. O build exclui FastAPI, Uvicorn e app.backend e coleta os dados do certifi. O autoteste em fonte inclui HTTPS real em loopback e recuperação. O modo congelado verifica os serviços legados em diretório temporário e o ciclo da janela v2 sem subir servidor. Ainda é necessário testar TLS contra backend sintético externo ao pacote e executar o binário real.
+
+O cliente identifica o desenvolvimento como `2.0.0.dev1`. O Inno Setup, o script de instalador e o workflow manual ainda têm nomes e metadados de 1.1.0. Não distribuir esses artefatos como v2. Antes de empacotar uma prévia, separar AppId, diretório, nome do arquivo e metadados de versão do canal estável. Nenhum instalador foi publicado ou homologado.

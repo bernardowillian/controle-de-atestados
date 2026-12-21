@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend. Comunicação por HTTPS pela rede interna (Caddy reverse proxy em `10.1.10.6:8445`, backend em `127.0.0.1:8002`). Este é um **inventário preliminar de endpoints**; a implementação está fora do escopo desta etapa.
+API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend. Topologia futura por HTTPS na rede interna (Caddy reverse proxy em `10.1.10.6:8445`, backend em `127.0.0.1:8002`). A Entrega 1 implementa serviço, autenticação, contas e leitura da auditoria em loopback. Os demais endpoints são propostas. Consulte os [contratos efetivos](ENTREGA1.md#3-contratos-da-api-apiv1).
 
 ## Princípios de projeto
 
@@ -27,7 +27,7 @@ API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend
 | GET | `/api/v1/health` | Não | Health check; não expõe informações sensíveis |
 | POST | `/api/v1/auth/login` | Não | Autentica login + PIN de 6 dígitos; retorna token opaco de sessão |
 | POST | `/api/v1/auth/logout` | Sim | Invalida a sessão do token informado |
-| POST | `/api/v1/auth/change-pin` | Sim | Redefinição de PIN com troca obrigatória no próximo acesso |
+| POST | `/api/v1/auth/change-pin` | Sim | Troca do próprio PIN com `pin_atual` e `novo_pin`. Revoga as demais sessões |
 | GET | `/api/v1/auth/me` | Sim | Dados do usuário autenticado e identificador imutável |
 
 ### Usuários e contas (gerenciamento operacional)
@@ -36,9 +36,11 @@ API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend
 |--------|----------|--------------|------------|
 | GET | `/api/v1/users` | Sim | Listar contas (incluindo desativadas para histórico) |
 | POST | `/api/v1/users` | Sim | Criar conta individual |
-| PUT | `/api/v1/users/{id}` | Sim | Editar conta (nome, ativo) |
+| PUT | `/api/v1/users/{id}` | Sim | Editar nome, login ou ativo |
 | POST | `/api/v1/users/{id}/reset-pin` | Sim | Redefinir PIN; revoga sessões da conta |
 | DELETE | `/api/v1/users/{id}` | Sim | Desativar conta (não excluir; impedir se for a última ativa) |
+
+As quatro mutações de contas exigem `confirmacao_pin`. O cliente envia `Idempotency-Key` por intenção. Sem o cabeçalho a API mantém compatibilidade sem garantia de deduplicação. A criação retorna 201 e as demais retornam 200, inclusive na repetição autorizada. A resposta contém `usuario` com dados públicos. Consulte a [política de replay](SEGURANCA.md).
 
 ### Catálogos
 
@@ -130,7 +132,7 @@ API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend
 { "username": "cintia", "pin": "083619" }
 ```
 
-**Login (response):**
+**Login (resposta parcial)**
 ```json
 { "token": "opaco-revogavel-expirável", "usuario": "CINTIA", "id_usuario": 1 }
 ```
@@ -159,18 +161,19 @@ O campo `versao` suporta controle de versão individual por registro editável: 
 |--------|-------------|
 | 400 | Requisição inválida / validação de negócio |
 | 401 | Não autenticado |
-| 403 | Sem permissão (não usado inicialmente, pois todos têm permissões iguais) |
+| 403 | Troca de PIN obrigatória |
 | 404 | Registro não encontrado |
-| 409 | Conflito: sobreposição de afastamento, versão desatualizada, CPF duplicado, CAT vinculada |
+| 409 | Login duplicado, última conta ativa ou chave incompatível na Entrega 1 |
 | 429 | Tentativas excessivas de autenticação |
 | 500 | Erro interno do servidor |
+| 503 | SQLite indisponível, saturação criptográfica ou capacidade de idempotência esgotada |
 
 > Respostas de erro de autenticação são genéricas e não revelam se a conta existe. Erros não expõem caminhos internos, consultas SQL, credenciais ou informações clínicas.
 
 ## Mecanismos de concorrência e idempotência
 
-- **Controle de versão individual por registro:** cada registro editável tem um número de versão; atualização exige `versão` correspondente à atual; em conflito, retorna 409.
-- **Revisão global:** usada para invalidação de caches do cliente (`_revision()` reaproveitado de `app/views/main_window.py`).
+- **Controle de versão individual previsto para etapas futuras.** Cada registro editável tem um número de versão; atualização exige `versão` correspondente à atual; em conflito, retorna 409.
+- **Revisão global prevista para os módulos futuros.** A interface atual consulta contas diretamente na API.
 - **Idempotência persistente:** operações reenviáveis incluem chave de idempotência armazenada no servidor; reenvio após falha de conexão não duplica registros. A idempotência não depende exclusivamente da detecção de sobreposição de atestados nem do hash de anexos.
 
 ## O que não está na API desta versão

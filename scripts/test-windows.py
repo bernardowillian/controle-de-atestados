@@ -8,7 +8,10 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NAVIGATION = "tests/test_navigation.py"
+TK_FILES = (
+    "tests/test_navigation.py", "tests/test_client_ui_v2.py", "tests/test_login_ui.py",
+    "tests/test_cid_selection_ui.py", "tests/test_form_fields_ui.py",
+)
 
 
 class CollectNavigation:
@@ -25,10 +28,10 @@ def main():
     # Keep pytest collection in the parent; each selected test gets a fresh
     # Python/Tcl interpreter. A failure remains a build-blocking failure.
     collection = CollectNavigation()
-    status = pytest.main(["--collect-only", "-q", NAVIGATION], plugins=[collection])
+    status = pytest.main(["--collect-only", "-q", *TK_FILES], plugins=[collection])
     if status != 0 or not collection.nodes:
         return int(status) or 1
-    commands = [["--ignore=" + NAVIGATION]] + [[node] for node in collection.nodes]
+    commands = [["--ignore=" + path for path in TK_FILES]] + [[node] for node in collection.nodes]
     failed = []
     for args in commands:
         print("Executar: " + " ".join(args), flush=True)
@@ -39,7 +42,7 @@ def main():
     if failed:
         print("Falhas: " + "; ".join(failed), flush=True)
         return 1
-    print(f"Suite geral e {len(collection.nodes)} testes de navegacao isolados aprovados.", flush=True)
+    print(f"Suite geral e {len(collection.nodes)} testes Tk isolados aprovados.", flush=True)
     return 0
 
 

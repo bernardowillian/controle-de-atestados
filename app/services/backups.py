@@ -4,8 +4,8 @@ import hashlib
 import hmac
 import os
 import secrets
-import sqlite3
 import tempfile
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +13,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from app.services.session import actor
 from app.services.audit import event
-from app.database.connection import connect, migrate_attachments, migrate_medical, migrate_simple_medical, migrate_cat_documents, migrate_deleted_catalogs
+from app.database.connection import (connect, SCHEMA_VERSION, migrate_attachments, migrate_medical,
+                                     migrate_simple_medical, migrate_cat_documents,
+                                     migrate_deleted_catalogs, migrate_v2_auth,
+                                     migrate_v9_to_v10)
 from app.services.storage import private_directory
 
 MAGIC = b"SSTBACKUP1\n"  # Legacy Fernet archives, bounded by their original format.
@@ -99,6 +102,11 @@ def validate_backup_password(password):
     if not isinstance(password,str) or (password and (not 6 <= len(password) <= 256 or not password.strip())):
         raise ValueError("Deixe a senha em branco ou informe de 6 a 256 caracteres.")
 
+def _contains_auth_material(db):
+    return any(db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+               for table in ("usuarios", "sessoes", "tentativas_login", "idempotencia"))
+
+
 def create_backup(path,destination,password="",log=True):
     validate_backup_password(password)
     destination=Path(destination)
@@ -108,6 +116,13 @@ def create_backup(path,destination,password="",log=True):
     with tempfile.TemporaryDirectory(prefix=".sst-snapshot-",dir=Path(path).parent) as folder:
         raw=Path(folder)/"snapshot.db"
         _snapshot_to(path,raw)
+        with connect(raw) as snapshot:
+            sensitive = _contains_auth_material(snapshot)
+        if not password and sensitive:
+            raise ValueError(
+                "Backups da versão 2.0 com contas, sessões ou tentativas de login "
+                "exigem senha de 6 a 256 caracteres."
+            )
         _write_archive(raw,destination,password)
     if log:
         event(path,"backup_criado")
@@ -182,29 +197,41 @@ def _validated_backup(path,source,password=""):
             version = incoming.execute("PRAGMA user_version").fetchone()[0]
             if version==3:
                 migrate_attachments(incoming)
-                version=4
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
             if version==4:
                 migrate_medical(incoming)
-                version=5
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
             if version==5:
                 migrate_simple_medical(incoming)
-                version=6
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
             if version==6:
                 migrate_cat_documents(incoming)
-                version=7
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
             if version==7:
                 migrate_deleted_catalogs(incoming)
-            elif version!=8:
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
+            if version==8:
+                migrate_v2_auth(incoming)
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
+            if version==9:
+                migrate_v9_to_v10(incoming)
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
+            if version!=SCHEMA_VERSION:
                 raise ValueError("Versão do backup incompatível.")
             with connect(path) as live:
                 if _schema(incoming)!=_schema(live):
                     raise ValueError("Estrutura do backup incompatível.")
+                if (live.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone()
+                        and not incoming.execute("SELECT 1 FROM usuarios WHERE ativo=1 LIMIT 1").fetchone()):
+                    raise ValueError("Backup incompatível com destino v2 com contas.")
             if incoming.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or incoming.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("O backup contém inconsistências.")
             # Validate attachment content as well as the database structure.
             for data,digest in incoming.execute("SELECT conteudo,sha256 FROM anexos UNION ALL SELECT conteudo,sha256 FROM cat_anexos"):
                 if data is None or not digest or not hmac.compare_digest(hashlib.sha256(data).hexdigest(),digest):
                     raise ValueError("O backup contém anexo indisponível ou corrompido.")
+            if not password and _contains_auth_material(incoming):
+                raise ValueError("Backup com autenticação exige criptografia.")
             yield incoming
 
 def verify_backup(path,source,password=""):
@@ -223,6 +250,12 @@ def restore_backup(path,source,password=""):
         create_backup(path,previous,password,log=False)
         incoming.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (?,?,?)",
                          (actor.get(),"backup_restaurado","sistema"))
+        # Sanitizar antes de publicar a imagem, inclusive em caso de falha.
+        incoming.execute(
+            """UPDATE sessoes SET revogada_em=?, motivo_revogacao='backup_restaurado'
+               WHERE revogada_em IS NULL""", (time.time(),)
+        )
+        incoming.execute("DELETE FROM idempotencia")
         incoming.commit()
         with connect(path) as live:
             incoming.backup(live,pages=256)

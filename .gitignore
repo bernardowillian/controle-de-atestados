@@ -35,3 +35,25 @@ dist/
 # Backups criptografados do aplicativo
 *.sstbackup
 .sst-*
+
+# Certificados e chaves de desenvolvimento (nunca versionar)
+certificados/
+certificados-dev/
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+
+# Ambiente local da versão 2.0
+data-v2/
+.v2-dev/
+
+idempotencia.secret
+
+# Históricos locais e exportações do OpenCode
+.opencode/
+opencode*.json*
+opencode*.md
+ses_*.json
+session-*.md

@@ -73,3 +73,41 @@
 ## Risco de hardware
 
 O HD apresentou **SMART PASSED**, mas possui **80.991 horas de funcionamento**. Isso eleva o risco de falha do disco; a cópia externa independente e a validação periódica de restauração são críticas.
+
+## Política efetiva da Entrega 1
+
+Os itens de infraestrutura, automação e acesso clínico acima são metas da plataforma. A entrega local cobre autenticação, contas e leitura de auditoria. Os parâmetros e comandos estão em [ENTREGA1.md](ENTREGA1.md).
+
+### Sessão e concorrência
+
+O processo Uvicorn usa WAL, chaves estrangeiras e conexões independentes. A inicialização repete somente o pedido de WAL em caso de SQLITE_BUSY, dentro do orçamento de 10 s. A versão é conferida novamente depois de obter o lock de cada migração. O servidor de desenvolvimento limita a concorrência do Uvicorn a 64. Para scrypt há duas vagas por padrão, com espera de até 3 s por derivação. Saturação devolve 503. O semáforo é local ao processo. Não multiplicar workers sem revisar esse limite e o cache de sessões.
+
+O login e a reautenticação comparam a credencial fora do lock de escrita. Após BEGIN IMMEDIATE o backend confere novamente o horário, a sessão, o digest do token, a conta, a obrigatoriedade de troca, a credencial e o bloqueio aplicável. Uma mudança de credencial invalida a verificação anterior. Uma revogação já confirmada impede a escrita. Se a escrita obteve o lock e foi autorizada primeiro, a revogação seguinte não desfaz o efeito. O logout só revoga a sessão apresentada. A troca do próprio PIN mantém essa sessão e revoga as demais. A redefinição administrativa e a desativação revogam todas as sessões da conta alvo.
+
+O GET de sessão devolve a projeção autorizada na leitura. Listagens de contas e auditoria ainda revalidam no mesmo snapshot de leitura da consulta. Uma leitura autorizada pode terminar depois de uma revogação posterior. A identificação para triggers usa ContextVar por requisição, restaurado no bloco finally.
+
+A validade máxima é 8 h e a inatividade é de 30 min. O backend registra atividade em memória e persiste ao atingir 5 s desde a última gravação. Reiniciar pode antecipar a expiração pelo intervalo ainda não persistido. A autorização verifica a inatividade mesmo quando o registro ainda existe. A limpeza global usa o vencimento absoluto ou a retenção de revogações de até sete dias para não excluir prematuramente uma sessão ativa em memória.
+
+### Origem e bloqueios
+
+O bloqueio começa em 5 falhas da combinação conta e origem, 10 da conta entre origens ou 20 da origem comum a várias contas. O atraso começa em 30 s e dobra até 900 s. A resposta 429 inclui Retry-After. A confirmação do PIN usa contadores separados por responsável e por responsável com origem. O sucesso de uma conta não zera o contador compartilhado da origem externa. Login inexistente também consome verificação scrypt fictícia e tentativas. A limpeza descarta contadores desbloqueados antigos após 24 h e prioriza remover os mais antigos sem bloqueio sob pressão de capacidade (20 mil linhas por padrão). Se só restarem bloqueios ativos, a transação que excederia a capacidade é recusada.
+
+Loopback, origem desconhecida e o endereço reconhecido do próprio proxy em modo confiável não impõem bloqueio coletivo. Permanecem os limites de conta, conta com origem e processamento. Uma rede NAT externa ainda pode compartilhar o limite de origem. Verificar a topologia antes da implantação.
+
+Uvicorn roda com `proxy_headers=False`. A aplicação usa o par TCP e ignora X-Forwarded-For por padrão. No futuro, se Caddy for a única entrada, restringir o backend ao proxy, habilitar `SST_TRUST_PROXY_HEADERS=1` e definir `SST_TRUSTED_PROXIES=127.0.0.1` somente se esse for o par observado. Não permitir clientes diretos com o mesmo endereço confiável. No [reverse_proxy do Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults), manter a política padrão de ignorar valores encaminhados pelo cliente externo. Uma topologia com proxies adicionais exige revisão explícita de cada salto.
+
+Com um único cabeçalho de até 2048 caracteres e no máximo 16 entradas não vazias, a aplicação percorre da direita para a esquerda até o primeiro IP não confiável. Para `203.0.113.10, 10.0.0.1`, a origem é `10.0.0.1` salvo confiança explícita nesse salto. Nesse caso é `203.0.113.10`. Prefixos à esquerda do cliente não participam. Duplicidade, excesso, IP inválido no trecho examinado ou ausência de cliente identificável levam ao par TCP. Nenhum Caddy foi configurado nesta etapa.
+
+### Idempotência de contas
+
+A UI gera um UUID por intenção para criar, editar, desativar e redefinir PIN. A mesma tentativa manual com conteúdo idêntico após erro de transporte ou 5xx mantém a chave na sessão, inclusive ao reconstruir a tela. A comparação local usa HMAC com segredo efêmero. PINs são limpos do formulário após a resposta. Alterar os campos, inclusive o PIN de confirmação, define outra intenção. Uma resposta definitiva encerra a intenção. A UI não repete automaticamente nem persiste chaves ao sair. Após reiniciar o cliente ou perder a sessão, conferir o resultado antes de reenviar.
+
+A API admite clientes sem chave, sem deduplicação nesse caso. O escopo combina ID do responsável, método, rota com alvo e SHA-256 da chave. O servidor identifica o conteúdo canônico por HMAC-SHA256. O segredo aleatório de 32 bytes fica em `idempotencia.secret` junto ao banco, fora do Git e do arquivo de backup, com modo 0600 em POSIX. Restringir o diretório e as ACLs, inclusive no Windows. Como alternativa, injetar `SST_IDEMPOTENCY_SECRET` de alta entropia por gestão de segredos. Manter o mesmo segredo entre reinícios. Um arquivo truncado é recusado. A perda ou rotação do segredo impede reconhecer conteúdo anterior durante a retenção. O comprometimento simultâneo do segredo e do banco expõe o PIN curto a adivinhação offline.
+
+A tabela contém metadados, HMAC, status e a projeção pública de conta, que inclui nome e login. Não contém o corpo, PIN, token ou Authorization. A autorização e a confirmação precedem o replay. Conteúdo divergente com chave vigente retorna 409. A resposta original não é uma consulta do estado atual. Efeito, auditoria e registro são confirmados juntos. A limpeza remove expirados ao iniciar e gravar, e a busca verifica a validade. Após 24 h não há garantia de deduplicação. A capacidade padrão de 20 mil registros válidos impede novas gravações com chave até liberar espaço (503 e rollback). Login, logout e troca do próprio PIN seguem suas regras de sessão.
+
+### Recuperação local
+
+Realizar a recuperação com o serviço parado e cópias protegidas. O código não coordena restauração online. Snapshots com contas, sessões, tentativas ou idempotência exigem criptografia na criação e na leitura. O formato atual usa scrypt, AES-CTR e HMAC. A senha aceita 6 a 256 caracteres. Usar uma senha longa, aleatória e independente dos PINs.
+
+A validação confere versão, estrutura, integridade, referências e hashes dos anexos. Uma base com contas recusa imagem sem conta ativa. A cópia de segurança anterior usa a mesma senha. O procedimento prepara a imagem temporária com evento de restauração, revogação de todas as sessões ainda ativas e exclusão da idempotência antes de publicar via SQLite backup. Preserva contas, histórico de auditoria, tentativas e dados operacionais do snapshot. Reautenticar e reconciliar operações pendentes antes de reenviar. A leitura de formatos antigos e o modo sem senha para bases sem material de autenticação servem à regressão. A v2 começará vazia, sem fluxo operacional de importação da v1.
