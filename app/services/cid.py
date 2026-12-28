@@ -5,6 +5,7 @@ import re
 import zipfile
 from pathlib import Path
 from app.database.connection import connect
+from app.services.errors import ConflictError, RuleError
 from app.services.text_rules import normalize_text, search_key
 
 SOURCE_URL = "https://www2.datasus.gov.br/cid10/V2008/downloads/CID10CSV.zip"
@@ -86,19 +87,22 @@ def manual_code(value):
     except ValueError:
         if re.fullmatch(r"[0-9A-Z][A-Z][0-9][0-9A-Z](?:\.[0-9A-Z]{1,2})?",raw):
             return raw
-        raise ValueError("Informe o código CID-10 ou CID-11 como consta no documento.") from None
+        raise RuleError("Informe o código CID-10 ou CID-11 como consta no documento.") from None
 
 def save_manual_cid(path,code,description):
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        return save_manual_cid_in(db,code,description)
+
+def save_manual_cid_in(db,code,description):
     code=manual_code(code)
     description=normalize_text(description)
     if not description or len(description)>1000:
-        raise ValueError("Informe uma descrição de até 1000 caracteres, conferida na fonte.")
-    with connect(path) as db:
-        db.execute("BEGIN IMMEDIATE")
-        if db.execute("SELECT 1 FROM cid_catalogo WHERE codigo=?",(code,)).fetchone():
-            raise ValueError("Código já cadastrado. Pesquise e selecione o existente.")
-        db.execute("INSERT INTO cid_catalogo(codigo,descricao,origem) VALUES (?,?,'manual')",(code,description))
-        db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_manual','cid_catalogo')")
+        raise RuleError("Informe uma descrição de até 1000 caracteres, conferida na fonte.")
+    if db.execute("SELECT 1 FROM cid_catalogo WHERE codigo=?",(code,)).fetchone():
+        raise ConflictError("Código já cadastrado. Pesquise e selecione o existente.",code="codigo_duplicado")
+    db.execute("INSERT INTO cid_catalogo(codigo,descricao,origem) VALUES (?,?,'manual')",(code,description))
+    db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_manual','cid_catalogo')")
     return code
 
 def catalog_count(path):
@@ -106,16 +110,19 @@ def catalog_count(path):
         return db.execute("SELECT count(*) FROM cid_catalogo").fetchone()[0]
 
 def search_cid(path,query="",limit=200,*,origin=""):
+    with connect(path) as db:
+        return search_cid_in(db,query,limit,origin=origin)
+
+def search_cid_in(db,query="",limit=200,*,origin=""):
     if origin not in ("","importado","manual"):
-        raise ValueError("Origem inválida.")
+        raise RuleError("Origem inválida.")
     q=search_key(query)
     terms=q.split()
     code=q.replace(".","")
     # Catalog descriptions are normalized on import/manual registration.
     # Filter in SQLite, returning only the requested rows.
     if len(terms)>100 or limit<0:
-        with connect(path) as db:
-            rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo").fetchall()
+        rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo").fetchall()
         matches=[dict(r) for r in rows if (not origin or r["origem"]==origin) and
                  (not q or r["codigo"].replace(".","").startswith(code) or
                   all(t in search_key(r["descricao"]) for t in terms))]
@@ -132,9 +139,8 @@ def search_cid(path,query="",limit=200,*,origin=""):
                           " AND ".join("instr(descricao,?)>0" for _ in terms)+"))")
         params.extend([code,*terms])
     where=" WHERE "+" AND ".join(conditions) if conditions else ""
-    with connect(path) as db:
-        total=db.execute("SELECT count(*) FROM cid_catalogo"+where,params).fetchone()[0]
-        rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo"+where+
-                        " ORDER BY (replace(codigo,'.','')!=?), (instr(replace(codigo,'.',''),?)!=1),codigo LIMIT ?",
-                        [*params,code,code,limit]).fetchall()
-        return [dict(r) for r in rows],total
+    total=db.execute("SELECT count(*) FROM cid_catalogo"+where,params).fetchone()[0]
+    rows=db.execute("SELECT codigo,descricao,origem FROM cid_catalogo"+where+
+                    " ORDER BY (replace(codigo,'.','')!=?), (instr(replace(codigo,'.',''),?)!=1),codigo LIMIT ?",
+                    [*params,code,code,limit]).fetchall()
+    return [dict(r) for r in rows],total

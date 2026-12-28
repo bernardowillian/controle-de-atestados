@@ -129,6 +129,7 @@ def run_full_restore(root, password):
         "sessoes",
         "tentativas_login",
         "idempotencia",
+        "revisao",
     }
     assert all(expected.values())
     backup = root / "integral.sstbackup"

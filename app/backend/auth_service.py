@@ -28,6 +28,7 @@ from app.backend.security import (
     verify_pin_guarded,
 )
 from app.backend.proxy import is_trusted_proxy
+from app.services.session import actor
 from app.database.connection import connect
 from app.services.text_rules import normalize_name
 
@@ -494,6 +495,53 @@ def run_authorized_mutation(
     raise session_invalid()
 
 
+def run_session_mutation(
+    config,
+    auth: Authenticated,
+    *,
+    method: str,
+    operation: str,
+    payload,
+    idempotency_key: str | None,
+    apply,
+    now: float | None = None,
+    require_key: bool = True,
+):
+    """Mutação operacional (sem reautenticação por PIN) em transação única.
+
+    Sob BEGIN IMMEDIATE: revalida sessão e conta, resolve o replay, executa
+    `apply(db)` -> (status_http, resposta) e grava a idempotência. Auditoria,
+    versão e revisão são gravadas na mesma transação; qualquer erro reverte tudo.
+    """
+    # Cadastros exigem a chave; as contas continuam a aceitá-la como opcional.
+    key = (idempotency.normalize_key(idempotency_key)
+           if require_key or idempotency_key is not None else None)
+    request_fp = idempotency.fingerprint(config, method, operation, payload) if key else None
+    with connect(config.database_path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        current = now_ts(now)
+        actor_row, error = check_session_in_tx(db, config, auth, current)
+        if error is None:
+            scope = dict(user_id=actor_row["user_id"], method=method, operation=operation, key=key)
+            replay = idempotency.lookup(
+                db, config, request_fingerprint=request_fp, now=current, **scope) if key else None
+            if replay is not None:
+                result = replay
+            else:
+                context = actor.set(audit.actor_label(actor_row["user_id"], actor_row["login"]))
+                try:
+                    result = apply(db)
+                finally:
+                    actor.reset(context)
+                if key:
+                    idempotency.store(
+                        db, config, request_fingerprint=request_fp, status_http=result[0],
+                        response=result[1], now=current, **scope)
+    if error is not None:
+        raise error
+    return result
+
+
 def _validated_attempt_login(username) -> str:
     try:
         return validate_login(username)
@@ -648,8 +696,9 @@ def login(
 
 
 def get_session(
-    config, token: str, now: float | None = None
+    config, token: str, now: float | None = None, *, touch: bool = True
 ) -> Authenticated:
+    """`touch=False` valida sem renovar a inatividade (consultas automáticas)."""
     current = now_ts(now)
     if not isinstance(token, str) or not token or len(token) > 512:
         raise session_invalid()
@@ -690,6 +739,8 @@ def get_session(
             _TOUCH_CACHE.pop(token_hash, None)
         raise session_invalid()
 
+    if not touch:
+        return _authenticated(row, float(row["expira_inatividade_em"]))
     new_inactivity = min(
         current + config.session_inactivity_seconds,
         float(row["expira_absoluta_em"]),
@@ -744,6 +795,10 @@ def get_session(
         _TOUCH_CACHE[token_hash] = max(
             current, float(row["ultimo_acesso_em"]), effective_last, _TOUCH_CACHE.get(token_hash, 0)
         )
+    return _authenticated(row, new_inactivity)
+
+
+def _authenticated(row, inactivity: float) -> Authenticated:
     user = {
         "id": row["user_id"],
         "nome": row["nome"],
@@ -758,7 +813,7 @@ def get_session(
         session_id=row["session_id"],
         token_hash=row["token_hash"],
         expira_absoluta_em=float(row["expira_absoluta_em"]),
-        expira_inatividade_em=new_inactivity,
+        expira_inatividade_em=inactivity,
     )
 
 

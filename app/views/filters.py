@@ -3,19 +3,19 @@ import customtkinter as ctk
 from app.views.native_widgets import Frame as NativeFrame, Label as NativeLabel, Button as NativeButton
 from app.theme import COLORS as C
 from app.services.text_rules import search_key
-from app.services.cadastros import list_catalog
 from app.views.form_fields import FullClickComboBox
 
 ALL = "— Todos —"
 
 def catalog_options(path,table,rows=(),key=None):
+    from app.services.cadastros import list_catalog  # somente telas locais legadas
     values=[r["nome"] for r in list_catalog(path,table)]
     if key:
         values.extend(r.get(key) for r in rows)
     return sorted({search_key(v) for v in values if v})
 
 class FilterBar(NativeFrame):
-    def __init__(self,master,labels,command):
+    def __init__(self,master,labels,command,inline=False):
         super().__init__(master,fg_color="transparent")
         self.command=command
         self.fields={}
@@ -29,6 +29,12 @@ class FilterBar(NativeFrame):
             field.set(ALL)
             field.pack(fill="x")
             self.fields[label]=field
+        if inline:  # cliente 2.0: botão padronizado na mesma linha dos campos
+            from app.views.ui import ActionButton
+            self.reset_button=ActionButton(self,"Limpar filtros",self.reset,kind="neutral",
+                                           icon="clear_filter")
+            self.reset_button.grid(row=(len(labels)-1)//3,column=min(len(labels),3),sticky="sw")
+            return
         self.reset_button=NativeButton(self,text="Limpar filtros",width=115,
                                       fg_color=C["muted"],command=self.reset)
         self.reset_button.grid(row=(len(labels)+2)//3,column=0,columnspan=3,sticky="w",pady=(4,2))

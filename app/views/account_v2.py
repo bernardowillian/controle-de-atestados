@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import customtkinter as ctk
 from app.theme import COLORS as C, FONT
+from app.views.ui import ActionButton
 from app.views.native_widgets import (
-    Button as NativeButton,
     Frame as NativeFrame,
     Label as NativeLabel,
 )
@@ -62,7 +62,7 @@ class AccountView(NativeFrame):
         self.grid_columnconfigure(0, weight=1)
         NativeLabel(
             self,
-            text=f"Conta: {user.get('nome', '')} ({user.get('usuario', '')}) • id {user.get('id_usuario', '')}",
+            text=f"Conta: {user.get('nome', '')} ({user.get('usuario', '')})",
             font=(FONT, 17, "bold"),
         ).grid(row=0, column=0, sticky="w", pady=(0, 8))
         self.notice = NativeLabel(
@@ -97,12 +97,7 @@ class AccountView(NativeFrame):
             form, placeholder_text="Confirmar novo PIN *", show="*", width=330, height=35
         )
         self.confirm_pin.pack(anchor="w", padx=16, pady=4)
-        self.change_button = NativeButton(
-            form,
-            text="Alterar PIN",
-            fg_color=C["primary"],
-            command=self.submit,
-        )
+        self.change_button = ActionButton(form, "Alterar PIN", self.submit, icon="key")
         self.change_button.pack(anchor="w", padx=16, pady=(8, 14))
         self.info = NativeLabel(
             self, text="", wraplength=680, justify="left", text_color=C["danger"]

@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS idx_atestados_funcionario ON atestados(funcionario_id
 CREATE INDEX IF NOT EXISTS idx_cats_atestado ON cats(atestado_id);
 """
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 BUSY_TIMEOUT_MS = 10000
 
 
@@ -345,6 +345,39 @@ def migrate_v9_to_v10(db) -> bool:
     return _run_migration(db, 9, 10, statements)
 
 
+VERSIONED_TABLES = ("unidades", "cargos", "medicos", "funcionarios")
+REVISION_TABLES = (*VERSIONED_TABLES, "cid_catalogo")
+
+
+def migrate_v10_to_v11(db) -> bool:
+    """Schema 10 -> 11: versão por registro editável e revisão global de cadastros.
+
+    A versão individual é incrementada explicitamente pelos serviços. A revisão
+    global é mantida por gatilhos para cobrir qualquer gravação nos cadastros.
+    """
+    statements = [
+        f"ALTER TABLE {table} ADD COLUMN versao INTEGER NOT NULL DEFAULT 1 CHECK(versao >= 1)"
+        for table in VERSIONED_TABLES
+        # Bancos reconstruídos a partir de snapshots antigos podem já ter a coluna.
+        if "versao" not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+    ]
+    statements += [
+        """CREATE TABLE IF NOT EXISTS revisao (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            valor INTEGER NOT NULL
+        )""",
+        "INSERT OR IGNORE INTO revisao(id,valor) VALUES (1,1)",
+    ]
+    for table in REVISION_TABLES:
+        for action in ("INSERT", "UPDATE", "DELETE"):
+            statements.append(
+                f"""CREATE TRIGGER IF NOT EXISTS revisao_{table}_{action.lower()}
+                    AFTER {action} ON {table}
+                    BEGIN UPDATE revisao SET valor=valor+1 WHERE id=1; END"""
+            )
+    return _run_migration(db, 10, 11, statements)
+
+
 def next_record_id(db, table):
     if table not in ("unidades", "cargos", "medicos", "funcionarios", "atestados", "cats", "anexos", "cat_anexos"):
         raise ValueError("Tabela inválida.")
@@ -384,6 +417,7 @@ def initialize(path: Path):
             (7, migrate_deleted_catalogs),
             (8, migrate_v2_auth),
             (9, migrate_v9_to_v10),
+            (10, migrate_v10_to_v11),
         )
         for expected, migration in steps:
             if _user_version(db) == expected:

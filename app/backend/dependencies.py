@@ -73,3 +73,14 @@ def ready_user(
     if session.user["trocar_pin"]:
         raise pin_change_required()
     return session
+
+
+def passive_user(
+    authorization: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> Authenticated:
+    """Sessão válida sem renovar a inatividade: para consultas periódicas automáticas."""
+    session = get_session(settings, _bearer_token(authorization), touch=False)
+    if session.user["trocar_pin"]:
+        raise pin_change_required()
+    return session

@@ -47,6 +47,14 @@ Este documento registra as **decisões aprovadas**, as **recomendações técnic
 38. Proibição de registro de credenciais e tokens nos logs técnicos.
 39. Auditoria de autenticação e de operações de gerenciamento de contas.
 
+### Complemento (Entrega 2.1)
+
+- PIN do responsável (política definitiva de 28/12/2026): criar usuário, alterar login, ativar, desativar, redefinir PIN de outra conta e alterar o próprio. Mudar só o nome não pede. Quem decide é o servidor, pelo registro gravado. Ver [SEGURANCA.md](SEGURANCA.md).
+- Estado do botão Salvar: habilitado só com alterações válidas; `ActionButton` preserva o estado pedido durante o carregamento (causa do defeito achado na homologação).
+- Identidade visual aprovada em 28/12/2026; obrigatória nas Entregas 3 a 7.
+- Unidades que diferem apenas por espaços em torno de separadores são equivalentes; nada é unificado automaticamente.
+- Padrão visual único em [PADRAO_VISUAL.md](PADRAO_VISUAL.md), sobre CustomTkinter/Tk, com ícones próprios.
+
 ## Decisões aprovadas (banco de dados)
 
 40. A versão 2.0 começará com uma base operacional nova.

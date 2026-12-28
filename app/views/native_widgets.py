@@ -62,7 +62,7 @@ class Frame(tk.Frame):
         if width is not None: kwargs["width"]=pixels(master,width)
         if height is not None: kwargs["height"]=pixels(master,height)
         super().__init__(master,bg=color(fg_color,master),bd=0,highlightthickness=pixels(master,border_width),
-                         highlightbackground=border_color,**kwargs)
+                         highlightbackground=border_color,highlightcolor=border_color,**kwargs)
 
     def cget(self,key):
         if key=="fg_color":

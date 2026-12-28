@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend. Topologia futura por HTTPS na rede interna (Caddy reverse proxy em `10.1.10.6:8445`, backend em `127.0.0.1:8002`). A Entrega 1 implementa serviço, autenticação, contas e leitura da auditoria em loopback. Os demais endpoints são propostas. Consulte os [contratos efetivos](ENTREGA1.md#3-contratos-da-api-apiv1).
+API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend. Topologia futura por HTTPS na rede interna (Caddy reverse proxy em `10.1.10.6:8445`, backend em `127.0.0.1:8002`). As Entregas 1 e 2 implementam, em loopback, autenticação, contas, leitura da auditoria, cadastros, CID e importação de funcionários. Atestados, CATs, relatórios e backup continuam como propostas. Contratos efetivos: [Entrega 1](ENTREGA1.md#3-contratos-da-api-apiv1) e [Entrega 2](ENTREGA2.md#4-contratos-apiv1).
 
 ## Princípios de projeto
 
@@ -19,6 +19,8 @@ API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend
 - A API não permite alteração arbitrária do histórico de auditoria.
 
 ## Inventário preliminar de endpoints
+
+> Este inventário inclui propostas. Só estão implementados autenticação, contas, auditoria, revisão, cadastros, CID e importação. Atestados, CATs, relatórios, Visão Geral e backup ainda não existem.
 
 ### Autenticação e sessão
 
@@ -40,9 +42,11 @@ API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend
 | POST | `/api/v1/users/{id}/reset-pin` | Sim | Redefinir PIN; revoga sessões da conta |
 | DELETE | `/api/v1/users/{id}` | Sim | Desativar conta (não excluir; impedir se for a última ativa) |
 
-As quatro mutações de contas exigem `confirmacao_pin`. O cliente envia `Idempotency-Key` por intenção. Sem o cabeçalho a API mantém compatibilidade sem garantia de deduplicação. A criação retorna 201 e as demais retornam 200, inclusive na repetição autorizada. A resposta contém `usuario` com dados públicos. Consulte a [política de replay](SEGURANCA.md).
+`POST`, `DELETE` e `reset-pin` exigem `confirmacao_pin` (PIN atual do responsável); `change-pin` exige o PIN atual. No `PUT`, o campo é opcional para mudar só o nome e obrigatório quando login ou situação mudam em relação ao gravado; sem ele a resposta é `403 confirmacao_obrigatoria`. PIN incorreto retorna `401 confirmacao_invalida` sem encerrar a sessão. O cliente envia `Idempotency-Key` por intenção; sem o cabeçalho não há garantia de deduplicação. A criação retorna 201 e as demais retornam 200, inclusive na repetição autorizada. A resposta contém `usuario` com dados públicos. Consulte a [política de replay](SEGURANCA.md).
 
 ### Catálogos
+
+Implementados na Entrega 2. Mutações exigem `Idempotency-Key`; PUT e DELETE exigem `versao`.
 
 | Método | Endpoint | Autenticação | Finalidade |
 |--------|----------|--------------|------------|
@@ -70,7 +74,9 @@ As quatro mutações de contas exigem `confirmacao_pin`. O cliente envia `Idempo
 | PUT | `/api/v1/funcionarios/{id}` | Sim | Editar funcionário |
 | DELETE | `/api/v1/funcionarios/{id}` | Sim | Excluir funcionário (com verificação de dependências: atestados, CATs, anexos) |
 | GET | `/api/v1/funcionarios/{id}/dependencias` | Sim | Contagem de atestados, CATs e anexos vinculados |
-| POST | `/api/v1/funcionarios/import` | Sim | Importar funcionários de planilha XLS/XLSX (com prévia) |
+| POST | `/api/v1/funcionarios/import/previa` | Sim | Classificar o lote lido da planilha, sem gravar |
+| POST | `/api/v1/funcionarios/import` | Sim | Confirmar a importação (assinatura da prévia) |
+| GET | `/api/v1/revisao` | Sim | Revisão global dos cadastros |
 
 ### Atestados
 
@@ -134,7 +140,15 @@ As quatro mutações de contas exigem `confirmacao_pin`. O cliente envia `Idempo
 
 **Login (resposta parcial)**
 ```json
-{ "token": "opaco-revogavel-expirável", "usuario": "CINTIA", "id_usuario": 1 }
+{
+  "token": "opaco-revogavel-expirável",
+  "id_usuario": 1,
+  "usuario": "CINTIA",
+  "nome": "CINTIA",
+  "trocar_pin": false,
+  "expira_em": "2026-12-14T20:00:00+00:00",
+  "expira_inatividade_em": "2026-12-14T12:30:00+00:00"
+}
 ```
 
 **Atestado (request/response):**
@@ -163,7 +177,8 @@ O campo `versao` suporta controle de versão individual por registro editável: 
 | 401 | Não autenticado |
 | 403 | Troca de PIN obrigatória |
 | 404 | Registro não encontrado |
-| 409 | Login duplicado, última conta ativa ou chave incompatível na Entrega 1 |
+| 409 | Duplicidade, conflito de versão, registro em uso ou com dependências, prévia desatualizada, última conta ativa, chave incompatível |
+| 413 | Corpo da requisição acima de 2 MiB |
 | 429 | Tentativas excessivas de autenticação |
 | 500 | Erro interno do servidor |
 | 503 | SQLite indisponível, saturação criptográfica ou capacidade de idempotência esgotada |
@@ -172,8 +187,8 @@ O campo `versao` suporta controle de versão individual por registro editável: 
 
 ## Mecanismos de concorrência e idempotência
 
-- **Controle de versão individual previsto para etapas futuras.** Cada registro editável tem um número de versão; atualização exige `versão` correspondente à atual; em conflito, retorna 409.
-- **Revisão global prevista para os módulos futuros.** A interface atual consulta contas diretamente na API.
+- **Controle de versão individual** nos cadastros (Entrega 2): alteração e exclusão exigem a `versao` atual; em conflito, retorna 409. Atestados e CATs o receberão na Entrega 3.
+- **Revisão global** (`GET /api/v1/revisao`): usada pela interface para recarregar listas; não substitui a versão do registro.
 - **Idempotência persistente:** operações reenviáveis incluem chave de idempotência armazenada no servidor; reenvio após falha de conexão não duplica registros. A idempotência não depende exclusivamente da detecção de sobreposição de atestados nem do hash de anexos.
 
 ## O que não está na API desta versão

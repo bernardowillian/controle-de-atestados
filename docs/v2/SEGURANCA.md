@@ -78,6 +78,12 @@ O HD apresentou **SMART PASSED**, mas possui **80.991 horas de funcionamento**. 
 
 Os itens de infraestrutura, automação e acesso clínico acima são metas da plataforma. A entrega local cobre autenticação, contas e leitura de auditoria. Os parâmetros e comandos estão em [ENTREGA1.md](ENTREGA1.md).
 
+### Cadastros e importação (Entrega 2)
+
+Mutações exigem `Idempotency-Key` e revalidam a sessão dentro da transação, antes de gravar ou repetir uma resposta. O responsável vem sempre da sessão. As respostas guardadas para replay contêm identificadores, versões e resumos, sem CPF. A prévia da importação não devolve CPF e o arquivo da planilha não sai do cliente. O corpo das requisições é limitado a 2 MiB. A exclusão de funcionário com histórico é recusada.
+
+`GET /funcionarios?busca=` aceita CPF. O cliente v2 não usa o parâmetro e o backend não registra a query string, mas um proxy reverso a registraria: tratar antes da implantação.
+
 ### Sessão e concorrência
 
 O processo Uvicorn usa WAL, chaves estrangeiras e conexões independentes. A inicialização repete somente o pedido de WAL em caso de SQLITE_BUSY, dentro do orçamento de 10 s. A versão é conferida novamente depois de obter o lock de cada migração. O servidor de desenvolvimento limita a concorrência do Uvicorn a 64. Para scrypt há duas vagas por padrão, com espera de até 3 s por derivação. Saturação devolve 503. O semáforo é local ao processo. Não multiplicar workers sem revisar esse limite e o cache de sessões.
@@ -100,11 +106,15 @@ Com um único cabeçalho de até 2048 caracteres e no máximo 16 entradas não v
 
 ### Idempotência de contas
 
-A UI gera um UUID por intenção para criar, editar, desativar e redefinir PIN. A mesma tentativa manual com conteúdo idêntico após erro de transporte ou 5xx mantém a chave na sessão, inclusive ao reconstruir a tela. A comparação local usa HMAC com segredo efêmero. PINs são limpos do formulário após a resposta. Alterar os campos, inclusive o PIN de confirmação, define outra intenção. Uma resposta definitiva encerra a intenção. A UI não repete automaticamente nem persiste chaves ao sair. Após reiniciar o cliente ou perder a sessão, conferir o resultado antes de reenviar.
+A UI gera um UUID por intenção para criar, editar, desativar e redefinir PIN. Criar, mudar login ou situação, desativar e redefinir PIN enviam o PIN de confirmação. A mesma tentativa manual com conteúdo idêntico após erro de transporte ou 5xx mantém a chave na sessão, inclusive ao reconstruir a tela. A comparação local usa HMAC com segredo efêmero. PINs são limpos do formulário após a resposta. Alterar os campos, inclusive os PINs, define outra intenção. Uma resposta definitiva encerra a intenção. A UI não repete automaticamente nem persiste chaves ao sair. Após reiniciar o cliente ou perder a sessão, conferir o resultado antes de reenviar.
 
 A API admite clientes sem chave, sem deduplicação nesse caso. O escopo combina ID do responsável, método, rota com alvo e SHA-256 da chave. O servidor identifica o conteúdo canônico por HMAC-SHA256. O segredo aleatório de 32 bytes fica em `idempotencia.secret` junto ao banco, fora do Git e do arquivo de backup, com modo 0600 em POSIX. Restringir o diretório e as ACLs, inclusive no Windows. Como alternativa, injetar `SST_IDEMPOTENCY_SECRET` de alta entropia por gestão de segredos. Manter o mesmo segredo entre reinícios. Um arquivo truncado é recusado. A perda ou rotação do segredo impede reconhecer conteúdo anterior durante a retenção. O comprometimento simultâneo do segredo e do banco expõe o PIN curto a adivinhação offline.
 
-A tabela contém metadados, HMAC, status e a projeção pública de conta, que inclui nome e login. Não contém o corpo, PIN, token ou Authorization. A autorização e a confirmação precedem o replay. Conteúdo divergente com chave vigente retorna 409. A resposta original não é uma consulta do estado atual. Efeito, auditoria e registro são confirmados juntos. A limpeza remove expirados ao iniciar e gravar, e a busca verifica a validade. Após 24 h não há garantia de deduplicação. A capacidade padrão de 20 mil registros válidos impede novas gravações com chave até liberar espaço (503 e rollback). Login, logout e troca do próprio PIN seguem suas regras de sessão.
+A tabela contém metadados, HMAC, status e a projeção pública de conta, que inclui nome e login. Não contém o corpo, PIN, token ou Authorization. A autorização (e, quando exigida, a confirmação por PIN) precede o replay. Conteúdo divergente com chave vigente retorna 409. A resposta original não é uma consulta do estado atual. Efeito, auditoria e registro são confirmados juntos. A limpeza remove expirados ao iniciar e gravar, e a busca verifica a validade. Após 24 h não há garantia de deduplicação. A capacidade padrão de 20 mil registros válidos impede novas gravações com chave até liberar espaço (503 e rollback). Login, logout e troca do próprio PIN seguem suas regras de sessão.
+
+### Confirmação por PIN (política definitiva, 28/12/2026)
+
+O PIN atual do responsável é exigido para criar usuário, alterar login, ativar, desativar, redefinir PIN de outra conta e alterar o próprio. Mudar só o nome e as operações do dia a dia usam a sessão revalidada. O servidor decide pela comparação com o registro gravado, na própria transação, e o bloqueio por tentativas vale para todas as operações confirmadas. Isso elimina a brecha da primeira versão da 2.1, em que uma sessão aberta permitia criar uma conta conhecida e assumir as demais. Detalhes na [Entrega 2.1](ENTREGA2_1.md#6-política-de-confirmação-por-pin).
 
 ### Recuperação local
 

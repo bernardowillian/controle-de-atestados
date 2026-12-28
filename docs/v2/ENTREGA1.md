@@ -65,6 +65,8 @@ A `v1.1.0`, as branches `main` e `maintenance/1.x` e a tag `v1.1.0` permanecem i
 
 ## 3. Contratos da API (`/api/v1/`)
 
+> **Alterado pela [Entrega 2.1](ENTREGA2_1.md#6-política-de-confirmação-por-pin):** criar, editar e desativar contas não usam mais `confirmacao_pin`; a tabela abaixo é o registro histórico da Entrega 1.
+
 | Método | Rota | Autenticação | Resumo |
 |--------|------|--------------|--------|
 | GET | `/` e `/health` | Não | Health check: `{"status": "ok", "servico": "controle-de-atestados", "versao_api": "v1"}`. |

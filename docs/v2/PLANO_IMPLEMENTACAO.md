@@ -119,6 +119,12 @@ A implantação no servidor da empresa ocorrerá em uma etapa posterior.
 
 ---
 
+## Etapa complementar 2.1 — Consolidação, interface e experiência
+
+Não é uma oitava entrega. Consolida a Entrega 2 antes da Entrega 3: correções de auditoria, padrão visual reutilizável e 15 melhorias de uso. Registro em [ENTREGA2_1.md](ENTREGA2_1.md). Visual aprovado em 28/12/2026; `PADRAO_VISUAL.md` é obrigatório nas Entregas 3 a 7. **Entregas 2 e 2.1 encerradas** com homologação manual aprovada em 28/12/2026. A Entrega 3 aguarda orientação do responsável.
+
+---
+
 ## Entrega 3 — Atestados, CATs, anexos e concorrência
 
 **Objetivo:** Expor atestados, CATs e anexos pela API, com controle de sobreposição, versão individual por registro e idempotência.

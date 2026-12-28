@@ -17,9 +17,12 @@ from app.backend.config import Settings
 from app.backend.errors import ApiError
 from app.backend.routes import audit as audit_routes
 from app.backend.routes import auth as auth_routes
+from app.backend.routes import catalogs as catalog_routes
 from app.backend.routes import health as health_routes
 from app.backend.routes import users as user_routes
+from app.backend.limits import BodyLimitMiddleware
 from app.database.connection import connect, initialize
+from app.services.errors import RuleError
 
 logger = logging.getLogger("controle_atestados.backend")
 
@@ -94,6 +97,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status_code=exc.status_code,
             content=exc.payload(),
             headers=exc.headers,
+        )
+        _apply_common_headers(response, uuid.uuid4().hex)
+        return response
+
+    @app.exception_handler(RuleError)
+    async def rule_error_handler(request: Request, exc: RuleError):
+        response = JSONResponse(
+            status_code=exc.status,
+            content=ApiError(exc.status, exc.code, str(exc), details=exc.details).payload(),
         )
         _apply_common_headers(response, uuid.uuid4().hex)
         return response
@@ -201,4 +213,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_routes.router, prefix="/api/v1")
     app.include_router(user_routes.router, prefix="/api/v1")
     app.include_router(audit_routes.router, prefix="/api/v1")
+    app.include_router(catalog_routes.router, prefix="/api/v1")
+    app.add_middleware(BodyLimitMiddleware)
     return app

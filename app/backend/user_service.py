@@ -5,6 +5,7 @@ from app.backend import audit
 from app.backend.account_rules import (
     safe_user,
     validate_login,
+    now_ts,
     validate_name,
     validate_new_pin,
 )
@@ -13,6 +14,7 @@ from app.backend.auth_service import (
     authorized_read,
     revoke_user_sessions,
     run_authorized_mutation,
+    run_session_mutation,
 )
 from app.backend.errors import ApiError, invalid_request
 from app.backend.security import hash_pin_with_new_salt_guarded
@@ -23,6 +25,12 @@ def list_users(config, session=None) -> list[dict]:
     with (authorized_read(config, session) if session else connect(config.database_path)) as db:
         rows = db.execute("SELECT * FROM usuarios ORDER BY id").fetchall()
         return [safe_user(row) for row in rows]
+
+
+def _actor_row(db, auth: Authenticated):
+    """Identidade atual do responsável, lida dentro da transação já autorizada."""
+    row = _fetch_user(db, auth.user["id"])
+    return {"user_id": row["id"], "login": row["login"]}
 
 
 def _fetch_user(db, user_id: int):
@@ -99,12 +107,13 @@ def _update_user_impl(
     config,
     target_id: int,
     responsible: Authenticated,
-    confirmacao_pin: str,
     *,
     nome: str | None,
     login: str | None,
     ativo: bool | None,
+    confirmacao_pin: str | None,
     origin,
+    require_pin: bool = False,
     now: float | None,
     idempotency_key: str | None,
     method: str,
@@ -114,7 +123,9 @@ def _update_user_impl(
         raise invalid_request("Informe ao menos um campo para alterar.")
     clean_nome = validate_name(nome) if nome is not None else None
     clean_login = validate_login(login) if login is not None else None
-    payload = {"confirmacao_pin": confirmacao_pin}
+    payload = {}
+    if confirmacao_pin is not None:
+        payload["confirmacao_pin"] = confirmacao_pin
     if nome is not None:
         payload["nome"] = nome
     if login is not None:
@@ -122,11 +133,23 @@ def _update_user_impl(
     if ativo is not None:
         payload["ativo"] = ativo
 
-    def apply(db, actor_row, tx_now):
+    def apply(db, actor_row, tx_now, confirmed):
         target = _require_target(db, target_id)
         desired_nome = clean_nome if clean_nome is not None else target["nome"]
         desired_login = clean_login if clean_login is not None else target["login"]
         desired_ativo = int(ativo) if ativo is not None else int(target["ativo"])
+        # Decidido pelo estado persistido, dentro da transação: só a troca de nome
+        # dispensa o PIN do responsável.
+        if not confirmed and (
+            require_pin
+            or desired_login != target["login"]
+            or desired_ativo != int(target["ativo"])
+        ):
+            raise ApiError(
+                403,
+                "confirmacao_obrigatoria",
+                "Informe seu PIN atual para autorizar esta operação.",
+            )
         if desired_login != target["login"]:
             duplicate = db.execute(
                 "SELECT id FROM usuarios WHERE login=? COLLATE NOCASE AND id<>?",
@@ -173,27 +196,40 @@ def _update_user_impl(
                         )
         return 200, {"usuario": safe_user(_fetch_user(db, target_id))}
 
-    response = run_authorized_mutation(
+    if confirmacao_pin is not None:
+        response = run_authorized_mutation(
+            config,
+            responsible,
+            confirmacao_pin,
+            origin,
+            now,
+            allow_pin_change=False,
+            method=method,
+            operation=operation,
+            payload=payload,
+            idempotency_key=idempotency_key,
+            apply=lambda db, actor_row, tx_now: apply(db, actor_row, tx_now, True),
+        )
+        return response["usuario"]
+    response = run_session_mutation(
         config,
         responsible,
-        confirmacao_pin,
-        origin,
-        now,
-        allow_pin_change=False,
+        now=now,
         method=method,
         operation=operation,
         payload=payload,
         idempotency_key=idempotency_key,
-        apply=apply,
+        apply=lambda db: apply(db, _actor_row(db, responsible), now_ts(now), False),
+        require_key=False,
     )
-    return response["usuario"]
+    return response[1]["usuario"]
 
 
 def update_user(
     config,
     target_id: int,
     responsible: Authenticated,
-    confirmacao_pin: str,
+    confirmacao_pin: str | None = None,
     *,
     nome: str | None = None,
     login: str | None = None,
@@ -206,10 +242,10 @@ def update_user(
         config,
         target_id,
         responsible,
-        confirmacao_pin,
         nome=nome,
         login=login,
         ativo=ativo,
+        confirmacao_pin=confirmacao_pin,
         origin=origin,
         now=now,
         idempotency_key=idempotency_key,
@@ -231,11 +267,12 @@ def deactivate_user(
         config,
         target_id,
         responsible,
-        confirmacao_pin,
         nome=None,
         login=None,
         ativo=False,
+        confirmacao_pin=confirmacao_pin,
         origin=origin,
+        require_pin=True,
         now=now,
         idempotency_key=idempotency_key,
         method="DELETE",

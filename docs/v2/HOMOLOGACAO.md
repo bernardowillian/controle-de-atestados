@@ -84,3 +84,14 @@ Usar Python 3.12 x64 e executar `python scripts/test-windows.py` no ambiente de 
 O desktop usa `requirements.txt`, o ambiente de teste inclui `requirements-backend.txt`. O build exclui FastAPI, Uvicorn e app.backend e coleta os dados do certifi. O autoteste em fonte inclui HTTPS real em loopback e recuperação. O modo congelado verifica os serviços legados em diretório temporário e o ciclo da janela v2 sem subir servidor. Ainda é necessário testar TLS contra backend sintético externo ao pacote e executar o binário real.
 
 O cliente identifica o desenvolvimento como `2.0.0.dev1`. O Inno Setup, o script de instalador e o workflow manual ainda têm nomes e metadados de 1.1.0. Não distribuir esses artefatos como v2. Antes de empacotar uma prévia, separar AppId, diretório, nome do arquivo e metadados de versão do canal estável. Nenhum instalador foi publicado ou homologado.
+
+## Entregas 2 e 2.1
+
+**Em 28/12/2026, o responsável pelo projeto aprovou a homologação manual local das Entregas 2 e 2.1**, com schema v11 e dados fictícios.
+
+- Primeiro foram aprovados identidade visual, cores, ícones, organização das telas, diálogos, menu lateral e demais ajustes de interface.
+- Na mesma data apareceram o defeito do botão **Salvar** e a revisão da política de PIN. As duas correções foram implementadas e depois aprovadas pelo responsável.
+
+Resultados automatizados: 326 testes em três suítes consecutivas e 1.050 verificações direcionadas. Validação pelo agente de desenvolvimento: operação real com servidor e cliente em processos separados e inspeção visual em quatro resoluções no Linux. Detalhes na [Entrega 2.1](ENTREGA2_1.md).
+
+A aprovação não abrange Windows (inclusive as escalas de tela), implantação corporativa, infraestrutura ou uso de dados reais. A recuperação de rascunhos após sessão expirada segue pendente.

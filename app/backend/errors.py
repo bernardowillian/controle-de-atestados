@@ -3,15 +3,20 @@ from __future__ import annotations
 
 
 class ApiError(Exception):
-    def __init__(self, status_code: int, code: str, message: str, headers: dict | None = None):
+    def __init__(self, status_code: int, code: str, message: str, headers: dict | None = None,
+                 details: dict | None = None):
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.headers = headers or {}
+        self.details = details or {}
 
     def payload(self) -> dict:
-        return {"erro": {"codigo": self.code, "mensagem": self.message}}
+        error = {"codigo": self.code, "mensagem": self.message}
+        if self.details:
+            error["detalhes"] = self.details
+        return {"erro": error}
 
 
 def invalid_request(message: str = "Dados da requisição inválidos.") -> ApiError:

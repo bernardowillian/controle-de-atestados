@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 TK_FILES = (
     "tests/test_navigation.py", "tests/test_client_ui_v2.py", "tests/test_login_ui.py",
+    "tests/test_catalog_ui_v2.py", "tests/test_ux_v21.py", "tests/test_save_button.py",
     "tests/test_cid_selection_ui.py", "tests/test_form_fields_ui.py",
 )
 

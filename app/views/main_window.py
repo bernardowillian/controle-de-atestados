@@ -6,7 +6,6 @@ import secrets
 from time import perf_counter
 
 import customtkinter as ctk
-from tkinter import messagebox
 
 from app import __version__
 from app.client.config import ClientConfig
@@ -19,18 +18,22 @@ from app.client.errors import (
     TlsError,
 )
 from app.client.http import ApiClient
+from app.client.intents import Intents
 from app.client.worker import BackgroundRunner
 from app.paths import is_production
 from app.services.startup_log import log_event
-from app.theme import APP_NAME, COLORS as C, FONT
+from app.theme import APP_NAME, COLORS as C, FONT, FONTS, SIZES
+from app.views import dialogs
 from app.views.account_v2 import AccountView, friendly_error
-from app.views.fast_scroll import FastScrollFrame
+from app.views.catalogs_v2 import CatalogView
 from app.views.login_v2 import LoginView
 from app.views.native_widgets import (
-    Button as NativeButton,
     Frame as NativeFrame,
     Label as NativeLabel,
+    pixels,
 )
+from app.views.sidebar import Sidebar
+from app.views.ui import ActionButton, style_ttk
 from app.views.users_v2 import UsersView
 
 NAV = (
@@ -47,6 +50,18 @@ NAV = (
     "Usuários",
 )
 DEFAULT_MODULE = "Usuários"
+NAV_ICONS = {
+    "Visão geral": "overview", "Funcionários": "employees", "Unidades": "units", "Cargos": "roles",
+    "Médicos": "doctors", "Atestados": "certificates", "Controle de CAT": "cat",
+    "Relatórios": "reports", "Backup": "backup", "Configurações": "settings", "Usuários": "users",
+}
+MODULE_TITLES = {"Usuários": "Gerenciamento de usuários"}
+CATALOG_MODULES = {
+    "Funcionários": "funcionarios",
+    "Unidades": "unidades",
+    "Cargos": "cargos",
+    "Médicos": "medicos",
+}
 
 
 class MainWindow(ctk.CTk):
@@ -59,7 +74,7 @@ class MainWindow(ctk.CTk):
         self.login_view: LoginView | None = None
         self.users_view: UsersView | None = None
         self.account_view: AccountView | None = None
-        self.sidebar = None
+        self.sidebar: Sidebar | None = None
         self.buttons: dict = {}
         self.content = None
         self.header_title = None
@@ -71,13 +86,16 @@ class MainWindow(ctk.CTk):
         self._navigation_busy = False
         self._health_after_id = None
         self._health_inflight = False
+        self.catalog_views: dict = {}
+        self._revision_after_id = None
+        self._revision_inflight = False
         self._logout_inflight = False
         self._close_after_logout = False
         self._closing = False
         self._session_epoch = 0
         self._login_attempt = None
         self._close_grace_after_id = None
-        self._connection_state = ("checking", "Conexão: verificando servidor...")
+        self._connection_state = ("checking", "Verificando servidor...")
         self._last_successful_health = None
 
         try:
@@ -93,6 +111,7 @@ class MainWindow(ctk.CTk):
             max_workers=self.config.worker_threads,
         )
         self.title(APP_NAME)
+        style_ttk(self)
         self.protocol("WM_DELETE_WINDOW", self.close_session)
         self.bind("<F11>", self._toggle_fullscreen_event, add="+")
         self.bind("<Escape>", self._exit_fullscreen_event, add="+")
@@ -114,6 +133,8 @@ class MainWindow(ctk.CTk):
 
     def _clear_root(self) -> None:
         self._login_attempt = None
+        self._cancel_revision()
+        self.catalog_views = {}
         for child in list(self.winfo_children()):
             try:
                 child.destroy()
@@ -132,16 +153,19 @@ class MainWindow(ctk.CTk):
 
     def report_callback_exception(self, exc_type, exc_value, exc_traceback):
         log_event("falha_interface", exc_value)
-        messagebox.showerror(
-            APP_NAME,
-            "Ocorreu um erro na interface. Consulte o log de inicialização.",
-            parent=self,
-        )
+        if self._closing or getattr(self, "_reporting_error", False):
+            return
+        self._reporting_error = True  # uma falha dentro do aviso não abre outro
+        try:
+            dialogs.notify(self, "error", "Erro na interface",
+                           "Ocorreu um erro na interface. Consulte o log de inicialização.")
+        finally:
+            self._reporting_error = False
 
     def destroy(self):
         self._closing = True
         self._login_attempt = None
-        for name in ("_health_after_id", "_close_grace_after_id"):
+        for name in ("_health_after_id", "_close_grace_after_id", "_revision_after_id"):
             after_id = getattr(self, name, None)
             if after_id is not None:
                 try:
@@ -207,7 +231,7 @@ class MainWindow(ctk.CTk):
             self._schedule_health()
             return
         if self._last_successful_health is None:
-            self._connection_state = ("checking", "Conexão: verificando servidor...")
+            self._connection_state = ("checking", "Verificando servidor...")
             self._render_connection_state()
         self._health_inflight = True
         self.runner.submit(self.api.health, self._health_ok, self._health_failed)
@@ -217,7 +241,7 @@ class MainWindow(ctk.CTk):
         if self._closing:
             return
         self._last_successful_health = perf_counter()
-        self._connection_state = ("connected", "Conexão: servidor disponível")
+        self._connection_state = ("connected", "Servidor conectado")
         self._render_connection_state()
         self._schedule_health()
 
@@ -249,9 +273,49 @@ class MainWindow(ctk.CTk):
                 "offline": C["danger"],
                 "tls": C["danger"],
             }
+            # Símbolo e texto: o estado não depende só da cor.
+            symbol = {"connected": "●", "checking": "○"}.get(state, "▲")
             label.configure(
-                text=text, text_color=colors.get(state, C["muted"])
+                text=f"{symbol} {text}", text_color=colors.get(state, C["muted"])
             )
+
+    # -- atualização entre clientes ----------------------------------------
+    def _cancel_revision(self) -> None:
+        if getattr(self, "_revision_after_id", None) is not None:
+            try:
+                self.after_cancel(self._revision_after_id)
+            except Exception:
+                pass
+        self._revision_after_id = None
+        self._revision_inflight = False
+
+    def _schedule_revision(self) -> None:
+        if not self._closing:
+            self._revision_after_id = self.after(
+                int(self.config.health_interval_ms), self._check_revision)
+
+    def _check_revision(self) -> None:
+        """Consulta leve enquanto um cadastro está visível; não renova a sessão."""
+        self._revision_after_id = None
+        if self._closing or not self.authenticated:
+            return
+        view = self.catalog_views.get(self._active_module)
+        if view is None or self._revision_inflight or self._logout_inflight:
+            self._schedule_revision()
+            return
+        self._revision_inflight = True
+
+        def success(value):
+            self._revision_inflight = False
+            view.check_revision(value)
+
+        def failure(exc):
+            self._revision_inflight = False
+            if isinstance(exc, (SessionExpiredError, PinChangeRequiredError)):
+                self._handle_auth_error_from_view(exc)
+
+        self.runner.submit(lambda api=self.api: api.revision(), success, failure, owner=view)
+        self._schedule_revision()
 
     # -- login --------------------------------------------------------------
     def _center_window(self, width: int, height: int) -> None:
@@ -354,8 +418,11 @@ class MainWindow(ctk.CTk):
         log_event("login_autorizado")
         self.title(f"{APP_NAME} • {self.user['nome']}")
         self.resizable(True, True)
-        self.minsize(960, 640)
-        self.geometry("1200x760+0+0")
+        screen_w, screen_h = self.winfo_screenwidth(), self.winfo_screenheight()
+        width, height = min(pixels(self, 1280), screen_w), min(pixels(self, 800), screen_h - 48)
+        # Em pixels físicos, para caber em 1280x720 mesmo com escala de 125%.
+        self.minsize(min(1024, screen_w), min(600, screen_h - 48))
+        self.geometry(f"{width}x{height}+0+0")
         if self.user["trocar_pin"]:
             self._build_mandatory_account_change()
         else:
@@ -364,10 +431,7 @@ class MainWindow(ctk.CTk):
     # -- painel -------------------------------------------------------------
     def _user_identification(self) -> str:
         user = self.user or {}
-        return (
-            f"Usuário: {user.get('nome', '')} ({user.get('usuario', '')}) "
-            f"• id {user.get('id_usuario', '')}"
-        )
+        return user.get("nome", "")
 
     def _build_dashboard(self) -> None:
         self._clear_root()
@@ -376,148 +440,61 @@ class MainWindow(ctk.CTk):
         self._navigation_busy = False
         self.sidebar_visible = True
         self.fullscreen = False
+        self.grid_columnconfigure(0, weight=0)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=0)
         self.grid_rowconfigure(1, weight=1)
 
-        self.sidebar = NativeFrame(
-            self, width=232, corner_radius=0, fg_color=C["sidebar"]
-        )
+        self.sidebar = Sidebar(self, [(name, NAV_ICONS[name]) for name in NAV],
+                               self.request_navigation, self.toggle_sidebar,
+                               f"Uso interno • v{__version__}")
         self.sidebar.grid(row=0, column=0, rowspan=2, sticky="nsew")
-        self.sidebar.grid_propagate(False)
-        self.sidebar.grid_columnconfigure(0, weight=1)
-        self.sidebar.grid_rowconfigure(3 + len(NAV), weight=1)
-        NativeLabel(
-            self.sidebar,
-            text="Gaúcha",
-            font=(FONT, 32, "bold"),
-            text_color=C["sidebar_text"],
-            anchor="w",
-        ).grid(row=0, column=0, padx=20, pady=(24, 0), sticky="ew")
-        NativeLabel(
-            self.sidebar,
-            text="ALIMENTAÇÃO COLETIVA",
-            font=(FONT, 11),
-            text_color=C["sidebar_text"],
-        ).grid(row=1, column=0, padx=20, sticky="w")
-        NativeLabel(
-            self.sidebar,
-            text="SEGURANÇA DO TRABALHO",
-            font=(FONT, 11, "bold"),
-            text_color=C["sidebar_text"],
-        ).grid(row=2, column=0, padx=20, pady=(26, 10), sticky="w")
-        self.buttons = {}
-        for row, name in enumerate(NAV, 3):
-            button = NativeButton(
-                self.sidebar,
-                text=name,
-                anchor="w",
-                font=(FONT, 14),
-                height=38,
-                fg_color="transparent",
-                hover_color=C["primary_hover"],
-                text_color=C["sidebar_text"],
-                command=lambda n=name: self.request_navigation(n),
-            )
-            button.grid(row=row, column=0, sticky="ew", padx=12, pady=2)
-            self.buttons[name] = button
-        NativeLabel(
-            self.sidebar,
-            text=f"Uso interno • v{__version__}",
-            font=(FONT, 12),
-            text_color=C["sidebar_text"],
-        ).grid(row=4 + len(NAV), column=0, pady=16)
+        self.buttons = self.sidebar.buttons
 
-        self.toolbar = NativeFrame(
-            self, fg_color=C["background"], corner_radius=0
-        )
-        self.toolbar.grid(row=0, column=1, sticky="ew", padx=30, pady=(12, 0))
-        self.toolbar.grid_columnconfigure(2, weight=1)
-        self.menu_toggle = NativeButton(
-            self.toolbar,
-            text="Recolher menu",
-            width=145,
-            height=32,
-            fg_color=C["primary"],
-            hover_color=C["primary_hover"],
-            command=self.toggle_sidebar,
-        )
-        self.menu_toggle.grid(row=0, column=0, sticky="w", padx=(0, 8))
-        self.connection_label = NativeLabel(
-            self.toolbar, text="", text_color=C["muted"]
-        )
-        self.connection_label.grid(row=0, column=1, sticky="w", padx=(0, 12))
-        self.user_label = NativeLabel(
-            self.toolbar,
-            text=self._user_identification(),
-            font=(FONT, 13, "bold"),
-            text_color=C["text"],
-        )
-        self.user_label.grid(row=0, column=2, sticky="e", padx=(0, 10))
-        self.account_button = NativeButton(
-            self.toolbar,
-            text="Alterar PIN",
-            width=105,
-            height=32,
-            fg_color=C["surface"],
-            hover_color=C["border"],
-            text_color=C["text"],
-            border_width=1,
-            border_color=C["border"],
-            command=self.show_account,
-        )
-        self.account_button.grid(row=0, column=3, sticky="e", padx=(0, 8))
-        self.fullscreen_toggle = NativeButton(
-            self.toolbar,
-            text="Tela cheia (F11)",
-            width=145,
-            height=32,
-            fg_color=C["surface"],
-            hover_color=C["border"],
-            text_color=C["text"],
-            border_width=1,
-            border_color=C["border"],
-            command=self.toggle_fullscreen,
-        )
-        self.fullscreen_toggle.grid(row=0, column=4, sticky="e")
-        self.logout_button = NativeButton(
-            self.toolbar,
-            text="Sair",
-            width=70,
-            height=32,
-            fg_color=C["muted"],
-            command=self.logout,
-        )
-        self.logout_button.grid(row=0, column=5, padx=(8, 0))
+        self.toolbar = NativeFrame(self, fg_color=C["surface"], corner_radius=0)
+        self.toolbar.grid(row=0, column=1, sticky="ew")
+        self.toolbar.grid_columnconfigure(1, weight=1)
+        self.connection_label = NativeLabel(self.toolbar, text="", text_color=C["muted"],
+                                            font=FONTS["small"])
+        self.connection_label.grid(row=0, column=0, sticky="w", padx=(16, 12), pady=8)
+        self.user_label = NativeLabel(self.toolbar, text=self._user_identification(),
+                                      font=FONTS["body_bold"])
+        self.user_label.grid(row=0, column=2, sticky="e", padx=(0, 16))
+        self.fullscreen_toggle = ActionButton(
+            self.toolbar, "Tela cheia", self.toggle_fullscreen, kind="neutral",
+            icon="fullscreen", tooltip="Alternar tela cheia (F11)")
+        self.fullscreen_toggle.grid(row=0, column=3, sticky="e", pady=6)
+        self.logout_button = ActionButton(self.toolbar, "Sair", self.logout, kind="danger",
+                                          icon="logout")
+        self.logout_button.grid(row=0, column=4, padx=(8, 16), pady=6)
 
-        self.content = FastScrollFrame(self, fg_color=C["background"])
-        self.content.grid(row=1, column=1, sticky="nsew", padx=18, pady=(4, 16))
-        self.content.grid_columnconfigure((0, 1), weight=1)
-        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.bind(sequence, self.content.wheel, add="+")
-        self.header_title = NativeLabel(
-            self.content, text="", font=(FONT, 28, "bold"), text_color=C["text"]
-        )
-        self.header_title.grid(row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(8, 4))
+        self.content = NativeFrame(self, fg_color=C["background"])
+        self.content.grid(row=1, column=1, sticky="nsew", padx=20, pady=(4, 12))
+        # Coluna única: assim o conteúdo encolhe junto com a janela.
+        self.content.grid_columnconfigure(0, weight=1)
+        self.content.grid_rowconfigure(1, weight=1)
+        self.header = NativeFrame(self.content)
+        self.header.grid(row=0, column=0, sticky="ew")
+        self.header.grid_columnconfigure(0, weight=1)
+        self.header_title = NativeLabel(self.header, text="", font=FONTS["title"])
+        self.header_title.grid(row=0, column=0, sticky="w", pady=(4, 2))
         self.header_notice = NativeLabel(
-            self.content,
+            self.header,
             text="AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.",
-            font=(FONT, 13, "bold"),
+            font=FONTS["small"],
             text_color=C["danger"],
-            wraplength=550,
-            justify="left",
         )
         if not is_production():
-            self.header_notice.grid(
-                row=1, column=0, columnspan=2, sticky="w", padx=12, pady=(0, 10)
-            )
+            self.header_notice.grid(row=0, column=1, sticky="e")
         self._render_connection_state()
         self.navigate(DEFAULT_MODULE)
+        self._schedule_revision()
 
     def _build_mandatory_account_change(self) -> None:
         self._clear_root()
         self.mandatory_pin_change = True
         self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=0)
         self.grid_rowconfigure(1, weight=1)
         header = NativeFrame(self, fg_color=C["background"], corner_radius=0)
         header.grid(row=0, column=0, sticky="ew", padx=30, pady=(12, 0))
@@ -537,14 +514,8 @@ class MainWindow(ctk.CTk):
         self.user_label.grid(row=0, column=1, sticky="e", padx=(0, 10))
         self.connection_label = NativeLabel(header, text="", text_color=C["muted"])
         self.connection_label.grid(row=0, column=2, sticky="e", padx=(0, 10))
-        self.logout_button = NativeButton(
-            header,
-            text="Sair",
-            width=70,
-            height=32,
-            fg_color=C["muted"],
-            command=self.logout,
-        )
+        self.logout_button = ActionButton(header, "Sair", self.logout, kind="danger",
+                                          icon="logout")
         self.logout_button.grid(row=0, column=3, sticky="e")
         body = NativeFrame(self, fg_color=C["background"])
         body.grid(row=1, column=0, sticky="nsew", padx=30, pady=(8, 16))
@@ -577,20 +548,16 @@ class MainWindow(ctk.CTk):
             self._navigation_busy = False
 
     def _highlight_navigation(self, name: str | None) -> None:
-        for label, button in self.buttons.items():
-            selected = label == name
-            try:
-                button.configure(
-                    fg_color=C["accent"] if selected else "transparent",
-                    hover_color=C["accent_hover"] if selected else C["primary_hover"],
-                    text_color=C["text"] if selected else C["sidebar_text"],
-                )
-            except Exception:
-                pass
+        if self.sidebar is not None:
+            self.sidebar.select(name)
 
     def _clear_content(self) -> None:
         for child in list(self.content.winfo_children()):
-            if child in (self.header_title, self.header_notice):
+            if child is self.header:
+                continue
+            if child in self.catalog_views.values():
+                # Mantém lista e formulário em edição durante a sessão.
+                child.grid_remove()
                 continue
             try:
                 child.destroy()
@@ -598,12 +565,6 @@ class MainWindow(ctk.CTk):
                 pass
         self.users_view = None
         self.account_view = None
-        canvas = getattr(self.content, "_parent_canvas", None)
-        if canvas is not None:
-            try:
-                canvas.yview_moveto(0)
-            except Exception:
-                pass
 
     def navigate(self, name: str) -> None:
         if not self.authenticated or self.mandatory_pin_change or self.content is None:
@@ -612,7 +573,7 @@ class MainWindow(ctk.CTk):
         self._clear_content()
         self._active_module = name
         self._highlight_navigation(name)
-        self.header_title.configure(text=name)
+        self.header_title.configure(text=MODULE_TITLES.get(name, name))
         if name == "Usuários":
             view = UsersView(
                 self.content,
@@ -621,14 +582,29 @@ class MainWindow(ctk.CTk):
                 self.user,
                 on_auth_error=self._handle_auth_error_from_view,
                 intents=self._intents,
+                on_self_changed=self._on_self_changed,
             )
             self.users_view = view
-            view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12)
+            view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        elif name in CATALOG_MODULES:
+            view = self.catalog_views.get(name)
+            if view is None:
+                view = self.catalog_views[name] = CatalogView(
+                    self.content,
+                    self.api,
+                    self.runner,
+                    CATALOG_MODULES[name],
+                    Intents(*self._intents),
+                    on_auth_error=self._handle_auth_error_from_view,
+                )
+            else:
+                view.refresh()
+            view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
         else:
             NativeLabel(
                 self.content,
                 text=(
-                    f"O módulo “{name}” não está disponível na Entrega 1 da versão 2.0.\n"
+                    f"O módulo “{name}” não está disponível nesta etapa da versão 2.0.\n"
                     "Nenhum banco de dados local é utilizado pelo cliente: os módulos "
                     "operacionais serão migrados para a API nas próximas entregas."
                 ),
@@ -636,34 +612,20 @@ class MainWindow(ctk.CTk):
                 text_color=C["muted"],
                 wraplength=680,
                 justify="left",
-            ).grid(row=2, column=0, columnspan=2, sticky="w", padx=12, pady=16)
+            ).grid(row=1, column=0, sticky="nw", pady=16)
         log_event(
             f"navegacao_v2_{name} | {round((perf_counter() - started) * 1000)}ms"
         )
 
-    def show_account(self) -> None:
-        if not self.authenticated or self.mandatory_pin_change or self.content is None:
+    def _on_self_changed(self, account: dict) -> None:
+        """A própria conta foi editada no gerenciamento de usuários."""
+        if not self.authenticated:
             return
-        self._clear_content()
-        self._active_module = None
-        self._highlight_navigation(None)
-        self.header_title.configure(text="Minha conta")
-        self.account_view = AccountView(
-            self.content,
-            self.api,
-            self.runner,
-            self.user,
-            mandatory=False,
-            on_changed=self._on_account_changed,
-            on_auth_error=self._handle_auth_error_from_view,
-        )
-        self.account_view.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12, pady=8)
-
-    def _on_account_changed(self) -> None:
-        if self.authenticated:
-            self.user["trocar_pin"] = False
-            if self._alive(getattr(self, "user_label", None)):
-                self.user_label.configure(text=self._user_identification())
+        self.user.update(nome=account.get("nome", self.user["nome"]),
+                         usuario=account.get("login", self.user["usuario"]))
+        self.title(f"{APP_NAME} • {self.user['nome']}")
+        if self._alive(getattr(self, "user_label", None)):
+            self.user_label.configure(text=self._user_identification())
 
     def _on_mandatory_pin_changed(self) -> None:
         if not self.authenticated:
@@ -687,31 +649,24 @@ class MainWindow(ctk.CTk):
                 return
             self.api.clear_session()
             self._show_login("Sessão expirada. Entre novamente.")
-            self._connection_state = ("checking", "Conexão: verificando servidor...")
+            self._connection_state = ("checking", "Verificando servidor...")
             self._render_connection_state()
             self._schedule_health(0)
 
     # -- aparência / menu ---------------------------------------------------
     def toggle_sidebar(self) -> None:
+        """Só muda a apresentação: nenhuma tela é recriada e nada é requisitado."""
         if self.sidebar is None:
             return
         self.sidebar_visible = not self.sidebar_visible
-        if self.sidebar_visible:
-            self.sidebar.grid()
-        else:
-            self.sidebar.grid_remove()
-        self.menu_toggle.configure(
-            text="Recolher menu" if self.sidebar_visible else "Mostrar menu"
-        )
+        self.sidebar.set_expanded(self.sidebar_visible)
 
     def set_fullscreen(self, enabled: bool) -> None:
         self.attributes("-fullscreen", bool(enabled))
         self.fullscreen = bool(enabled)
         button = getattr(self, "fullscreen_toggle", None)
         if self._alive(button):
-            button.configure(
-                text="Sair da tela cheia (F11)" if enabled else "Tela cheia (F11)"
-            )
+            button.configure(text="Sair da tela cheia" if enabled else "Tela cheia")
 
     def toggle_fullscreen(self, _event=None):
         self.set_fullscreen(not self.fullscreen)
@@ -734,8 +689,21 @@ class MainWindow(ctk.CTk):
         return None
 
     # -- logout -------------------------------------------------------------
+    def has_unsaved(self) -> bool:
+        views = [*self.catalog_views.values(), self.users_view]
+        return any(self._alive(v) and v.has_unsaved() for v in views)
+
+    def _may_discard(self, leave: str) -> bool:
+        if not (self.authenticated and self.has_unsaved()):
+            return True
+        accepted = dialogs.discard(
+            self, "Há formulários com alterações não salvas ou envios sem resposta. "
+                  f"{leave} descarta o preenchimento; o que já foi enviado não é cancelado.",
+            yes=f"Descartar e {leave.lower()}", no="Voltar ao sistema")
+        return accepted and not self._closing
+
     def logout(self) -> None:
-        if self._logout_inflight or self._closing:
+        if self._logout_inflight or self._closing or not self._may_discard("Sair"):
             return
         if not self.authenticated or not self.api.is_authenticated:
             self._complete_logout(close_after=False, epoch=self._session_epoch)
@@ -792,6 +760,8 @@ class MainWindow(ctk.CTk):
             except Exception:
                 pass
             self._schedule_close_grace()
+            return
+        if not self._may_discard("Fechar"):
             return
         if self.authenticated and self.api.is_authenticated:
             self._logout_inflight = True

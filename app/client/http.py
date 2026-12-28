@@ -123,6 +123,14 @@ class ApiClient:
             retry_after = None
         return code, message, retry_after
 
+    @staticmethod
+    def _error_details(response: httpx.Response) -> dict:
+        try:
+            details = response.json()["erro"].get("detalhes")
+        except Exception:
+            return {}
+        return details if isinstance(details, dict) else {}
+
     def _send(
         self,
         method: str,
@@ -220,7 +228,8 @@ class ApiClient:
             )
             if response.status_code == 429:
                 raise ApiError(429, code, message, retry_after=retry_after)
-            raise ApiError(response.status_code, code, message)
+            raise ApiError(response.status_code, code, message,
+                           details=self._error_details(response))
         if response.status_code == 204 or not response.content:
             return {}
         try:
@@ -293,12 +302,8 @@ class ApiClient:
         data = self._request(
             "POST",
             "/api/v1/users",
-            json={
-                "nome": nome,
-                "login": login,
-                "pin": pin,
-                "confirmacao_pin": confirmacao_pin,
-            },
+            json={"nome": nome, "login": login, "pin": pin,
+                  "confirmacao_pin": confirmacao_pin},
             idempotency_key=idempotency_key,
         )
         return data.get("usuario", {})
@@ -306,14 +311,16 @@ class ApiClient:
     def update_user(
         self,
         user_id: int,
-        confirmacao_pin: str,
         *,
         nome: str | None = None,
         login: str | None = None,
         ativo: bool | None = None,
+        confirmacao_pin: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
-        payload: dict = {"confirmacao_pin": confirmacao_pin}
+        payload: dict = {}
+        if confirmacao_pin is not None:
+            payload["confirmacao_pin"] = confirmacao_pin
         if nome is not None:
             payload["nome"] = nome
         if login is not None:
@@ -361,6 +368,53 @@ class ApiClient:
         data = self._request("GET", "/api/v1/auditoria", params={"limit": int(limit)})
         events = data.get("eventos", [])
         return events if isinstance(events, list) else []
+
+    # -- cadastros ---------------------------------------------------------
+    # `resource`: "unidades", "cargos", "medicos" ou "funcionarios".
+    @staticmethod
+    def _resource(resource: str) -> str:
+        if resource not in ("unidades", "cargos", "medicos", "funcionarios"):
+            raise ValueError("Cadastro inválido.")
+        return f"/api/v1/{resource}"
+
+    def list_records(self, resource: str, **filters) -> dict:
+        params = {key: value for key, value in filters.items() if value not in (None, "")}
+        return self._request("GET", self._resource(resource), params=params or None)
+
+    def create_record(self, resource: str, data: dict, *, idempotency_key: str) -> dict:
+        return self._request("POST", self._resource(resource), json=data,
+                             idempotency_key=idempotency_key).get("registro", {})
+
+    def update_record(self, resource: str, record_id: int, data: dict, *,
+                      idempotency_key: str) -> dict:
+        return self._request("PUT", f"{self._resource(resource)}/{int(record_id)}", json=data,
+                             idempotency_key=idempotency_key).get("registro", {})
+
+    def delete_record(self, resource: str, record_id: int, versao: int, *,
+                      idempotency_key: str) -> dict:
+        return self._request("DELETE", f"{self._resource(resource)}/{int(record_id)}",
+                             json={"versao": int(versao)}, idempotency_key=idempotency_key)
+
+    def employee_dependencies(self, employee_id: int) -> dict:
+        return self._request("GET", f"/api/v1/funcionarios/{int(employee_id)}/dependencias")
+
+    def revision(self) -> int:
+        return int(self._request("GET", "/api/v1/revisao").get("revisao", 0))
+
+    def search_cid(self, query: str = "", origin: str = "") -> dict:
+        return self._request("GET", "/api/v1/cid/search", params={"q": query, "origem": origin})
+
+    def add_manual_cid(self, code: str, description: str, *, idempotency_key: str) -> str:
+        return self._request("POST", "/api/v1/cid/manual",
+                             json={"codigo": code, "descricao": description},
+                             idempotency_key=idempotency_key).get("codigo", "")
+
+    def preview_import(self, data: dict) -> dict:
+        return self._request("POST", "/api/v1/funcionarios/import/previa", json=data)
+
+    def apply_import(self, data: dict, *, idempotency_key: str) -> dict:
+        return self._request("POST", "/api/v1/funcionarios/import", json=data,
+                             idempotency_key=idempotency_key)
 
     def close(self) -> None:
         with self._lock:

@@ -1,569 +1,554 @@
-"""Gerenciamento de usuários no cliente v2 (toda gravação via API)."""
+"""Gerenciamento de usuários no cliente 2.0: lista e modais, toda gravação via API.
+
+O responsável por cada operação é sempre o usuário da sessão, identificado pelo
+servidor. Criar conta, mudar login ou situação e redefinir ou alterar PIN pedem o
+PIN atual; mudar só o nome, não. PINs digitados vivem apenas nos campos e são
+apagados após o uso.
+"""
 from __future__ import annotations
 
-import uuid
-import hmac
-import secrets
+from datetime import datetime, timezone
 
 import customtkinter as ctk
 
-from app.client.errors import (
-    ApiError,
-    PinChangeRequiredError,
-    ServerTimeoutError,
-    ServerUnavailableError,
-    SessionExpiredError,
-    TlsError,
-)
-from app.theme import COLORS as C, FONT
+from app.client.errors import PinChangeRequiredError, SessionExpiredError
+from app.client.intents import Intents, unknown_outcome
+from app.services.text_rules import search_key
+from app.theme import COLORS as C, FONTS
+from app.views import dialogs
 from app.views.account_v2 import friendly_error
-from app.views.native_widgets import (
-    Button as NativeButton,
-    Frame as NativeFrame,
-    Label as NativeLabel,
-)
-from app.views.report_widgets import DataTable
+from app.views.form_fields import field_label, required_hint
+from app.views.native_widgets import Frame, Label
+from app.views.ui import STATUS_TEXT, ActionButton, FormModal, SmartTable, entry, watch
+
+COLUMNS = [("nome", "Nome", 180, 3), ("login", "Login", 130, 2), ("situacao", "Situação", 100, 0),
+           ("troca", "Troca de PIN", 105, 0), ("criado", "Criada em", 125, 0),
+           ("atualizado", "Atualizada em", 125, 0)]
+CREATE_SLOT = ("usuarios", "criar", None)
 
 
-class UsersView(NativeFrame):
-    def __init__(
-        self,
-        master,
-        api,
-        runner,
-        user: dict,
-        *,
-        on_auth_error=None,
-        intents=None,
-    ):
+def local_time(value):
+    """Datas do SQLite (UTC) no formato e fuso locais."""
+    try:
+        stamp = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return value or ""
+    return stamp.astimezone().strftime("%d/%m/%Y %H:%M")
+
+
+class _AccountDialog(FormModal):
+    """Base dos modais de conta: ocupado, mensagens e erros de sessão."""
+
+    def __init__(self, view, title, width=440):
+        super().__init__(view, title, width, on_close=self.request_close)
+        self.view = view
+        self.api, self.runner, self.intents = view.api, view.runner, view.intents
+        self.busy = False
+        self.fields: list = []
+        self.actions: list = []
+        self.form = Frame(self.body, fg_color=C["surface"], border_width=1, border_color=C["border"])
+        self.form.grid(row=0, column=0, sticky="ew")
+        self.form.grid_columnconfigure(0, weight=1)
+        self.message = None
+        self._row = 0
+
+    def _add(self, widget, pady=(0, 2)):
+        widget.grid(row=self._row, column=0, sticky="ew", padx=14, pady=pady)
+        self._row += 1
+        return widget
+
+    def _input(self, label, secret=False):
+        self._add(field_label(self.form, label, True), (8, 2))
+        field = self._add(entry(self.form, show="•" if secret else ""))
+        self.fields.append(field)
+        return field
+
+    def _footer(self, save_text, save_command, save_icon="save"):
+        self.message = self._add(Label(self.form, text="", wraplength=390, justify="left"), (8, 10))
+        self.save_button = ActionButton(self.footer, save_text, save_command, icon=save_icon)
+        self.save_button.pack(side="left")
+        self.cancel_button = ActionButton(self.footer, "Cancelar", self.request_close,
+                                          kind="cancel", icon="cancel")
+        self.cancel_button.pack(side="right")
+        self.actions += [self.save_button, self.cancel_button]
+        self.bind("<Return>", self._submit_key, add="+")
+        self._save_command = save_command
+
+    def _submit_key(self, event):
+        if event.widget.winfo_class() == "Entry":
+            self._save_command()
+
+    def say(self, text, danger=False):
+        self.message.configure(text=text, text_color=C["danger"] if danger else C["primary"])
+        if self.winfo_viewable():
+            self.fit_content()
+
+    def set_busy(self, busy, text="Salvando..."):
+        self.busy = busy
+        state = "disabled" if busy else "normal"
+        for widget in self.fields + self.actions:
+            widget.configure(state=state)
+        self.save_button.loading(text if busy else None)
+
+    def show(self):
+        self.open()
+        self.fields[0].focus_set()
+
+    def has_unsaved(self):
+        return self.busy
+
+    def request_close(self):
+        if self.busy:
+            self.say("Aguarde a resposta do servidor.", danger=True)
+            return
+        self.destroy()
+
+    def destroy(self):
+        for field in getattr(self, "secrets", ()):
+            if field.winfo_exists():
+                field.delete(0, "end")
+        super().destroy()
+
+    def clear_secrets(self):
+        for field in getattr(self, "secrets", ()):
+            field.delete(0, "end")
+
+    def failed(self, exc, slot=None, unknown_hint=""):
+        if slot is not None:
+            self.intents.finish(slot, exc)
+        self.set_busy(False)
+        self.clear_secrets()
+        if isinstance(exc, (SessionExpiredError, PinChangeRequiredError)):
+            self.view.auth_error(exc)
+            return
+        text = friendly_error(exc)
+        if unknown_outcome(exc):
+            text += " " + unknown_hint
+        self.say(text, danger=True)
+
+
+class UserDialog(_AccountDialog):
+    """Nova conta (`account=None`) ou edição."""
+
+    def __init__(self, view, account=None):
+        super().__init__(view, "Novo usuário" if account is None else "Editar usuário")
+        self.account = account
+        self.secrets = []
+        self.heading = self._add(Label(self.form, text="", font=FONTS["heading"]), (12, 0))
+        self._add(required_hint(self.form), (0, 0))
+        self.nome = self._input("Nome completo")
+        self.login = self._input("Login")
+        self.active = None
+        if account is None:
+            self.heading.configure(text="Novo usuário")
+            self.pin = self._input("PIN inicial (6 dígitos)", secret=True)
+            self.pin_confirm = self._input("Confirmar PIN inicial", secret=True)
+            self.secrets = [self.pin, self.pin_confirm]
+            self._add(Label(self.form, text="Situação: ● Ativa (contas novas são criadas ativas).",
+                            text_color=C["muted"]), (10, 0))
+            self._footer("Salvar", self.save)
+        else:
+            self.heading.configure(text="Editar usuário")
+            self.active = ctk.CTkCheckBox(self.form, text="Conta ativa", fg_color=C["primary"],
+                                          hover_color=C["primary_hover"], text_color=C["text"])
+            self._add(self.active, (10, 0))
+            self.fields.append(self.active)
+            own = account["id"] == view.user_id
+            self.pin_button = ActionButton(
+                self.form, "Alterar meu PIN" if own else "Redefinir PIN", self.open_pin,
+                kind="warning", icon="key")
+            self._add(self.pin_button, (12, 0))
+            self.pin_button.grid_configure(sticky="w")
+            self.actions.append(self.pin_button)
+            self._footer("Salvar", self.save)
+        watched = [self.nome, self.login, *self.secrets]
+        if self.active is not None:
+            watched.append(self.active)
+        watch(self.sync_save, *watched)
+        self._fill()
+
+    def _fill(self):
+        for field in (self.nome, self.login):
+            field.delete(0, "end")
+        self.clear_secrets()
+        if self.account is not None:
+            self.nome.insert(0, self.account["nome"])
+            self.login.insert(0, self.account["login"])
+            self.active.select() if self.account["ativo"] else self.active.deselect()
+        self.baseline = self._values()
+        self.sync_save()
+
+    def sync_save(self):
+        """Salvar só com dados obrigatórios válidos e, na edição, alguma alteração."""
+        values = self._values()
+        ready = not self.busy and bool(values["nome"] and values["login"])
+        if self.account is None:
+            pin = self.pin.get()
+            ready = ready and len(pin) == 6 and pin.isdigit() and pin == self.pin_confirm.get()
+        else:
+            ready = ready and values != getattr(self, "baseline", values)
+        self.save_button.configure(state="normal" if ready else "disabled")
+
+    def set_busy(self, busy, text="Salvando..."):
+        super().set_busy(busy, text)
+        self.sync_save()
+
+    def _values(self):
+        values = {"nome": self.nome.get().strip(), "login": self.login.get().strip()}
+        if self.active is not None:
+            values["ativo"] = bool(self.active.get())
+        return values
+
+    def has_unsaved(self):
+        return self.busy or self._values() != self.baseline or any(f.get() for f in self.secrets)
+
+    def request_close(self):
+        if not self.busy and self.has_unsaved() and not dialogs.discard(
+                self, "Descartar o preenchimento deste usuário?"):
+            return
+        if self.winfo_exists():
+            super().request_close()
+
+    def open_pin(self):
+        if not self.busy:
+            self.view.open_pin(self.account, parent=self)
+
+    def save(self):
+        if self.busy:
+            return
+        values = self._values()
+        if not values["nome"] or not values["login"]:
+            self.say("Informe nome e login.", danger=True)
+            return
+        if self.account is None:
+            self._create(values)
+        else:
+            self._update(values)
+
+    def _create(self, values):
+        pin, again = self.pin.get(), self.pin_confirm.get()
+        if not pin:
+            self.say("Informe o PIN inicial da nova conta.", danger=True)
+            return
+        if pin != again:
+            self.say("Os PINs da nova conta não coincidem.", danger=True)
+            return
+        confirmation = self._ask_pin()
+        if confirmation is None:
+            return
+        key = self.intents.key(CREATE_SLOT, [values["nome"], values["login"], pin])
+        api = self.api
+        self.set_busy(True)
+        self.say("Salvando...")
+        self.runner.submit(
+            lambda: api.create_user(values["nome"], values["login"], pin, confirmation,
+                                    idempotency_key=key),
+            lambda account: self._saved(account, CREATE_SLOT, created=True),
+            lambda exc: self.failed(
+                exc, CREATE_SLOT, "Repita informando o mesmo PIN: a conta não será criada duas "
+                                  "vezes."),
+            owner=self)
+
+    def _ask_pin(self):
+        """PIN de confirmação, pedido só na hora do envio e nunca guardado na tela."""
+        confirmation = dialogs.ask_pin(self)
+        if confirmation is None or not self.winfo_exists() or self.busy:
+            return None
+        return confirmation
+
+    def _update(self, values):
+        changes = {k: v for k, v in values.items() if v != self.baseline[k]}
+        if not changes:
+            self.say("Nenhuma alteração para salvar.")
+            return
+        target = self.account["id"]
+        own = target == self.view.user_id
+        if changes.get("ativo") is False and not dialogs.confirm(
+                self, "Desativar usuário",
+                f"Desativar a conta {self.account['login']}? As sessões abertas serão encerradas."
+                + (" Esta é a sua conta: você voltará para a tela de acesso." if own else ""),
+                yes="Desativar", danger=True):
+            return
+        confirmation = None
+        if "login" in changes or "ativo" in changes:
+            confirmation = self._ask_pin()
+            if confirmation is None:
+                return
+        slot = ("usuarios", "editar", target)
+        key = self.intents.key(slot, changes)
+        api = self.api
+        self.set_busy(True)
+        self.say("Salvando...")
+        self.runner.submit(
+            lambda: api.update_user(target, confirmacao_pin=confirmation, idempotency_key=key,
+                                    **changes),
+            lambda account: self._saved(account, slot, created=False),
+            lambda exc: self.failed(
+                exc, slot, "Salve novamente sem alterar os campos ou confira a lista."),
+            owner=self)
+
+    def _saved(self, account, slot, *, created):
+        self.intents.finish(slot)
+        self.set_busy(False)
+        self.clear_secrets()
+        view = self.view
+        own = account["id"] == view.user_id
+        view.note(f"Conta {account['login']} {'criada' if created else 'atualizada'}.",
+                  select=account["id"])
+        if own and view.on_self_changed:
+            view.on_self_changed(account)
+        if own and not account["ativo"]:
+            self.destroy()
+            view.refresh()
+            return
+        self.account = None if created else account
+        self._fill()
+        self.say("Cadastro salvo no servidor.")
+        view.refresh()
+        self.after_idle(lambda: self._after_saved(created))
+
+    def _after_saved(self, created):
+        if created:
+            title = "Cadastro salvo com sucesso!"
+            message = ("O registro foi salvo no servidor. Deseja realizar outro cadastro ou "
+                       "retornar à listagem?")
+            buttons = [("Encerrar cadastros", "close", "neutral", "back"),
+                       ("Continuar cadastrando", "again", "create", "new")]
+        else:
+            title = "Alterações salvas com sucesso!"
+            message = ("As alterações foram salvas no servidor. Deseja continuar editando ou "
+                       "retornar à listagem?")
+            buttons = [("Concluir edição", "close", "neutral", "check"),
+                       ("Continuar editando", "again", "edit", "edit")]
+        choice = dialogs.show(self, "success", title, message, buttons, cancel="stay", focus="again")
+        if not self.winfo_exists():
+            return
+        # Em nova conta o formulário já está em branco: nada pode ser enviado de novo.
+        if choice == "close" or (created and choice == "stay"):
+            self.destroy()
+
+
+class PinDialog(_AccountDialog):
+    """Alteração do próprio PIN ou redefinição do PIN de outra conta."""
+
+    def __init__(self, view, account):
+        self.own = account["id"] == view.user_id
+        super().__init__(view, "Alterar meu PIN" if self.own else "Redefinir PIN")
+        self.account = account
+        self._add(Label(self.form, text=f"{account['nome']} ({account['login']})",
+                        font=FONTS["heading"], wraplength=390, justify="left"), (12, 2))
+        self._add(Label(
+            self.form, wraplength=390, justify="left", text_color=C["muted"],
+            text="O PIN tem 6 dígitos. A alteração encerra as demais sessões desta conta."
+            if self.own else
+            "A conta deverá trocar o PIN no próximo acesso e todas as suas sessões serão "
+            "encerradas."), (0, 0))
+        if self.own:
+            self.current = self._input("PIN atual", secret=True)
+        self.new = self._input("Novo PIN (6 dígitos)", secret=True)
+        self.again = self._input("Confirmar novo PIN", secret=True)
+        if not self.own:
+            self.current = self._input("Seu PIN atual (confirmação)", secret=True)
+        self.secrets = [self.current, self.new, self.again]
+        self._footer("Alterar PIN" if self.own else "Redefinir PIN", self.save, "key")
+
+    def save(self):
+        if self.busy:
+            return
+        current, new, again = self.current.get(), self.new.get(), self.again.get()
+        if not (current and new and again):
+            self.say("Preencha todos os campos de PIN.", danger=True)
+            return
+        if new != again:
+            self.say("Os PINs informados não coincidem.", danger=True)
+            return
+        api, target = self.api, self.account["id"]
+        if self.own:
+            slot = None
+            operation = lambda: api.change_pin(current, new)  # noqa: E731
+            hint = "O PIN pode ter sido alterado: se o atual for recusado, use o novo."
+            done = "Seu PIN foi alterado. As demais sessões foram encerradas."
+        else:
+            slot = ("usuarios", "pin", target)
+            key = self.intents.key(slot, [new])
+            operation = lambda: api.reset_pin(target, new, current, idempotency_key=key)  # noqa: E731
+            hint = "Repita informando os mesmos PINs: a redefinição não será aplicada duas vezes."
+            done = (f"PIN de {self.account['login']} redefinido; troca obrigatória no próximo "
+                    "acesso.")
+
+        def success(_result):
+            if slot is not None:
+                self.intents.finish(slot)
+            view = self.view
+            view.note(done, select=target)
+            parent = self.parent_dialog
+            self.destroy()
+            view.refresh()
+            view.after_idle(lambda: dialogs.notify(
+                parent if parent is not None and parent.winfo_exists() else view,
+                "success", "PIN atualizado", done))
+
+        self.set_busy(True, "Enviando...")
+        self.say("Enviando...")
+        self.runner.submit(operation, success, lambda exc: self.failed(exc, slot, hint), owner=self)
+
+    parent_dialog = None
+
+    def destroy(self):
+        parent = self.parent_dialog
+        super().destroy()
+        if parent is not None and parent.winfo_exists() and parent.winfo_viewable():
+            parent.grab_set()
+
+
+class UsersView(Frame):
+    def __init__(self, master, api, runner, user: dict, *, on_auth_error=None, intents=None,
+                 on_self_changed=None):
         super().__init__(master, fg_color=C["background"])
-        self.api = api
-        self.runner = runner
-        self.user = user
-        self.on_auth_error = on_auth_error
+        self.api, self.runner, self.user = api, runner, user
+        self.on_auth_error, self.on_self_changed = on_auth_error, on_self_changed
+        self.intents = Intents(*intents) if intents else Intents()
         self.busy = False
         self._users: dict[int, dict] = {}
-        self._selected_id: int | None = None
-        self._select_after_refresh: int | None = None
-        self._action_buttons = []
-        self._intent_secret, self._retained_idempotency = intents or (secrets.token_bytes(32), {})
-        self._active_intent: tuple | None = None
+        self._select_after_refresh = None
+        self._note = ""
+        self.dialog = self.pin_dialog = None
         self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(3, weight=1)
 
-        NativeLabel(
-            self,
-            text="Gerenciamento de usuários",
-            font=(FONT, 22, "bold"),
-            text_color=C["text"],
-        ).grid(row=0, column=0, sticky="w", padx=12, pady=(8, 2))
-        NativeLabel(
-            self,
-            text=(
-                "Contas individuais com login único e PIN de 6 dígitos. "
-                "Qualquer usuário autenticado pode criar, editar, desativar e redefinir PIN; "
-                "operações sensíveis exigem a confirmação do seu próprio PIN. "
-                "Contas não são excluídas e nenhum PIN é exibido."
-            ),
-            wraplength=760,
-            justify="left",
-            text_color=C["muted"],
-        ).grid(row=1, column=0, sticky="w", padx=12, pady=(0, 8))
-
-        self.status_label = NativeLabel(
-            self, text="", wraplength=760, justify="left", text_color=C["muted"]
-        )
-        self.status_label.grid(row=2, column=0, sticky="w", padx=12, pady=(0, 6))
-
-        self.table = DataTable(
-            self,
-            [
-                "ID",
-                "Nome",
-                "Login",
-                "Situação",
-                "Trocar PIN",
-                "Criado em",
-                "Atualizado em",
-            ],
-            [55, 190, 140, 90, 90, 150, 150],
-            height=7,
-        )
-        self.table.grid(row=3, column=0, sticky="ew", padx=12, pady=4)
-        self.table.tree.bind("<<TreeviewSelect>>", self._on_select, add="+")
-
-        self.refresh_button = NativeButton(
-            self,
-            text="Atualizar lista",
-            fg_color=C["primary"],
-            command=self.refresh,
-        )
-        self.refresh_button.grid(row=4, column=0, sticky="w", padx=12, pady=(2, 10))
-
-        confirmation = NativeFrame(
-            self,
-            fg_color=C["surface"],
-            border_width=1,
-            border_color=C["border"],
-        )
-        confirmation.grid(row=5, column=0, sticky="ew", padx=12, pady=(0, 10))
-        NativeLabel(
-            confirmation,
-            text="Confirmação do responsável",
-            font=(FONT, 15, "bold"),
-        ).pack(anchor="w", padx=14, pady=(10, 2))
-        NativeLabel(
-            confirmation,
-            text=(
-                "Informe seu PIN atual para autorizar criação, edição, desativação "
-                "e redefinição de PIN. Ele não é armazenado no cliente."
-            ),
-            wraplength=700,
-            justify="left",
-            text_color=C["muted"],
-        ).pack(anchor="w", padx=14, pady=(0, 4))
-        self.confirm_pin = ctk.CTkEntry(
-            confirmation,
-            placeholder_text="Seu PIN atual (6 dígitos) *",
-            show="*",
-            width=300,
-            height=34,
-        )
-        self.confirm_pin.pack(anchor="w", padx=14, pady=(2, 10))
-
-        create = NativeFrame(
-            self, fg_color=C["surface"], border_width=1, border_color=C["border"]
-        )
-        create.grid(row=6, column=0, sticky="ew", padx=12, pady=(0, 10))
-        NativeLabel(create, text="Nova conta", font=(FONT, 15, "bold")).pack(
-            anchor="w", padx=14, pady=(10, 4)
-        )
-        self.create_nome = ctk.CTkEntry(
-            create, placeholder_text="Nome completo *", width=320, height=34
-        )
-        self.create_nome.pack(anchor="w", padx=14, pady=3)
-        self.create_login = ctk.CTkEntry(
-            create, placeholder_text="Login único *", width=320, height=34
-        )
-        self.create_login.pack(anchor="w", padx=14, pady=3)
-        self.create_pin = ctk.CTkEntry(
-            create, placeholder_text="PIN da nova conta (6 dígitos) *", show="*",
-            width=320, height=34,
-        )
-        self.create_pin.pack(anchor="w", padx=14, pady=3)
-        self.create_pin_confirm = ctk.CTkEntry(
-            create, placeholder_text="Confirmar PIN da nova conta *", show="*",
-            width=320, height=34,
-        )
-        self.create_pin_confirm.pack(anchor="w", padx=14, pady=3)
-        self.create_button = NativeButton(
-            create,
-            text="Criar conta",
-            fg_color=C["primary"],
-            command=self.create_account,
-        )
-        self.create_button.pack(anchor="w", padx=14, pady=(6, 12))
-        self._action_buttons.append(self.create_button)
-
-        selected = NativeFrame(
-            self, fg_color=C["surface"], border_width=1, border_color=C["border"]
-        )
-        selected.grid(row=7, column=0, sticky="ew", padx=12, pady=(0, 10))
-        NativeLabel(selected, text="Conta selecionada", font=(FONT, 15, "bold")).pack(
-            anchor="w", padx=14, pady=(10, 2)
-        )
-        self.selected_label = NativeLabel(
-            selected,
-            text="Selecione uma conta na tabela.",
-            text_color=C["muted"],
-        )
-        self.selected_label.pack(anchor="w", padx=14, pady=(0, 4))
-        self.edit_nome = ctk.CTkEntry(
-            selected, placeholder_text="Nome completo", width=320, height=34
-        )
-        self.edit_nome.pack(anchor="w", padx=14, pady=3)
-        self.edit_login = ctk.CTkEntry(
-            selected, placeholder_text="Login único", width=320, height=34
-        )
-        self.edit_login.pack(anchor="w", padx=14, pady=3)
-        self.edit_ativo = ctk.CTkCheckBox(
-            selected,
-            text="Conta ativa",
-            onvalue=True,
-            offvalue=False,
-        )
-        self.edit_ativo.pack(anchor="w", padx=14, pady=3)
-        edit_actions = NativeFrame(selected, fg_color="transparent")
-        edit_actions.pack(anchor="w", padx=14, pady=(6, 12))
-        self.save_button = NativeButton(
-            edit_actions,
-            text="Salvar alteração",
-            fg_color=C["primary"],
-            command=self.save_selected,
-        )
-        self.save_button.pack(side="left", padx=(0, 8))
-        self.deactivate_button = NativeButton(
-            edit_actions,
-            text="Desativar conta selecionada",
-            fg_color=C["danger"],
-            command=self.deactivate_selected,
-        )
-        self.deactivate_button.pack(side="left", padx=(0, 8))
-        self._action_buttons.extend((self.save_button, self.deactivate_button))
-
-        reset = NativeFrame(
-            self, fg_color=C["surface"], border_width=1, border_color=C["border"]
-        )
-        reset.grid(row=8, column=0, sticky="ew", padx=12, pady=(0, 12))
-        NativeLabel(reset, text="Redefinir PIN da conta selecionada", font=(FONT, 15, "bold")).pack(
-            anchor="w", padx=14, pady=(10, 2)
-        )
-        NativeLabel(
-            reset,
-            text=(
-                "A conta deverá trocar o PIN no próximo acesso e todas as sessões "
-                "abertas dessa conta serão revogadas."
-            ),
-            wraplength=700,
-            justify="left",
-            text_color=C["muted"],
-        ).pack(anchor="w", padx=14, pady=(0, 4))
-        self.reset_pin = ctk.CTkEntry(
-            reset, placeholder_text="Novo PIN (6 dígitos) *", show="*", width=320, height=34
-        )
-        self.reset_pin.pack(anchor="w", padx=14, pady=3)
-        self.reset_pin_confirm = ctk.CTkEntry(
-            reset, placeholder_text="Confirmar novo PIN *", show="*", width=320, height=34
-        )
-        self.reset_pin_confirm.pack(anchor="w", padx=14, pady=3)
-        self.reset_button = NativeButton(
-            reset,
-            text="Redefinir PIN",
-            fg_color=C["accent"],
-            text_color=C["text"],
-            command=self.reset_selected_pin,
-        )
-        self.reset_button.pack(anchor="w", padx=14, pady=(6, 12))
-        self._action_buttons.append(self.reset_button)
-
+        Label(self, text="Contas individuais de acesso. Contas não são excluídas, apenas "
+                         "desativadas, e nenhum PIN é exibido.", text_color=C["muted"],
+              wraplength=760, justify="left").grid(row=0, column=0, sticky="w", pady=(0, 8))
+        bar = Frame(self)
+        bar.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+        self.new_button = ActionButton(bar, "Novo usuário", self.open_new, icon="new")
+        self.new_button.pack(side="left", padx=(0, 8))
+        self.edit_button = ActionButton(bar, "Editar selecionado", self.open_edit, kind="edit",
+                                        icon="edit", state="disabled")
+        self.edit_button.pack(side="left")
+        self.refresh_button = ActionButton(bar, "Atualizar lista", self.refresh, kind="aux",
+                                           icon="refresh")
+        self.refresh_button.pack(side="right")
+        self.search = entry(self, placeholder_text="Pesquisar por nome ou login")
+        self.search.grid(row=2, column=0, sticky="ew", pady=(0, 8))
+        self.search.bind("<KeyRelease>", lambda _: self.render())
+        self.table = SmartTable(self, COLUMNS, empty="Nenhum usuário encontrado.")
+        self.table.grid(row=3, column=0, sticky="nsew")
+        self.status_label = Label(self, text="", wraplength=760, justify="left",
+                                  text_color=C["muted"])
+        self.status_label.grid(row=4, column=0, sticky="w", pady=(6, 0))
+        tree = self.table.tree
+        tree.bind("<<TreeviewSelect>>", self._sync, add="+")
+        tree.bind("<ButtonRelease-1>", self._clicked, add="+")
+        tree.bind("<Return>", lambda _: self.open_edit() or "break", add="+")
         self.refresh()
 
-    # -- estado e mensagens -------------------------------------------------
-    def _alive(self) -> bool:
-        try:
-            return bool(self.winfo_exists())
-        except Exception:
-            return False
+    @property
+    def user_id(self):
+        return self.user.get("id_usuario")
 
-    def _set_status(self, text: str, danger: bool = False) -> None:
-        if not self._alive():
-            return
-        self.status_label.configure(
-            text=text, text_color=C["danger"] if danger else C["primary"]
-        )
+    def auth_error(self, exc):
+        if self.on_auth_error:
+            self.on_auth_error(exc)
 
-    def _set_buttons_enabled(self, enabled: bool) -> None:
-        state = "normal" if enabled else "disabled"
-        for button in self._action_buttons:
-            try:
-                button.configure(state=state)
-            except Exception:
-                pass
+    def has_unsaved(self):
+        return any(d is not None and d.winfo_exists() and d.has_unsaved()
+                   for d in (self.dialog, self.pin_dialog))
 
-    def _clear_secrets(self) -> None:
-        for field in (
-            self.confirm_pin,
-            self.create_pin,
-            self.create_pin_confirm,
-            self.reset_pin,
-            self.reset_pin_confirm,
-        ):
-            try:
-                field.delete(0, "end")
-            except Exception:
-                pass
+    def _set_status(self, text, danger=False):
+        self.status_label.configure(text=text, text_color=C["danger"] if danger else C["muted"])
 
-    def _handle_auth(self, exc: BaseException) -> bool:
-        if isinstance(exc, (SessionExpiredError, PinChangeRequiredError)):
-            self._clear_secrets()
-            if self.on_auth_error:
-                self.on_auth_error(exc)
-            return True
-        return False
-
-    @staticmethod
-    def _ambiguous_failure(exc: BaseException) -> bool:
-        # Resultado desconhecido: o servidor pode ter aplicado a mutação antes
-        # de a comunicação cair. Mantém a mesma chave para a nova tentativa.
-        if isinstance(exc, (ServerTimeoutError, ServerUnavailableError, TlsError)):
-            return True
-        if isinstance(exc, ApiError):
-            return exc.status_code >= 500
-        return False
-
-    def _key_for(self, action: str, target_id: int | None, fingerprint: tuple) -> str:
-        fingerprint = hmac.digest(self._intent_secret, repr(fingerprint).encode(), "sha256")
-        slot = (action, target_id)
-        retained = self._retained_idempotency.get(slot)
-        if retained is not None and retained[0] == fingerprint:
-            key = retained[1]
-        else:
-            key = uuid.uuid4().hex
-            self._retained_idempotency[slot] = (fingerprint, key)
-        self._active_intent = slot
-        return key
-
-    def _finish_error(self, exc: BaseException) -> None:
-        if not self._alive():
-            return
-        self.busy = False
-        self._set_buttons_enabled(True)
-        self._clear_secrets()
-        ambiguous = self._ambiguous_failure(exc)
-        if self._active_intent is not None and not ambiguous:
-            self._retained_idempotency.pop(self._active_intent, None)
-        self._active_intent = None
-        if self._handle_auth(exc):
-            return
-        self._set_status(friendly_error(exc), danger=True)
-
-    def _run(self, operation, on_success) -> None:
-        if self.busy:
-            return
-        self.busy = True
-        self._set_buttons_enabled(False)
-        self._set_status("Processando...")
-
-        def success(result):
-            if not self._alive():
-                return
-            self.busy = False
-            self._set_buttons_enabled(True)
-            self._clear_secrets()
-            if self._active_intent is not None:
-                self._retained_idempotency.pop(self._active_intent, None)
-            self._active_intent = None
-            on_success(result)
-
-        self.runner.submit(operation, success, self._finish_error, owner=self)
+    def note(self, text, *, select=None):
+        """Mensagem e seleção a aplicar na próxima carga."""
+        self._note, self._select_after_refresh = text, select
+        self.status_label.configure(text=text, text_color=C["primary"])
 
     # -- lista --------------------------------------------------------------
-    def refresh(self) -> None:
+    def refresh(self):
         if self.busy:
             return
-        self._active_intent = None
         self.busy = True
-        self._set_buttons_enabled(False)
-        if self._alive():
+        self.refresh_button.loading("Carregando...")
+        if not self._note:
             self._set_status("Carregando usuários...")
 
         def success(users):
-            if not self._alive():
-                return
             self.busy = False
-            self._set_buttons_enabled(True)
-            self._users = {int(user["id"]): user for user in users}
-            self.table.populate(
-                (
-                    user["id"],
-                    (
-                        user["id"],
-                        user["nome"],
-                        user["login"],
-                        "Ativo" if user["ativo"] else "Inativo",
-                        "Sim" if user["trocar_pin"] else "Não",
-                        user.get("criado_em", ""),
-                        user.get("atualizado_em", ""),
-                    ),
-                )
-                for user in users
-            )
-            self._set_status(f"{len(users)} conta(s) carregada(s).")
-            target = self._select_after_refresh
-            self._select_after_refresh = None
-            if target is not None and str(target) in self.table.tree.get_children():
-                self.table.tree.selection_set(str(target))
-                self.table.tree.see(str(target))
-                self._load_selected()
-            elif self._selected_id is not None:
-                self._selected_id = None
-                self.selected_label.configure(text="Selecione uma conta na tabela.")
+            self.refresh_button.loading(None)
+            self._users = {int(u["id"]): u for u in users}
+            self.render()
+            if self._note:
+                self.status_label.configure(text=self._note, text_color=C["primary"])
+                self._note = ""
+            else:
+                self._set_status(f"{len(users)} conta(s).")
+            target, self._select_after_refresh = self._select_after_refresh, None
+            if target is not None:
+                self.select_user(target)
 
-        self.runner.submit(lambda api=self.api: api.list_users(), success, self._finish_error, owner=self)
+        def failure(exc):
+            self.busy = False
+            self.refresh_button.loading(None)
+            if isinstance(exc, (SessionExpiredError, PinChangeRequiredError)):
+                self.auth_error(exc)
+                return
+            self._set_status(friendly_error(exc), danger=True)
 
-    def _on_select(self, _event=None) -> None:
+        self.runner.submit(lambda api=self.api: api.list_users(), success, failure, owner=self)
+
+    def render(self):
+        query = search_key(self.search.get())
+        rows, tags = [], {}
+        for ident, u in self._users.items():
+            if query and query not in search_key(f"{u['nome']} {u['login']}"):
+                continue
+            rows.append((ident, (
+                u["nome"], u["login"], STATUS_TEXT["Ativo" if u["ativo"] else "Inativo"],
+                "Pendente" if u["trocar_pin"] else "—", local_time(u.get("criado_em")),
+                local_time(u.get("atualizado_em")))))
+            if not u["ativo"]:
+                tags[ident] = "muted"
+        self.table.populate(rows, tags)
+        self._sync()
+
+    def _sync(self, _event=None):
+        self.edit_button.configure(state="normal" if self.table.tree.selection() else "disabled")
+
+    def select_user(self, user_id):
+        if self.table.tree.exists(str(user_id)):
+            self.table.tree.selection_set(str(user_id))
+            self.table.tree.see(str(user_id))
+            self._sync()
+
+    def _clicked(self, event):
+        tree = self.table.tree
+        key = tree.identify_row(event.y)
+        if key and tree.identify_region(event.x, event.y) == "cell":
+            tree.selection_set(key)
+            self.open_edit()
+
+    # -- modais -------------------------------------------------------------
+    def _open_dialog(self, account):
+        if self.dialog is not None and self.dialog.winfo_exists():
+            self.dialog.lift()
+            return self.dialog
+        self.dialog = UserDialog(self, account)
+        self.dialog.show()
+        return self.dialog
+
+    def open_new(self):
+        return self._open_dialog(None)
+
+    def open_edit(self):
         selection = self.table.tree.selection()
-        if not selection:
-            return
-        try:
-            self._selected_id = int(selection[0])
-        except (TypeError, ValueError):
-            self._selected_id = None
-            return
-        self._load_selected()
+        account = self._users.get(int(selection[0])) if selection else None
+        return self._open_dialog(account) if account else None
 
-    def _load_selected(self) -> None:
-        user = self._users.get(self._selected_id)
-        if user is None:
-            return
-        self.selected_label.configure(
-            text=f"Conta id {user['id']}: {user['nome']} ({user['login']})"
-        )
-        self.edit_nome.delete(0, "end")
-        self.edit_nome.insert(0, user["nome"])
-        self.edit_login.delete(0, "end")
-        self.edit_login.insert(0, user["login"])
-        if bool(user["ativo"]):
-            self.edit_ativo.select()
-        else:
-            self.edit_ativo.deselect()
-
-    def select_user(self, user_id: int) -> None:
-        """Seleciona programaticamente uma conta já carregada."""
-        if str(user_id) not in self.table.tree.get_children():
-            return
-        self.table.tree.selection_set(str(user_id))
-        self._on_select()
-
-    # -- operações ----------------------------------------------------------
-    def _confirmation(self) -> str:
-        pin = self.confirm_pin.get()
-        if not pin:
-            self._set_status("Informe seu PIN atual para confirmar a operação.", danger=True)
-            return ""
-        return pin
-
-    def create_account(self) -> None:
-        if self.busy:
-            return
-        nome = self.create_nome.get().strip()
-        login = self.create_login.get().strip()
-        pin = self.create_pin.get()
-        confirm_new = self.create_pin_confirm.get()
-        confirmation = self._confirmation()
-        if not confirmation:
-            return
-        if not nome or not login or not pin:
-            self._set_status("Preencha nome, login e PIN da nova conta.", danger=True)
-            return
-        if pin != confirm_new:
-            self._set_status("Os PINs da nova conta não coincidem.", danger=True)
-            return
-
-        def success(user):
-            for field in (self.create_nome, self.create_login):
-                field.delete(0, "end")
-            self._select_after_refresh = int(user["id"])
-            self._set_status(
-                f"Conta criada: id {user['id']} • login {user['login']}.", danger=False
-            )
-            self.refresh()
-
-        key = self._key_for(
-            "create", None, (nome, login, pin, confirmation)
-        )
-        self._run(
-            lambda api=self.api: api.create_user(
-                nome, login, pin, confirmation, idempotency_key=key
-            ),
-            success,
-        )
-
-    def save_selected(self) -> None:
-        if self.busy:
-            return
-        if self._selected_id is None:
-            self._set_status("Selecione uma conta na tabela.", danger=True)
-            return
-        confirmation = self._confirmation()
-        if not confirmation:
-            return
-        nome = self.edit_nome.get().strip()
-        login = self.edit_login.get().strip()
-        ativo = bool(self.edit_ativo.get())
-        if not nome or not login:
-            self._set_status("Informe nome e login válidos.", danger=True)
-            return
-        target_id = self._selected_id
-
-        def success(user):
-            self._select_after_refresh = int(user["id"])
-            self._set_status(f"Conta id {user['id']} atualizada.", danger=False)
-            self.refresh()
-
-        key = self._key_for(
-            "update", target_id, (target_id, nome, login, ativo, confirmation)
-        )
-        self._run(
-            lambda api=self.api: api.update_user(
-                target_id,
-                confirmation,
-                nome=nome,
-                login=login,
-                ativo=ativo,
-                idempotency_key=key,
-            ),
-            success,
-        )
-
-    def deactivate_selected(self) -> None:
-        if self.busy:
-            return
-        if self._selected_id is None:
-            self._set_status("Selecione uma conta na tabela.", danger=True)
-            return
-        confirmation = self._confirmation()
-        if not confirmation:
-            return
-        target_id = self._selected_id
-
-        def success(user):
-            self._select_after_refresh = int(user["id"])
-            self._set_status(f"Conta id {user['id']} desativada.", danger=False)
-            self.refresh()
-
-        key = self._key_for(
-            "deactivate", target_id, (target_id, confirmation)
-        )
-        self._run(
-            lambda api=self.api: api.deactivate_user(
-                target_id, confirmation, idempotency_key=key
-            ),
-            success,
-        )
-
-    def reset_selected_pin(self) -> None:
-        if self.busy:
-            return
-        if self._selected_id is None:
-            self._set_status("Selecione uma conta na tabela.", danger=True)
-            return
-        confirmation = self._confirmation()
-        if not confirmation:
-            return
-        novo = self.reset_pin.get()
-        confirm_new = self.reset_pin_confirm.get()
-        if not novo:
-            self._set_status("Informe o novo PIN.", danger=True)
-            return
-        if novo != confirm_new:
-            self._set_status("Os PINs informados não coincidem.", danger=True)
-            return
-        target_id = self._selected_id
-
-        def success(user):
-            self._select_after_refresh = int(user["id"])
-            self._set_status(
-                f"PIN da conta id {user['id']} redefinido; troca obrigatória no próximo acesso.",
-                danger=False,
-            )
-            self.refresh()
-
-        key = self._key_for(
-            "reset", target_id, (target_id, novo, confirmation)
-        )
-        self._run(
-            lambda api=self.api: api.reset_pin(
-                target_id, novo, confirmation, idempotency_key=key
-            ),
-            success,
-        )
+    def open_pin(self, account, parent=None):
+        if self.pin_dialog is not None and self.pin_dialog.winfo_exists():
+            self.pin_dialog.lift()
+            return self.pin_dialog
+        self.pin_dialog = PinDialog(self, account)
+        self.pin_dialog.parent_dialog = parent
+        self.pin_dialog.show()
+        return self.pin_dialog

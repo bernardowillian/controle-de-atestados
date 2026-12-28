@@ -8,6 +8,8 @@
 *.bak
 *.pdf
 *.xlsx
+*.xls
+*.xlsm
 *.csv
 *.zip
 *.log

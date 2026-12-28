@@ -19,6 +19,7 @@ from app.client.config import ClientConfig
 from app.client.worker import BackgroundRunner
 from app.database.connection import connect
 from app.views import main_window
+from dialog_support import install
 
 pytestmark = pytest.mark.skipif(
     sys.platform.startswith("linux") and not os.environ.get("DISPLAY"),
@@ -263,81 +264,105 @@ def test_expired_session_returns_to_login_and_allows_reauthentication(ui_backend
         window.destroy()
 
 
-def test_users_view_creates_edits_resets_and_deactivates_through_api(ui_backend):
+def _fill(field, value):
+    field.delete(0, "end")
+    field.insert(0, value)
+
+
+def test_users_modals_create_edit_reset_deactivate_and_own_pin(ui_backend, monkeypatch):
+    seen = install(monkeypatch)
     config = _window_config(ui_backend.server, ui_backend.certs["ca"])
     window = main_window.MainWindow(config=config)
     try:
         _login(window)
         view = window.users_view
-        view.create_nome.insert(0, "RH Teste")
-        view.create_login.insert(0, "rh teste")
-        view.create_pin.insert(0, "222222")
-        view.create_pin_confirm.insert(0, "222222")
-        view.confirm_pin.insert(0, "083619")
-        view.create_account()
-        _pump(
-            window,
-            lambda: not view.busy and 2 in view._users,
-            description="criação de conta na tela",
-        )
-        assert view._users[2]["login"] == "RH TESTE"
-        assert view._selected_id == 2
-        assert view.edit_nome.get() == "RH TESTE"
-        assert view.confirm_pin.get() == ""
+        assert [view.table.tree.heading(c, "text") for c in view.table.tree["columns"]][0] == "Nome"
 
-        view.edit_nome.delete(0, "end")
-        view.edit_nome.insert(0, "RH Editado")
-        view.confirm_pin.insert(0, "083619")
-        view.save_selected()
-        _pump(
-            window,
-            lambda: (
-                not view.busy
-                and view._users[2]["nome"] == "RH EDITADO"
-                and view._selected_id == 2
-            ),
-            description="edição de conta na tela",
-        )
+        modal = view.open_new()
+        assert modal.account is None and not modal.has_unsaved()
+        _fill(modal.nome, "RH Teste")
+        _fill(modal.login, "rh teste")
+        _fill(modal.pin, "222222")
+        _fill(modal.pin_confirm, "222222")
+        seen.answers["Cadastro salvo com sucesso!"] = "again"
+        modal.save()
+        modal.save()  # duplo clique
+        _pump(window, lambda: 2 in view._users and "Cadastro salvo com sucesso!" in seen.titles())
+        # Continuar cadastrando: formulário em branco, sem PIN retido.
+        assert modal.winfo_exists() and modal.nome.get() == modal.pin.get() == ""
+        assert not modal.has_unsaved()
+        modal.request_close()
+        assert "Alterações não salvas" not in seen.titles()
 
-        view.confirm_pin.insert(0, "083619")
-        view.reset_pin.insert(0, "333333")
-        view.reset_pin_confirm.insert(0, "333333")
-        view.reset_selected_pin()
-        _pump(
-            window,
-            lambda: (
-                not view.busy
-                and view._users[2]["trocar_pin"] is True
-                and view._selected_id == 2
-            ),
-            description="redefinição de PIN na tela",
-        )
+        _fill(view.search, "rh t")
+        view.render()
+        assert view.table.tree.get_children() == ("2",)
+        _fill(view.search, "ninguem")
+        view.render()
+        assert view.table.tree.get_children() == ()
+        _fill(view.search, "")
+        view.render()
 
-        view.confirm_pin.insert(0, "083619")
-        view.deactivate_selected()
-        _pump(
-            window,
-            lambda: (
-                not view.busy
-                and view._users[2]["ativo"] is False
-                and view._selected_id == 2
-            ),
-            description="desativação de conta na tela",
-        )
-        rows = {
-            str(row[0]): row
-            for row in view.table.tree.get_children()
-        }
-        assert "2" in rows
-        assert "Inativo" in view.table.tree.item("2", "values")
-        assert window.api.is_authenticated
+        view.select_user(2)
+        modal = view.open_edit()
+        assert modal.nome.get() == "RH TESTE" and not modal.has_unsaved()
+        _fill(modal.nome, "RH Editado")
+        seen.answers["Alterações salvas com sucesso!"] = "again"
+        modal.save()
+        _pump(window, lambda: not modal.busy and view._users[2]["nome"] == "RH EDITADO")
+        _pump(window, lambda: "Alterações salvas com sucesso!" in seen.titles())
+        assert modal.winfo_exists() and modal.nome.get() == "RH EDITADO"
+
+        pin = view.open_pin(modal.account, parent=modal)
+        assert not pin.own and pin.current.cget("show") == "•"
+        _fill(pin.new, "333333")
+        _fill(pin.again, "333333")
+        _fill(pin.current, "000000")
+        pin.save()
+        _pump(window, lambda: not pin.busy)
+        assert "confirmação" in pin.message.cget("text") and pin.current.get() == ""
+        assert window.authenticated and view._users[2]["trocar_pin"] is False
+        for field, value in ((pin.new, "333333"), (pin.again, "333333"), (pin.current, "083619")):
+            _fill(field, value)
+        pin.save()
+        _pump(window, lambda: not pin.winfo_exists() and view._users[2]["trocar_pin"] is True)
+
+        assert seen.titles().count("Confirmar operação") == 1  # só a criação; o nome não pede
+        modal.active.deselect()
+        seen.answers["Desativar usuário"] = False
+        modal.save()
+        assert not modal.busy and view._users[2]["ativo"] is True
+        seen.answers["Desativar usuário"] = True
+        modal.save()
+        _pump(window, lambda: view._users[2]["ativo"] is False)
+        assert "Inativo" in view.table.tree.item("2", "values")[2]
+        modal.destroy()
+
+        view.select_user(1)
+        modal = view.open_edit()
+        assert modal.pin_button.cget("text") == "Alterar meu PIN"
+        _fill(modal.nome, "Operadora Renomeada")
+        modal.save()
+        _pump(window, lambda: window.user_label.cget("text") == "OPERADORA RENOMEADA")
+        _pump(window, lambda: not modal.busy)
+        pin = view.open_pin(view._users[1], parent=modal)
+        assert pin.own
+        for field, value in ((pin.current, "083619"), (pin.new, "927405"), (pin.again, "927405")):
+            _fill(field, value)
+        pin.save()
+        _pump(window, lambda: not pin.winfo_exists())
+        assert window.authenticated
+        with connect(ui_backend.settings.database_path) as db:
+            actions = [r[0] for r in db.execute("SELECT acao FROM auditoria ORDER BY id")]
+            actors = {r[0] for r in db.execute(
+                "SELECT ator FROM auditoria WHERE acao LIKE 'usuario_%' AND ator LIKE 'usuario:%'")}
+        for action in ("usuario_criado", "usuario_editado", "pin_redefinido",
+                       "usuario_desativado", "pin_alterado"):
+            assert action in actions
+        assert actors == {"usuario:1:OPERADORA TESTE"}
+        modal.destroy()
         # Demais módulos não migrados ficam explicitamente indisponíveis.
         window.request_navigation("Atestados")
-        _pump(
-            window,
-            lambda: window._active_module == "Atestados",
-            description="navegação para módulo não migrado",
-        )
         texts = []
 
         def collect(widget):
@@ -398,6 +423,8 @@ def test_real_main_enters_tk_and_closes(ui_backend, monkeypatch, tmp_path, login
 
 def test_unknown_result_reuses_intent_and_preserves_form(ui_backend, monkeypatch):
     from app.client.errors import ServerTimeoutError
+    seen = install(monkeypatch)
+    seen.answers["Cadastro salvo com sucesso!"] = "again"
     window = main_window.MainWindow(config=_window_config(ui_backend.server, ui_backend.certs["ca"]))
     keys = []
     try:
@@ -413,23 +440,23 @@ def test_unknown_result_reuses_intent_and_preserves_form(ui_backend, monkeypatch
             return result
 
         monkeypatch.setattr(window.api, "create_user", lost)
-        view.create_nome.insert(0, "Outra pessoa")
-        view.create_login.insert(0, "outra")
+        modal = view.open_new()
+        _fill(modal.nome, "Outra pessoa")
+        _fill(modal.login, "outra")
         for attempt in range(2):
-            assert view.create_nome.get() == "Outra pessoa" and view.create_login.get() == "outra"
-            for field in (view.create_pin, view.create_pin_confirm):
-                field.insert(0, "222222")
-            view.confirm_pin.insert(0, "083619")
-            view.create_account()
-            view.create_account()
-            _pump(window, lambda: not view.busy)
-            assert view.confirm_pin.get() == view.create_pin.get() == ""
-            assert "222222" not in repr(view._retained_idempotency)
-        assert len(keys) == 2 and keys[0] == keys[1]
-        assert 2 in view._users and not view._retained_idempotency
-        assert view._key_for("create", None, ("Outra pessoa", "outra", "222222", "083619")) != keys[0]
+            assert modal.nome.get() == "Outra pessoa" and modal.login.get() == "outra"
+            for field in (modal.pin, modal.pin_confirm):
+                _fill(field, "222222")
+            modal.save()
+            modal.save()
+            _pump(window, lambda: not modal.busy)
+            assert modal.pin.get() == modal.pin_confirm.get() == ""
+            assert "222222" not in repr(window._intents[1])
+        _pump(window, lambda: 2 in view._users)
+        assert len(keys) == 2 and keys[0] == keys[1] and not window._intents[1]
         with connect(ui_backend.settings.database_path) as db:
-            assert db.execute("SELECT count(*) FROM auditoria WHERE acao='usuario_criado' AND registro_id=2").fetchone()[0] == 1
+            assert db.execute("SELECT count(*) FROM auditoria WHERE acao='usuario_criado' "
+                              "AND registro_id=2").fetchone()[0] == 1
     finally:
         window.destroy()
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import customtkinter as ctk
 from app.theme import APP_NAME, COLORS as C, FONT
+from app.views.ui import ActionButton
 from app.views.native_widgets import (
-    Button as NativeButton,
     Frame as NativeFrame,
     Label as NativeLabel,
 )
@@ -28,27 +28,15 @@ class LoginView(NativeFrame):
         NativeLabel(
             self, text="Controle de Atestados", font=(FONT, 18, "bold")
         ).pack(pady=(0, 10))
-        self.user_field = ctk.CTkEntry(
-            self, placeholder_text="Usuário *", width=320, height=36
-        )
+        # Rótulos fixos: o texto de ajuda do campo some quando ele recebe o foco.
+        NativeLabel(self, text="Usuário *").pack()
+        self.user_field = ctk.CTkEntry(self, width=320, height=36)
         self.user_field.pack(pady=5)
-        self.password_field = ctk.CTkEntry(
-            self,
-            placeholder_text="PIN (6 dígitos) *",
-            show="*",
-            width=320,
-            height=36,
-        )
+        NativeLabel(self, text="PIN (6 dígitos) *").pack()
+        self.password_field = ctk.CTkEntry(self, show="*", width=320, height=36)
         self.password_field.pack(pady=5)
-        self.submit_button = NativeButton(
-            self,
-            text="Entrar",
-            width=320,
-            height=36,
-            fg_color=C["primary"],
-            command=self.submit,
-        )
-        self.submit_button.pack(pady=(10, 4))
+        self.submit_button = ActionButton(self, "Entrar", self.submit, icon="check")
+        self.submit_button.pack(pady=(10, 4), ipadx=110)
         self.connection_label = NativeLabel(
             self, text="Conexão: verificando servidor...", text_color=C["muted"]
         )
@@ -60,12 +48,8 @@ class LoginView(NativeFrame):
             text_color=C["danger"],
         )
         self.info_label.pack(pady=4)
-        self.cancel_button = NativeButton(
-            self,
-            text="Cancelar",
-            fg_color=C["muted"],
-            command=self.cancel,
-        )
+        self.cancel_button = ActionButton(self, "Cancelar", self.cancel, kind="cancel",
+                                          icon="cancel")
         self.cancel_button.pack(pady=4)
         self._return_binding = root.bind("<Return>", self._on_return, add="+")
         self._window_close_handler = None

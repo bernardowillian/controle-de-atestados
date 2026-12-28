@@ -56,10 +56,10 @@ def update_user(
         settings,
         user_id,
         session,
-        payload.confirmacao_pin,
         nome=payload.nome,
         login=payload.login,
         ativo=payload.ativo,
+        confirmacao_pin=payload.confirmacao_pin,
         origin=origin,
         idempotency_key=idempotency_key,
     )

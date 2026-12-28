@@ -8,6 +8,8 @@
 - **Testes automatizados na referência (v1.1.0):** 149
 - **Entrega 1 concluída no ambiente local de desenvolvimento** com schema v10. Em 21/12/2026, o responsável pelo projeto aprovou a homologação manual local, incluindo dois clientes simultâneos.
 - A suíte passou em três execuções consecutivas com 226 testes cada. As repetições de estabilidade somaram 200 casos sem falhas. Consulte a [validação](VALIDACAO_ENTREGA1.md).
+- **Entrega 2 implementada** com schema v11 e **encerrada** com homologação manual aprovada pelo responsável em 28/12/2026. Consulte a [Entrega 2](ENTREGA2.md).
+- **Entrega 2.1** (complementar: interface, experiência e correções de auditoria) **encerrada** e homologada na mesma data, sem mudança de schema (326 testes). Consulte a [Entrega 2.1](ENTREGA2_1.md).
 - Windows e rede corporativa seguem sem homologação. O uso de dados reais continua proibido.
 
 ## Objetivo desta pasta
@@ -19,6 +21,10 @@ Agrupar a documentação oficial da evolução da aplicação desktop local (`Co
 | Arquivo | Finalidade |
 |---------|------------|
 | `ENTREGA1.md` | Registro da implementação da Entrega 1: estrutura, contratos, segurança, configuração, HTTPS de desenvolvimento, testes, medições Linux, roteiro manual e pendências. |
+| `ENTREGA2.md` | Cadastros e importação: contratos, regras, versão, idempotência, migração, resultados, riscos e roteiro de homologação. |
+| `ENTREGA2_1.md` | Melhorias de interface, correções, política de PIN, resultados e roteiro de homologação. |
+| `PADRAO_VISUAL.md` | Paleta, botões, ícones, diálogos, tabelas, formulários e mensagens. |
+| `MELHORIAS_PENDENTES.md` | Itens conhecidos ainda não implementados. |
 | `ARQUITETURA.md` | Visão geral da arquitetura cliente-servidor, componentes, fluxo de dados e diretórios. |
 | `REQUISITOS.md` | Requisitos funcionais e não funcionais aprovados para a v2.0. |
 | `DECISOES_TECNICAS.md` | Decisões arquiteturais aprovadas, recomendações, metas preliminares e pendências. |
@@ -47,4 +53,4 @@ As demais entregas (cadastros, atestados, CATs, relatórios, Visão Geral, backu
 
 ## Próximo passo
 
-Aguardar autorização do responsável antes de iniciar a **Entrega 2 — Cadastros e importação de funcionários**, conforme [plano de implementação](PLANO_IMPLEMENTACAO.md).
+A Entrega 3 depende de orientação do responsável. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).

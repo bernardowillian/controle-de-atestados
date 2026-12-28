@@ -182,7 +182,9 @@ def test_client_config_requires_https_valid_url_and_safe_tls():
     # Código do cliente/UI v2 não importa banco, não usa verify=False e não persiste token.
     files = list((PROJECT_ROOT / "app" / "client").glob("*.py")) + [
         PROJECT_ROOT / "app" / "views" / name
-        for name in ("main_window.py", "login_v2.py", "account_v2.py", "users_v2.py")
+        for name in ("main_window.py", "login_v2.py", "account_v2.py", "users_v2.py",
+                     "catalogs_v2.py", "cid_v2.py", "employee_import_v2.py", "sidebar.py", "ui.py",
+                     "dialogs.py", "icons.py")
     ]
     for path in files:
         text = path.read_text(encoding="utf-8")
@@ -368,7 +370,7 @@ def test_idempotency_key_and_authorization_headers_are_sent():
             )
             assert created["id"] == 2
             api.update_user(
-                2, "083619", nome="Nova", idempotency_key="chave-editar"
+                2, nome="Nova", idempotency_key="chave-editar"
             )
             api.deactivate_user(2, "083619", idempotency_key="chave-desativar")
             api.reset_pin(
