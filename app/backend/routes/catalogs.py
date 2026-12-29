@@ -9,6 +9,7 @@ from app.backend.auth_service import Authenticated
 from app.backend.config import Settings
 from app.backend.dependencies import get_settings, passive_user, ready_user
 from app.backend.errors import invalid_request
+from app.services.gestao import today_operational
 from app.backend.schemas import (
     CatalogRequest, CatalogUpdateRequest, CidImportConfirmRequest, CidImportRequest,
     DoctorRequest, DoctorUpdateRequest,
@@ -61,7 +62,9 @@ _catalog_routes("medicos", DoctorRequest, DoctorUpdateRequest)
 
 @router.get("/revisao")
 def revision(settings: Config, session: Annotated[Authenticated, Depends(passive_user)]) -> dict:
-    return {"revisao": catalog_service.revision(settings, session)}
+    # A data operacional permite ao painel perceber a virada do dia.
+    return {"revisao": catalog_service.revision(settings, session),
+            "hoje": today_operational().isoformat()}
 
 
 @router.get("/funcionarios")

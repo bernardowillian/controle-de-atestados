@@ -203,3 +203,39 @@ class EmployeeSearchRequest(_StrictModel):
     unidade_id: _Id | None = None
     cargo_id: _Id | None = None
     situacao: Literal["ativo", "inativo"] | None = None
+
+
+class CalendarRequest(_StrictModel):
+    ano: Annotated[int, Field(strict=True, ge=1900, le=9998)]
+    mes: Annotated[int, Field(strict=True, ge=1, le=12)]
+    unidade: _Filter = ""
+    cargo: _Filter = ""
+    funcionario_id: _Id | None = None
+
+
+class OverviewRequest(_StrictModel):
+    inicio: _Date
+    fim: _Date
+    unidade: _Filter = ""
+    cargo: _Filter = ""
+    funcionario_id: _Id | None = None
+
+
+class IndicatorRequest(OverviewRequest):
+    indicador: Annotated[str, Field(pattern=r"^[a-z_]{1,40}$")]
+
+
+class ReportRequest(OverviewRequest):
+    relatorio: Literal["detalhado", "funcionario", "unidade", "cargo", "cats", "historico",
+                       "comparecimentos", "sem_anexos"]
+    tipo: _Filter = ""
+    motivo: _Filter = ""
+    cat: Literal["", "nao_vinculada", "pendente", "emitida"] = ""
+    anexos: Literal["", "com", "sem"] = ""
+
+
+class ExportRequest(ReportRequest):
+    formato: Literal["xlsx", "pdf"]
+    colunas: list[Annotated[str, Field(max_length=40)]] | None = Field(default=None, max_length=30)
+    incluir_cpf: StrictBool = False
+    assinatura: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]

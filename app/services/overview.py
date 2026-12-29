@@ -1,9 +1,10 @@
 """Small, read-only queries for the operational dashboard."""
 from collections import defaultdict
-from calendar import Calendar, monthrange
+from calendar import monthrange
 from datetime import date, timedelta
 from app.database.connection import connect
 from app.services.atestados import AFASTAMENTO_SQL, monthly_days
+from app.services.calendario import calendar_weeks  # noqa: F401  (usado pela tela local)
 from app.services.dashboard import summary
 
 def month_bounds(year, month):
@@ -20,33 +21,6 @@ def calendar_records(path,year,month):
             WHERE a.inicio<=? AND a.termino>=?
             ORDER BY a.inicio,a.termino,a.id
         """,(last.isoformat(),first.isoformat()))]
-
-def calendar_weeks(year,month,records):
-    """Split at week/month boundaries; assign noncolliding horizontal lanes."""
-    weeks=[]
-    for days in Calendar(firstweekday=0).monthdayscalendar(year,month):
-        valid=[d for d in days if d]
-        first=date(year,month,valid[0])
-        last=date(year,month,valid[-1])
-        segments=[]
-        for row in records:
-            start=max(first,date.fromisoformat(row["inicio"]))
-            end=min(last,date.fromisoformat(row["termino"]))
-            if start<=end:
-                segments.append((start,end,row))
-        segments.sort(key=lambda s:(s[0],s[1],s[2]["id"]))
-        lane_ends=[]
-        bars=[]
-        for start,end,row in segments:
-            lane=next((i for i,previous in enumerate(lane_ends) if previous<start),len(lane_ends))
-            if lane==len(lane_ends):
-                lane_ends.append(end)
-            else:
-                lane_ends[lane]=end
-            bars.append({"first":start.weekday(),"last":end.weekday(),"lane":lane,"record":row,
-                         "before":row["inicio"]<start.isoformat(),"after":row["termino"]>end.isoformat()})
-        weeks.append({"days":days,"bars":bars,"lanes":len(lane_ends)})
-    return weeks
 
 def upcoming_returns(path,today=None):
     """Expected returns after the union of continuous recorded leave periods.

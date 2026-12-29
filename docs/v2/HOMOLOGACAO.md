@@ -107,3 +107,11 @@ Homologar junto com a Entrega 3, em **cópia** do banco (o schema 13 não abre n
 **29/12/2026, homologação manual em Linux pelo responsável:** itens aprovados, com uma ressalva: a prévia da importação do CID-10 mostrava os totais e nenhum registro. **Correção aprovada no mesmo dia: 10/10 testes, sem observações** ([registro](ENTREGA3_1.md#17-encerramento-e-aprovação), [detalhes](ENTREGA3_1.md#3-catálogo-cid-10), [conferência](ENTREGA3_1.md#16-roteiro-de-homologação-manual-somente-dados-fictícios)).
 
 A procedência exata do ZIP do CID **precisa ser confirmada antes do uso em produção**. Windows continua sem homologação.
+
+## Entrega 4
+
+Homologação **funcional** manual realizada pelo responsável em Linux, com dados fictícios: o funcionamento foi confirmado; o **visual não foi aprovado**, o que originou a Entrega 4.1. **Homologada integralmente em 29/12/2026**, junto com a 4.1 ([registro](ENTREGA4.md#15-encerramento-e-aprovação)). Roteiro original em [ENTREGA4.md §13 e §14](ENTREGA4.md#13-preparar-a-homologação).
+
+## Entrega 4.1
+
+**Homologação visual aprovada pelo responsável em 29/12/2026** (Linux, dados fictícios; [registro](ENTREGA4_1.md#14-encerramento-e-aprovação)). Windows continua sem homologação. Preparação e roteiro dos 29 requisitos em [ENTREGA4_1.md §12 e §13](ENTREGA4_1.md#12-preparar-a-homologação).

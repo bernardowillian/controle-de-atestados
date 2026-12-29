@@ -11,6 +11,7 @@
 - **Entrega 2 implementada** com schema v11 e **encerrada** com homologação manual aprovada pelo responsável em 28/12/2026. Consulte a [Entrega 2](ENTREGA2.md).
 - **Entrega 2.1** (complementar: interface, experiência e correções de auditoria) **encerrada** e homologada na mesma data, sem mudança de schema (326 testes). Consulte a [Entrega 2.1](ENTREGA2_1.md).
 - **Entregas 3 e 3.1 encerradas** com homologação manual em Linux aprovada em 29/12/2026, schema v13 (408 testes). Consulte a [Entrega 3.1](ENTREGA3_1.md#17-encerramento-e-aprovação).
+- **Entregas 4 e 4.1 encerradas** com homologação manual em Linux em 29/12/2026, schema v13 (519 testes). Consulte o [CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md).
 - Windows e rede corporativa seguem sem homologação. O uso de dados reais continua proibido.
 
 ## Objetivo desta pasta
@@ -25,6 +26,9 @@ Agrupar a documentação oficial da evolução da aplicação desktop local (`Co
 | `ENTREGA2.md` | Cadastros e importação: contratos, regras, versão, idempotência, migração, resultados, riscos e roteiro de homologação. |
 | `ENTREGA2_1.md` | Melhorias de interface, correções, política de PIN, resultados e roteiro de homologação. |
 | `PADRAO_VISUAL.md` | Paleta, botões, ícones, diálogos, tabelas, formulários e mensagens. |
+| `ENTREGA4.md`, `ENTREGA4_1.md` | Visão geral, relatórios, exportações e refinamento visual. |
+| `RELATORIO_ENTREGA4.md`, `RELATORIO_ENTREGA4_1.md` | Relatórios de execução. |
+| `CHECKPOINT_ENTREGA4_1.md` | Estado do projeto ao encerrar as Entregas 4 e 4.1. |
 | `MELHORIAS_PENDENTES.md` | Itens conhecidos ainda não implementados. |
 | `ARQUITETURA.md` | Visão geral da arquitetura cliente-servidor, componentes, fluxo de dados e diretórios. |
 | `REQUISITOS.md` | Requisitos funcionais e não funcionais aprovados para a v2.0. |
@@ -54,7 +58,7 @@ As demais entregas (cadastros, atestados, CATs, relatórios, Visão Geral, backu
 
 ## Próximo passo
 
-Entregas 3 e 3.1 encerradas; aguardar orientação do responsável. A Entrega 4 não foi iniciada. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).
+As **Entregas 4 e 4.1** foram homologadas e versionadas juntas ([CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md)). A **Entrega 5** aguarda definição de escopo e autorização; não foi iniciada. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).
 
 ## Entrega 3
 
@@ -63,3 +67,11 @@ Entregas 3 e 3.1 encerradas; aguardar orientação do responsável. A Entrega 4 
 ## Entrega 3.1
 
 [ENTREGA3_1.md](ENTREGA3_1.md): usabilidade, CID-10, seletores, anexos integrados, personalização de tabelas e schema 13. Encerrada: homologação manual em Linux aprovada em 29/12/2026, junto com a Entrega 3.
+
+## Entrega 4
+
+[ENTREGA4.md](ENTREGA4.md): Visão geral, relatórios e exportações; regras, contratos, matriz de equivalência e roteiro. Execução e resultados em [RELATORIO_ENTREGA4.md](RELATORIO_ENTREGA4.md). Encerrada: homologação funcional e, após a 4.1, visual, em 29/12/2026.
+
+## Entrega 4.1
+
+[ENTREGA4_1.md](ENTREGA4_1.md): refinamento visual da Visão geral e dos Relatórios, requisitos UX4 e roteiro. Execução em [RELATORIO_ENTREGA4_1.md](RELATORIO_ENTREGA4_1.md). Encerrada: homologação visual em 29/12/2026.

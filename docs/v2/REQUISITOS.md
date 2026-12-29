@@ -138,3 +138,11 @@ Requisitos de Atestados, CATs e Anexos implementados conforme a matriz de [ENTRE
 ## Entrega 3.1
 
 Os 16 itens de usabilidade (UX31-01 a UX31-16) foram aprovados pelo responsável; a matriz está em [ENTREGA3_1.md](ENTREGA3_1.md#2-matriz-dos-16-itens). Configurações foi ativado **parcialmente**, só com CID-10. A melhoria da importação de funcionários foi adiada a pedido do responsável. Entregas 3 e 3.1 encerradas em 29/12/2026, com os 16 itens e a correção da prévia do CID aprovados em Linux.
+
+## Entrega 4
+
+Os 23 requisitos (VG-01 a VG-11 e REL-01 a REL-12) foram aprovados pelo responsável em 29/12/2026; a matriz está em [ENTREGA4.md](ENTREGA4.md#1-matriz-dos-23-requisitos). Ficaram fora: eSocial, controle de ponto, Gaúcha Gestão, cálculo de absenteísmo e melhoria da importação de funcionários. Implementados, testados e **homologados** em 29/12/2026 (aprovação integral após a Entrega 4.1).
+
+## Entrega 4.1
+
+Após a homologação **funcional** da Entrega 4, o responsável não aprovou o visual da Visão geral e dos Relatórios. Os 29 requisitos UX4-01 a UX4-29 foram aprovados integralmente em 29/12/2026; a matriz está em [ENTREGA4_1.md](ENTREGA4_1.md#8-requisitos). Não mudam regras de negócio, contratos de API, exportações nem schema. Implementados, testados e **homologados** em 29/12/2026.

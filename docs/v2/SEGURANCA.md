@@ -138,3 +138,17 @@ A validação confere versão, estrutura, integridade, referências e hashes dos
 - A prévia do CID não grava e não fica guardada no servidor; na estação, é descartada ao sair ou perder a sessão.
 - Antes de produção: confirmar a procedência e a integridade do ZIP do CID e definir quem pode importar (Entrega 5).
 - Sem novos níveis de acesso, sem mudança na política de PIN nem no TLS.
+
+## Entrega 4
+
+- Consultas de gestão e exportações exigem sessão válida, revalidada antes da entrega; sem níveis de acesso novos.
+- Filtros no corpo da requisição, validados no servidor e usados somente em memória (sem SQL montado com entrada do usuário).
+- Sem CID, observação clínica ou conteúdo de anexo nas respostas de gestão. CPF no arquivo apenas por opção explícita, registrada na auditoria (`_com_cpf`).
+- Textos nunca viram fórmula no Excel.
+- Auditoria de consultas e exportações sem o conteúdo; registra a geração, não o salvamento.
+- No logout ou perda da sessão, resultados são descartados e respostas pendentes ignoradas.
+- O arquivo salvo na estação contém dados pessoais e sai do controle do sistema.
+
+## Encerramento das Entregas 4 e 4.1
+
+Alterações de origem não comprovada nos bancos de homologação seguem como item de investigação (infraestrutura e segurança, Entrega 5). Não há falha de segurança comprovada. Fatos e hipóteses em [CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md#ocorrências-nos-bancos).

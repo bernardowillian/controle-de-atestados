@@ -46,3 +46,31 @@ Consolidação de 29/12/2026. **Nada aqui foi implementado.** As tabelas acima g
 - decisão sobre troca obrigatória do PIN no primeiro acesso;
 - origem não determinada da alteração do arquivo `data-v2/entrega3_1/controle.db` em 29/12 ([registro](ENTREGA3_1.md#ocorrência-não-esclarecida));
 - demais riscos residuais em [ENTREGA3_1.md §14](ENTREGA3_1.md#14-limitações-e-riscos-residuais).
+
+## Entrega 4 (29/12/2026)
+
+- paginação dos detalhamentos e das listas do painel;
+- pré-agregação ou leitura por período se o histórico crescer (medições em [ENTREGA4.md §10](ENTREGA4.md#10-desempenho), candidato à Entrega 6);
+- retenção da auditoria, que cresce com as consultas automáticas;
+- fuso do servidor definitivo (`America/Sao_Paulo`), pois a data operacional é a dele;
+- fonte Unicode embutida no PDF;
+- navegação das faixas do calendário por teclado, uma a uma.
+
+## Entrega 4.1 (29/12/2026)
+
+- ~~homologação visual do responsável e versionamento conjunto das Entregas 4 e 4.1~~ (concluído em 29/12/2026);
+- conferência em Windows, nas escalas de 125% e 150%;
+- agrupamento opcional no calendário, caso meses com muitos registros fiquem altos demais no uso real;
+- filtragem acima da meta sob concorrência, PDFs extensos, respostas de servidor ocupado e paginação geral continuam para a Entrega 6.
+
+## Situação após o encerramento das Entregas 4 e 4.1
+
+Organização das pendências por entrega. **Não autoriza implementar nenhum item.** As seções anteriores guardam os motivos e continuam válidas no que não foi resolvido.
+
+**Entrega 5 — infraestrutura e segurança:** infraestrutura definitiva do servidor; configuração de produção; segurança operacional; permissões do sistema operacional; proteção do armazenamento; proteção dos anexos e dados clínicos em repouso; backup automatizado e externo; criptografia dos backups; procedimentos de restauração e testes de recuperação; política de retenção (inclusive da auditoria); monitoramento e gestão de logs; gestão e renovação de certificados (os de desenvolvimento, AC e servidor, vencem em **20/01/2027**, conferido em 29/12/2026); fuso do servidor (`America/Sao_Paulo`); política definitiva de importação do CID; procedência oficial do catálogo CID; recuperação administrativa de acesso; investigação das alterações de origem não comprovada nos bancos.
+
+**Entrega 6 — Windows e desempenho:** homologação em Windows; escalas de 125% e 150%; compatibilidade com o Microsoft Excel; validação de impressão; desempenho sob concorrência; paginação e otimização das listagens e detalhamentos; filtragem gerencial acima da meta sob carga; PDFs extensos; respostas de servidor ocupado; desempenho da geração de relatórios; empacotamento e validação do cliente Windows.
+
+**Entrega 7 — release e implantação:** instalador definitivo; versionamento de release; publicação; implantação; homologação operacional; autorização para dados reais.
+
+**Melhorias futuras ainda não autorizadas:** importação de funcionários; assistente de unificação de unidades; ampliação da recuperação de rascunhos; decisão sobre troca obrigatória de PIN no primeiro acesso; agrupamento opcional no calendário; fonte Unicode no PDF; navegação das faixas por teclado; demais itens das tabelas acima.

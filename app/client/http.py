@@ -144,6 +144,7 @@ class ApiClient:
         headers: dict | None = None,
         content=None,
         on_chunk=None,
+        timeout=None,
     ) -> httpx.Response:
         with self._lock:
             if self._closed:
@@ -151,8 +152,10 @@ class ApiClient:
             self._inflight += 1
         try:
             if on_chunk is None:
+                extra = {} if timeout is None else {"timeout": timeout}
                 return self._client.request(
-                    method, path, json=json, params=params, headers=headers, content=content
+                    method, path, json=json, params=params, headers=headers, content=content,
+                    **extra
                 )
             with self._client.stream(method, path, params=params, headers=headers) as response:
                 body = bytearray()
@@ -209,6 +212,8 @@ class ApiClient:
         content=None,
         extra_headers: dict | None = None,
         on_chunk=None,
+        binary: bool = False,
+        timeout=None,
     ):
         with self._lock:
             if require_auth and not self._token:
@@ -220,7 +225,7 @@ class ApiClient:
             headers = self._headers(idempotency_key, include_auth=require_auth)
         headers.update(extra_headers or {})
         response = self._send(method, path, json=json, params=params, headers=headers,
-                              content=content, on_chunk=on_chunk)
+                              content=content, on_chunk=on_chunk, timeout=timeout)
         if require_auth and self.session_generation != request_generation:
             error = SessionExpiredError("Resposta de uma sessão anterior.")
             error.stale = True
@@ -250,7 +255,7 @@ class ApiClient:
                 raise ApiError(429, code, message, retry_after=retry_after)
             raise ApiError(response.status_code, code, message,
                            details=self._error_details(response))
-        if on_chunk is not None:
+        if on_chunk is not None or binary:
             digest = response.headers.get("X-Arquivo-SHA256", "")
             if hashlib.sha256(response.content).hexdigest() != digest:
                 raise ApiError(502, "resposta_invalida", "O arquivo chegou incompleto ou alterado.")
@@ -529,6 +534,38 @@ class ApiClient:
         return self._request(
             "DELETE", f"{self._records(resource)}/{int(record_id)}/anexos/{int(attachment_id)}",
             idempotency_key=idempotency_key)
+
+    # -- Visão Geral e relatórios -------------------------------------------------
+    def revision_info(self) -> dict:
+        return self._request("GET", "/api/v1/revisao")
+
+    def management_options(self) -> dict:
+        return self._request("GET", "/api/v1/gestao/opcoes")
+
+    def overview(self, filters: dict, *, automatic: bool = False) -> dict:
+        return self._request("POST", "/api/v1/visao-geral", json=filters,
+                             extra_headers={"X-Consulta-Automatica": "1"} if automatic else None)
+
+    def calendar(self, filters: dict, *, automatic: bool = False) -> dict:
+        return self._request("POST", "/api/v1/visao-geral/calendario", json=filters,
+                             extra_headers={"X-Consulta-Automatica": "1"} if automatic else None)
+
+    def indicator_detail(self, filters: dict) -> dict:
+        return self._request("POST", "/api/v1/visao-geral/detalhes", json=filters)
+
+    def report(self, filters: dict) -> dict:
+        return self._request("POST", "/api/v1/relatorios", json=filters,
+                             timeout=self._long_timeout())
+
+    def export_report(self, filters: dict) -> bytes:
+        """Arquivo completo, conferido pelo SHA-256; quem chama decide onde salvar."""
+        return self._request("POST", "/api/v1/relatorios/exportar", json=filters, binary=True,
+                             timeout=self._long_timeout())
+
+    def _long_timeout(self):
+        return httpx.Timeout(connect=self.config.connect_timeout,
+                             read=max(90.0, self.config.read_timeout),
+                             write=self.config.write_timeout, pool=self.config.pool_timeout)
 
     def close(self) -> None:
         with self._lock:

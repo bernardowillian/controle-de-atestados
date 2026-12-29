@@ -114,3 +114,13 @@ Atestados, CATs e anexos seguem o mesmo caminho tela → `ApiClient` → rotas �
 - Importação do CID: tela de Configurações → API → `app/services/cid.py`, em transação única.
 - Prévia do CID: a API devolve todos os registros classificados; `cid_preview.py` pesquisa, filtra e pagina na memória da estação.
 - Schema 13. Detalhes em [ENTREGA3_1.md](ENTREGA3_1.md).
+
+## Entrega 4 (implementada)
+
+- Regras de agregação em um único módulo do servidor (`app/services/gestao.py`), sobre um snapshot de leitura; o cliente só apresenta.
+- Exportações montadas em memória pelo servidor (`app/services/exportacao.py`), protegidas por assinatura do conteúdo gerado.
+- Sem tabelas novas: schema 13. Diagrama em [ENTREGA4.md §3](ENTREGA4.md#3-arquitetura).
+
+## Entrega 4.1 (implementada)
+
+- Somente apresentação: `app/views/page.py` reúne a página rolável e os painéis. API, regras, sessões, auditoria e schema inalterados.

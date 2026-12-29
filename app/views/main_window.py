@@ -29,6 +29,8 @@ from app.views.atestados_v2 import AtestadosView
 from app.views.catalogs_v2 import CatalogView
 from app.views.cats_v2 import CatsView
 from app.views.login_v2 import LoginView
+from app.views.overview_v2 import OverviewView
+from app.views.reports_v2 import ReportsView
 from app.views.settings_v2 import SettingsView
 from app.views.native_widgets import (
     Frame as NativeFrame,
@@ -66,6 +68,8 @@ CATALOG_MODULES = {
     "Médicos": "medicos",
 }
 DOCUMENT_MODULES = {"Atestados": AtestadosView, "Controle de CAT": CatsView}
+MANAGEMENT_MODULES = {"Visão geral": OverviewView, "Relatórios": ReportsView}
+RECORD_MODULES = {"atestados": "Atestados", "cats": "Controle de CAT"}
 
 
 class MainWindow(ctk.CTk):
@@ -310,17 +314,23 @@ class MainWindow(ctk.CTk):
             self._schedule_revision()
             return
         self._revision_inflight = True
+        # Telas gerenciais também acompanham a virada do dia no servidor.
+        managed = hasattr(view, "check_state")
 
         def success(value):
             self._revision_inflight = False
-            view.check_revision(value)
+            (view.check_state if managed else view.check_revision)(value)
 
         def failure(exc):
             self._revision_inflight = False
             if isinstance(exc, (SessionExpiredError, PinChangeRequiredError)):
                 self._handle_auth_error_from_view(exc)
+            elif managed:
+                view.mark_stale(exc)
 
-        self.runner.submit(lambda api=self.api: api.revision(), success, failure, owner=view)
+        self.runner.submit(
+            lambda api=self.api: api.revision_info() if managed else api.revision(),
+            success, failure, owner=view)
         self._schedule_revision()
 
     # -- login --------------------------------------------------------------
@@ -597,12 +607,13 @@ class MainWindow(ctk.CTk):
             )
             self.users_view = view
             view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
-        elif name in CATALOG_MODULES or name in DOCUMENT_MODULES or name == "Configurações":
+        elif (name in CATALOG_MODULES or name in DOCUMENT_MODULES or name in MANAGEMENT_MODULES
+              or name == "Configurações"):
             view = self.catalog_views.get(name)
             if view is None:
                 view = self.catalog_views[name] = self._create_view(name)
             else:
-                view.refresh()
+                getattr(view, "on_return", view.refresh)()
             view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
         else:
             NativeLabel(
@@ -626,11 +637,30 @@ class MainWindow(ctk.CTk):
         if name == "Configurações":
             return SettingsView(self.content, self.api, self.runner, Intents(*self._intents),
                                 **options)
+        if name in MANAGEMENT_MODULES:
+            return MANAGEMENT_MODULES[name](
+                self.content, self.api, self.runner, on_open_record=self.open_record, **options)
         if name in DOCUMENT_MODULES:
             return DOCUMENT_MODULES[name](
                 self.content, self.api, self.runner, Intents(*self._intents), **options)
         return CatalogView(self.content, self.api, self.runner, CATALOG_MODULES[name],
                            Intents(*self._intents), **options)
+
+    def open_record(self, resource: str, record_id: int) -> None:
+        """Abre um registro a partir da Visão Geral ou de um relatório.
+
+        A tela de origem fica guardada com os filtros; o rascunho de outro registro, se houver,
+        é preservado pela própria tela de destino.
+        """
+        name = RECORD_MODULES[resource]
+        self.request_navigation(name)
+        view = self.catalog_views.get(name)
+        if view is None or self._active_module != name:
+            return
+        if view.busy:
+            view._open_editor()
+        else:
+            view.refresh(then=lambda: view.show_record(record_id))
 
     # -- rascunhos através da expiração da sessão ---------------------------
     def _retain_drafts(self) -> None:

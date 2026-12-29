@@ -196,7 +196,7 @@ class SmartTable(Frame):
     DRAG_THRESHOLD = 8
 
     def __init__(self, master, columns, height=8, empty="Nenhum registro encontrado.",
-                 table_id=None, badges=None, measure=True):
+                 table_id=None, badges=None, measure=True, columns_button=True):
         super().__init__(master, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.columns = [tuple(c) for c in columns]
         self.table_id = table_id
@@ -251,10 +251,11 @@ class SmartTable(Frame):
             self.tree.bind("<<TreeviewSelect>>", lambda _: self._schedule_badges(), add="+")
         self.columns_button = None
         if table_id is not None:
-            self.columns_button = ActionButton(bottom, "Colunas", self.open_columns,
-                                               kind="neutral", icon="columns")
-            self.columns_button.configure(pady=0, font=font_spec(self, FONTS["small"]))
-            self.columns_button.grid(row=0, column=1, sticky="e", padx=1, pady=1)
+            if columns_button:  # a tela pode oferecer o botão fora da tabela
+                self.columns_button = ActionButton(bottom, "Colunas", self.open_columns,
+                                                   kind="neutral", icon="columns")
+                self.columns_button.configure(pady=0, font=font_spec(self, FONTS["small"]))
+                self.columns_button.grid(row=0, column=1, sticky="e", padx=1, pady=1)
             self.tree.bind("<ButtonPress-1>", self._press, add="+")
             self.tree.bind("<B1-Motion>", self._motion, add="+")
             self.tree.bind("<ButtonRelease-1>", self._release, add="+")

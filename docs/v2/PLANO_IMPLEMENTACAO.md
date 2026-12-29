@@ -168,6 +168,8 @@ Não é uma oitava entrega. Consolida a Entrega 2 antes da Entrega 3: correçõe
 
 ## Entrega 4 — Visão Geral, relatórios e exportações
 
+**Situação em 29/12/2026:** escopo ampliado aprovado pelo responsável (23 requisitos), implementada, testada e **encerrada** com homologação em Linux (funcional e, após a 4.1, visual). Ver [ENTREGA4.md](ENTREGA4.md), que prevalece sobre o texto preliminar abaixo.
+
 **Objetivo:** Redesenhar a tela de Visão Geral e expor relatórios agregados pelo servidor.
 
 ### Escopo
@@ -202,6 +204,12 @@ Não é uma oitava entrega. Consolida a Entrega 2 antes da Entrega 3: correçõe
 ### Condição para avançar
 
 - Visão Geral e exportações funcionando com agregações no servidor.
+
+---
+
+## Entrega 4.1 — Refinamento visual
+
+**Situação em 29/12/2026:** autorizada após a homologação funcional da Entrega 4; 29 requisitos implementados, testados e **homologados**. Entregas 4 e 4.1 versionadas juntas. A Entrega 5 não foi iniciada e não está autorizada. Ver [ENTREGA4_1.md](ENTREGA4_1.md).
 
 ---
 

@@ -188,3 +188,21 @@ Este documento registra as **decisões aprovadas**, as **recomendações técnic
 - Preferências de tabela apenas em memória.
 - Schema 13 somente para registrar a procedência das importações do CID.
 - Prévia do CID: transferência única de todos os registros, com pesquisa e páginas de 100 no cliente; o servidor não guarda estado de prévia.
+
+## Decisões de implementação da Entrega 4
+
+- Agregação em Python sobre um snapshot, em vez de várias consultas SQL: uma só definição das regras para indicadores, listas, gráficos e relatórios. Custo proporcional ao histórico (medições em [ENTREGA4.md §10](ENTREGA4.md#10-desempenho)).
+- União de intervalos por funcionário; grupos por unidade e cargo históricos não são somáveis.
+- Calendário e gráficos desenhados em `tk.Canvas`, sem biblioteca gráfica nova.
+- Exportação recusada quando a assinatura do resultado muda, em vez de exportar dados diferentes dos conferidos.
+- Atualização automática com sessão passiva, para não manter a sessão viva sozinha.
+- CPF fora das telas de relatório; no arquivo, só por opção explícita.
+
+## Decisões de implementação da Entrega 4.1
+
+- Uma única rolagem vertical por página (`app/views/page.py`); calendário e gráficos com altura natural, sem rolagem própria.
+- Vínculos de roda e teclado numa marca própria de cada página, nunca `bind_all`; removidos com a tela.
+- Calendário desenha todas as faixas (fim do limite de 4 por semana). Limite teórico do X11 para alturas acima de cerca de 32 mil px, não alcançável no volume previsto.
+- Um `Canvas` por gráfico, em vez de um só para os três.
+- Seções recolhem sem destruir os componentes: valores preservados e nenhuma consulta. Estado válido só na sessão, sem gravação em disco.
+- Nenhuma biblioteca nova.

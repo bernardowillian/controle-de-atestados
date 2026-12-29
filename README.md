@@ -290,3 +290,5 @@ O importador aceita o cabeçalho Descrição cargo dos relatórios de folha. Des
 Versão cliente-servidor em desenvolvimento na branch `develop/v2`, **sem homologação Windows nem autorização para produção ou dados reais**. As Entregas 1 a 3.1 foram homologadas manualmente em Linux. A Entrega 3 (atestados, CATs e anexos pela API) está descrita em [docs/v2/ENTREGA3.md](docs/v2/ENTREGA3.md).
 
 A [Entrega 3.1](docs/v2/ENTREGA3_1.md) acrescenta seletores, anexos no próprio formulário, personalização de tabelas e a importação do CID-10 em Configurações. Ela leva o banco ao **schema 13**, que versões anteriores não abrem: migre uma cópia, como descrito nesse documento. As Entregas 3 e 3.1 foram aprovadas em 29/12/2026.
+
+A [Entrega 4](docs/v2/ENTREGA4.md) acrescenta a Visão geral com indicadores, calendário e gráficos, e o módulo Relatórios com exportação em Excel e PDF, sem mudança de schema. O funcionamento foi homologado manualmente em Linux; a [Entrega 4.1](docs/v2/ENTREGA4_1.md) refinou o visual dessas duas telas. O resultado das duas foi homologado em 29/12/2026 ([checkpoint](docs/v2/CHECKPOINT_ENTREGA4_1.md)). A Entrega 5 não foi iniciada.

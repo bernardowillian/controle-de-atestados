@@ -77,3 +77,42 @@ Português direto, dizendo o que aconteceu e o que fazer. Distinguir: sucesso, e
 ## Medidas
 
 Menu expandido 228 px, compacto 60 px; linha de tabela 28 px; ícone 18 px (`SIZES`, `SPACING`, `FONTS`). Valores lógicos: usar `pixels()` em widgets Tk nativos.
+
+## Conforto visual antes de compactação
+
+**Não se comprime a tela para evitar rolagem.** Fontes, margens, altura de controles, cartões, gráficos e células não são reduzidos para o conteúdo caber na janela. Quando não cabe, a **página** rola na vertical; a barra superior e o menu lateral continuam fixos e não há rolagem horizontal de página. Vale a partir da Entrega 4.1.
+
+| Medida (lógica, `app/views/page.py`) | Valor |
+|---|---|
+| Entre seções | 22 px |
+| Preenchimento interno de painel | 18 px |
+| Entre campos e entre cartões | 14 px |
+| Entre rótulo e campo | 6 px |
+| Altura de controles | cerca de 38 px (`roomy`, `CONTROL`) |
+
+Componentes: `ScrollPage` (uma única rolagem, sem vínculos globais), `Section` (painel com título, recolhível sem descartar valores), `Flow` (colunas conforme a largura), `WrapRow` (botões que passam de linha) e `MetricGrid` (indicadores de resultado). Não colocar painel dentro de painel sem necessidade; subseção usa `flat=True`.
+
+## Visão geral e relatórios (Entregas 4 e 4.1)
+
+- Ordem da Visão geral: filtros, linha de situação, situação atual, resumo do período, pendências, abas, conteúdo.
+- Indicadores: valor em destaque, ícone local e rótulo; nunca partem palavras; clicáveis também pelo teclado; "—" quando não há dado.
+- Filtros: atalhos de período com o ativo destacado; recolhidos mostram período aplicado, filtros ativos e alterações não aplicadas; nomes longos terminam em "..." com o nome inteiro na dica.
+- Calendário: **sem rolagem própria**; a semana cresce com as faixas e todas são desenhadas; cores já homologadas, sempre com símbolo ou texto; comparecimento tracejado.
+- Gráficos: **sem rolagem própria**; um painel por métrica, com título, métrica, período, escala própria e "Ver valores"; lado a lado só quando cada um tiver ao menos 560 px.
+- Relatórios: configuração, resumo e registros em seções próprias; ações de gerar depois dos filtros; Colunas e Exportar junto da tabela; critérios de cálculo recolhidos, com os avisos essenciais sempre visíveis.
+- Resultado desatualizado é dito por texto, não só por cor.
+- Tabelas de registros continuam com rolagem própria; no fim delas a roda volta a mover a página.
+
+### Política de rolagem homologada (29/12/2026)
+
+| Componente | Política |
+|---|---|
+| Visão geral | Rolagem vertical da página permitida |
+| Calendário | Sem rolagem interna vertical ou horizontal |
+| Gráficos | Sem rolagem interna vertical ou horizontal |
+| Relatórios | Rolagem vertical da página permitida |
+| Tabelas | Rolagem própria quando necessária |
+| Barra superior | Fixa |
+| Menu lateral | Comportamento existente preservado |
+
+**Diretriz permanente:** não usar compactação excessiva para tentar encaixar todas as informações na área visível do monitor. Preservar o conforto visual, a hierarquia das informações e a organização por seções.

@@ -223,3 +223,9 @@ Onde este inventário preliminar divergir, valem [ENTREGA3.md](ENTREGA3.md#4-con
 - Erros: 403 `importacao_desabilitada`, 409 `previa_desatualizada`, 409 `anexo_compartilhado`.
 - `POST /api/v1/atestados/pesquisa` aceita `cat`; a lista traz `cat_situacao` (`nao_vinculada`, `pendente`, `emitida`).
 - `GET /api/v1/atestados/{id}` traz `cats`; `GET /api/v1/cats/{id}` traz `atestado` com observações e anexos.
+
+## Entrega 4 (implementado)
+
+- `GET /api/v1/gestao/opcoes`; `POST /api/v1/visao-geral`, `/visao-geral/calendario`, `/visao-geral/detalhes`, `/relatorios`, `/relatorios/exportar`.
+- `GET /api/v1/revisao` passou a devolver também `hoje`.
+- Contratos, erros e limites em [ENTREGA4.md §4](ENTREGA4.md#4-endpoints). Substituem o inventário preliminar de Visão Geral e relatórios acima.
