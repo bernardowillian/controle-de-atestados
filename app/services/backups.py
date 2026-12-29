@@ -16,7 +16,8 @@ from app.services.audit import event
 from app.database.connection import (connect, SCHEMA_VERSION, migrate_attachments, migrate_medical,
                                      migrate_simple_medical, migrate_cat_documents,
                                      migrate_deleted_catalogs, migrate_v2_auth,
-                                     migrate_v9_to_v10, migrate_v10_to_v11)
+                                     migrate_v9_to_v10, migrate_v10_to_v11,
+                                     migrate_v11_to_v12, migrate_v12_to_v13)
 from app.services.storage import private_directory
 
 MAGIC = b"SSTBACKUP1\n"  # Legacy Fernet archives, bounded by their original format.
@@ -218,6 +219,12 @@ def _validated_backup(path,source,password=""):
                 version=incoming.execute("PRAGMA user_version").fetchone()[0]
             if version==10:
                 migrate_v10_to_v11(incoming)
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
+            if version==11:
+                migrate_v11_to_v12(incoming)
+                version=incoming.execute("PRAGMA user_version").fetchone()[0]
+            if version==12:
+                migrate_v12_to_v13(incoming)
                 version=incoming.execute("PRAGMA user_version").fetchone()[0]
             if version!=SCHEMA_VERSION:
                 raise ValueError("Versão do backup incompatível.")

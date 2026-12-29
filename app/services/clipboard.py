@@ -2,7 +2,7 @@
 from io import BytesIO
 import sys
 from PIL import Image, ImageGrab
-from app.services.anexos import MAX_FILE
+from app.services.anexo_rules import MAX_FILE
 
 MAX_PIXELS = 25_000_000
 

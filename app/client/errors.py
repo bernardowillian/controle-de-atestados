@@ -47,3 +47,7 @@ class ApiError(ClientError):
         self.message = message
         self.retry_after = retry_after
         self.details = details or {}
+
+
+class TransferCancelled(ClientError):
+    """O operador cancelou o envio ou o download."""

@@ -1,7 +1,9 @@
 """Camada HTTP centralizada (httpx) com TLS obrigatório e token só em memória."""
 from __future__ import annotations
 
+import base64
 from contextvars import ContextVar
+import hashlib
 import ssl
 import threading
 
@@ -18,6 +20,7 @@ from app.client.errors import (
     ServerUnavailableError,
     SessionExpiredError,
     TlsError,
+    TransferCancelled,
 )
 
 
@@ -139,15 +142,27 @@ class ApiClient:
         json: dict | None = None,
         params: dict | None = None,
         headers: dict | None = None,
+        content=None,
+        on_chunk=None,
     ) -> httpx.Response:
         with self._lock:
             if self._closed:
                 raise ClientClosedError("Cliente encerrado.")
             self._inflight += 1
         try:
-            return self._client.request(
-                method, path, json=json, params=params, headers=headers
-            )
+            if on_chunk is None:
+                return self._client.request(
+                    method, path, json=json, params=params, headers=headers, content=content
+                )
+            with self._client.stream(method, path, params=params, headers=headers) as response:
+                body = bytearray()
+                for chunk in response.iter_bytes(65536):
+                    body.extend(chunk)
+                    on_chunk(len(body))
+                return httpx.Response(response.status_code, headers={
+                    k: v for k, v in response.headers.items()
+                    if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+                }, content=bytes(body))
         except httpx.TimeoutException as exc:
             raise ServerTimeoutError(
                 "Tempo limite excedido ao comunicar com o servidor."
@@ -191,6 +206,9 @@ class ApiClient:
         login_request: bool = False,
         require_auth: bool = True,
         expected_generation: int | None = None,
+        content=None,
+        extra_headers: dict | None = None,
+        on_chunk=None,
     ):
         with self._lock:
             if require_auth and not self._token:
@@ -200,7 +218,9 @@ class ApiClient:
             if any(g is not None and g != request_generation for g in (expected_generation, scheduled)):
                 raise SessionExpiredError("Sessão substituída.")
             headers = self._headers(idempotency_key, include_auth=require_auth)
-        response = self._send(method, path, json=json, params=params, headers=headers)
+        headers.update(extra_headers or {})
+        response = self._send(method, path, json=json, params=params, headers=headers,
+                              content=content, on_chunk=on_chunk)
         if require_auth and self.session_generation != request_generation:
             error = SessionExpiredError("Resposta de uma sessão anterior.")
             error.stale = True
@@ -230,6 +250,11 @@ class ApiClient:
                 raise ApiError(429, code, message, retry_after=retry_after)
             raise ApiError(response.status_code, code, message,
                            details=self._error_details(response))
+        if on_chunk is not None:
+            digest = response.headers.get("X-Arquivo-SHA256", "")
+            if hashlib.sha256(response.content).hexdigest() != digest:
+                raise ApiError(502, "resposta_invalida", "O arquivo chegou incompleto ou alterado.")
+            return response.content
         if response.status_code == 204 or not response.content:
             return {}
         try:
@@ -409,12 +434,101 @@ class ApiClient:
                              json={"codigo": code, "descricao": description},
                              idempotency_key=idempotency_key).get("codigo", "")
 
+    def cid_status(self) -> dict:
+        return self._request("GET", "/api/v1/cid/status")
+
+    def preview_cid_import(self, data: dict) -> dict:
+        return self._request("POST", "/api/v1/cid/import/previa", json=data)
+
+    def apply_cid_import(self, data: dict, *, idempotency_key: str) -> dict:
+        return self._request("POST", "/api/v1/cid/import", json=data,
+                             idempotency_key=idempotency_key)
+
     def preview_import(self, data: dict) -> dict:
         return self._request("POST", "/api/v1/funcionarios/import/previa", json=data)
 
     def apply_import(self, data: dict, *, idempotency_key: str) -> dict:
         return self._request("POST", "/api/v1/funcionarios/import", json=data,
                              idempotency_key=idempotency_key)
+
+    # -- atestados, CAT e anexos ----------------------------------------------
+    # `resource`: "atestados" ou "cats".
+    @staticmethod
+    def _records(resource: str) -> str:
+        if resource not in ("atestados", "cats"):
+            raise ValueError("Registro inválido.")
+        return f"/api/v1/{resource}"
+
+    def list_documents(self, resource: str) -> dict:
+        return self._request("GET", self._records(resource))
+
+    def search_documents(self, resource: str, filters: dict) -> dict:
+        return self._request("POST", f"{self._records(resource)}/pesquisa", json=filters)
+
+    def cat_targets(self) -> dict:
+        return self._request("GET", "/api/v1/cats/atestados-vinculaveis")
+
+    def document(self, resource: str, record_id: int) -> dict:
+        return self._request("GET", f"{self._records(resource)}/{int(record_id)}")["registro"]
+
+    def create_document(self, resource: str, data: dict, *, idempotency_key: str) -> dict:
+        return self._request("POST", self._records(resource), json=data,
+                             idempotency_key=idempotency_key).get("registro", {})
+
+    def update_document(self, resource: str, record_id: int, data: dict, *,
+                        idempotency_key: str) -> dict:
+        return self._request("PUT", f"{self._records(resource)}/{int(record_id)}", json=data,
+                             idempotency_key=idempotency_key).get("registro", {})
+
+    def delete_document(self, record_id: int, versao: int, attachments: list,
+                        *, idempotency_key: str) -> dict:
+        return self._request("DELETE", f"/api/v1/atestados/{int(record_id)}",
+                             json={"versao": int(versao), "anexos": list(attachments)},
+                             idempotency_key=idempotency_key)
+
+    def list_attachments(self, resource: str, record_id: int) -> list[dict]:
+        return self._request(
+            "GET", f"{self._records(resource)}/{int(record_id)}/anexos").get("itens", [])
+
+    def upload_attachment(self, resource: str, record_id: int, name: str, data: bytes, *,
+                          idempotency_key: str, progress=None, cancel=None) -> int:
+        """Envia em blocos. Cancelar antes do último bloco não grava nada no servidor."""
+        def blocks():
+            for start in range(0, len(data), 65536):
+                if cancel is not None and cancel.is_set():
+                    raise TransferCancelled("Envio cancelado.")
+                yield data[start:start + 65536]
+                if progress is not None:
+                    progress(min(len(data), start + 65536), len(data))
+
+        return self._request(
+            "POST", f"{self._records(resource)}/{int(record_id)}/anexos",
+            idempotency_key=idempotency_key, content=blocks(),
+            extra_headers={
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(len(data)),
+                "X-Arquivo-Nome": base64.urlsafe_b64encode(name.encode("utf-8")).decode("ascii"),
+                "X-Arquivo-SHA256": hashlib.sha256(data).hexdigest(),
+            })["anexo"]["id"]
+
+    def download_attachment(self, resource: str, record_id: int, attachment_id: int, *,
+                            purpose: str = "salvar", progress=None, cancel=None) -> bytes:
+        def received(size):
+            if cancel is not None and cancel.is_set():
+                raise TransferCancelled("Download cancelado.")
+            if progress is not None:
+                progress(size)
+
+        return self._request(
+            "GET",
+            f"{self._records(resource)}/{int(record_id)}/anexos/{int(attachment_id)}/conteudo",
+            params={"finalidade": purpose}, on_chunk=received)
+
+    def remove_attachment(self, resource: str, record_id: int, attachment_id: int, *,
+                          idempotency_key: str) -> dict:
+        return self._request(
+            "DELETE", f"{self._records(resource)}/{int(record_id)}/anexos/{int(attachment_id)}",
+            idempotency_key=idempotency_key)
 
     def close(self) -> None:
         with self._lock:

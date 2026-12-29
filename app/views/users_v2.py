@@ -432,7 +432,8 @@ class UsersView(Frame):
         self.search = entry(self, placeholder_text="Pesquisar por nome ou login")
         self.search.grid(row=2, column=0, sticky="ew", pady=(0, 8))
         self.search.bind("<KeyRelease>", lambda _: self.render())
-        self.table = SmartTable(self, COLUMNS, empty="Nenhum usuário encontrado.")
+        self.table = SmartTable(self, COLUMNS, empty="Nenhum usuário encontrado.",
+                                table_id="usuarios")
         self.table.grid(row=3, column=0, sticky="nsew")
         self.status_label = Label(self, text="", wraplength=760, justify="left",
                                   text_color=C["muted"])

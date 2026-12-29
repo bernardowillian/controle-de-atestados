@@ -362,7 +362,7 @@ def test_users_modals_create_edit_reset_deactivate_and_own_pin(ui_backend, monke
         assert actors == {"usuario:1:OPERADORA TESTE"}
         modal.destroy()
         # Demais módulos não migrados ficam explicitamente indisponíveis.
-        window.request_navigation("Atestados")
+        window.request_navigation("Relatórios")
         texts = []
 
         def collect(widget):

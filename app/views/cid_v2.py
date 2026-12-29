@@ -15,17 +15,20 @@ ORIGINS = {"Importado": "importado", "Manual": "manual"}
 
 
 class CidDialog(ctk.CTkToplevel):
+    TABLE_ID = "cid_dicionario"
+
     def __init__(self, parent):
         super().__init__(parent, fg_color=C["background"])
         self.api, self.runner, self.intents = parent.api, parent.runner, parent.intents
         self.on_auth_error = parent.on_auth_error
+        self.parent_grab = parent.grab_current()
         self._sequence = 0
         self._debounce = None
         self.saving = False
         self.title("Gaúcha | Dicionário CID")
         width = min(880, self.winfo_screenwidth() - 40)
         height = min(620, self.winfo_screenheight() - 90)
-        self.geometry(f"{width}x{height}")
+        dialogs.center_over(parent, self, width, height)
         self.minsize(min(720, width), min(500, height))
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Escape>", lambda _: self.close())
@@ -49,7 +52,8 @@ class CidDialog(ctk.CTkToplevel):
         self.origin.grid(row=0, column=1)
         self.table = SmartTable(self, [("codigo", "CID", 90, 0), ("descricao", "Descrição", 360, 1),
                                        ("origem", "Origem", 110, 0)],
-                                height=6, empty="Nenhum código encontrado.")
+                                height=6, empty="Nenhum código encontrado.",
+                                table_id=self.TABLE_ID)
         self.table.grid(row=3, column=0, sticky="nsew", padx=16, pady=4)
         self.detail = Label(self, text="", wraplength=740, justify="left")
         self.detail.grid(row=4, column=0, sticky="w", padx=16)
@@ -66,11 +70,11 @@ class CidDialog(ctk.CTkToplevel):
         Label(manual, text="Cadastro manual, não validado pelo catálogo oficial.",
               text_color=C["danger"]).grid(row=2, column=0, columnspan=2, sticky="w", padx=10)
         self.save_button = ActionButton(manual, "Cadastrar CID", self.save, icon="save")
-        self.save_button.grid(row=3, column=0, sticky="w", padx=10, pady=(4, 8))
+        self.save_button.grid(row=2, column=1, sticky="e", padx=10, pady=(2, 6))
         watch(self.sync_save, self.code, self.description)
         self.sync_save()
-        ActionButton(self, "Fechar", self.close, kind="neutral", icon="cancel").grid(
-            row=6, column=0, sticky="e", padx=16, pady=(0, 10))
+        self.footer_close = ActionButton(self, "Fechar", self.close, kind="neutral", icon="cancel")
+        self.footer_close.grid(row=6, column=0, sticky="e", padx=16, pady=(0, 10))
         self.update_idletasks()
         self.lift()
         if not self.winfo_viewable():
@@ -113,15 +117,19 @@ class CidDialog(ctk.CTkToplevel):
         def success(data):
             if sequence != self._sequence:
                 return  # resposta de uma pesquisa já substituída
-            self.table.populate((row["codigo"], (row["codigo"], row["descricao"], row["origem"]))
-                                for row in data["itens"])
+            self.show_rows(data["itens"])
             self.detail.configure(
                 text=f'{data["total"]} resultado(s) • exibindo até 200 de {data["catalogo"]} códigos'
                 if data["catalogo"] else
-                "Dicionário vazio. A tabela oficial é carregada no servidor pela administração técnica.")
+                "Dicionário vazio. Importe a tabela oficial em Configurações ou solicite à "
+                "administração técnica.")
 
         self.runner.submit(lambda api=self.api: api.search_cid(query, origin), success,
                            lambda exc: self._failed(exc, None), owner=self)
+
+    def show_rows(self, rows):
+        self.table.populate((row["codigo"], (row["codigo"], row["descricao"], row["origem"]))
+                            for row in rows)
 
     def save(self):
         if self.saving:

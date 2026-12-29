@@ -102,3 +102,15 @@ As definições a seguir são decisões aprovadas pelo responsável pelo projeto
 - Portas, firewall e configuração definitiva de rede precisam ser revalidados durante a implantação (ver `INFRAESTRUTURA.md`).
 - O uso de dados reais depende de aprovação de segurança e autorização da empresa (condição obrigatória).
 - Retenção, LGPD e autorização de acesso a dados médicos estão pendentes de definição pela empresa.
+
+## Entrega 3 (implementada)
+
+Atestados, CATs e anexos seguem o mesmo caminho tela → `ApiClient` → rotas → serviço do backend → SQLite. Anexos permanecem como BLOB. Detalhes em [ENTREGA3.md](ENTREGA3.md).
+
+## Entrega 3.1 (implementada)
+
+- Seletores (`record_selector.py`), diálogo de colunas (`columns_dialog.py`) e anexos integrados (`attachments_v2.py`) são componentes da interface sobre o mesmo `ApiClient`.
+- Personalização de tabelas em `SmartTable`, somente na memória da janela, por sessão.
+- Importação do CID: tela de Configurações → API → `app/services/cid.py`, em transação única.
+- Prévia do CID: a API devolve todos os registros classificados; `cid_preview.py` pesquisa, filtra e pagina na memória da estação.
+- Schema 13. Detalhes em [ENTREGA3_1.md](ENTREGA3_1.md).

@@ -95,3 +95,15 @@ O cliente identifica o desenvolvimento como `2.0.0.dev1`. O Inno Setup, o script
 Resultados automatizados: 326 testes em três suítes consecutivas e 1.050 verificações direcionadas. Validação pelo agente de desenvolvimento: operação real com servidor e cliente em processos separados e inspeção visual em quatro resoluções no Linux. Detalhes na [Entrega 2.1](ENTREGA2_1.md).
 
 A aprovação não abrange Windows (inclusive as escalas de tela), implantação corporativa, infraestrutura ou uso de dados reais. A recuperação de rascunhos após sessão expirada segue pendente.
+
+## Entrega 3
+
+**Aprovada pelo responsável em 29/12/2026** (Linux, dados fictícios), junto com a Entrega 3.1. [Roteiro](ENTREGA3.md#14-roteiro-de-homologação-manual-somente-dados-fictícios) mantido para regressão. Não substitui a homologação Windows.
+
+## Entrega 3.1
+
+Homologar junto com a Entrega 3, em **cópia** do banco (o schema 13 não abre no código anterior): [preparação](ENTREGA3_1.md#15-preparar-a-homologação) e [roteiro](ENTREGA3_1.md#16-roteiro-de-homologação-manual-somente-dados-fictícios). A validação em Linux não substitui essa conferência nem a homologação Windows.
+
+**29/12/2026, homologação manual em Linux pelo responsável:** itens aprovados, com uma ressalva: a prévia da importação do CID-10 mostrava os totais e nenhum registro. **Correção aprovada no mesmo dia: 10/10 testes, sem observações** ([registro](ENTREGA3_1.md#17-encerramento-e-aprovação), [detalhes](ENTREGA3_1.md#3-catálogo-cid-10), [conferência](ENTREGA3_1.md#16-roteiro-de-homologação-manual-somente-dados-fictícios)).
+
+A procedência exata do ZIP do CID **precisa ser confirmada antes do uso em produção**. Windows continua sem homologação.

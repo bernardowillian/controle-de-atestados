@@ -38,7 +38,7 @@ def test_backup_beyond_original_limits(sample,tmp_path,password):
     dest=tmp_path/"grande.sstbackup"
     create_backup(p,dest,password)
     assert dest.stat().st_size>128*1024*1024
-    assert verify_backup(target,dest,password)=={"version":11,"attachments":14}
+    assert verify_backup(target,dest,password)=={"version":13,"attachments":14}
     previous=restore_backup(target,dest,password)
     assert verify_backup(target,previous,password)["attachments"]==0
     for owner,record,key,digest in expected:
@@ -51,7 +51,7 @@ def test_legacy_fernet_restore(sample,tmp_path):
     salt=secrets.token_bytes(16)
     old=tmp_path/"antigo.sstbackup"
     old.write_bytes(MAGIC+salt+_cipher("Ab12xy",salt).encrypt(_snapshot(p)))
-    assert verify_backup(target,old,"Ab12xy")["version"]==11
+    assert verify_backup(target,old,"Ab12xy")["version"]==13
     restore_backup(target,old,"Ab12xy")
     with connect(target) as db:
         assert db.execute("SELECT count(*) FROM atestados").fetchone()[0]==1

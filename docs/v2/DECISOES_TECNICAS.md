@@ -171,3 +171,20 @@ Este documento registra as **decisões aprovadas**, as **recomendações técnic
 - Armazenamento: `app/services/storage.py`, `app/paths.py`
 - Interface: `app/views/main_window.py`, `overview.py`, `atestados.py`, `cadastros.py`, `cats.py`, `relatorios.py`, `medical.py`, `anexos.py`, `editor_modal.py`, `employee_import.py`, `filters.py`, `form_fields.py`, `fast_scroll.py`, `native_widgets.py`, `report_widgets.py`, `progress.py`, `image_preview.py`, `security.py`
 - Versão atual: `app/__init__.py` (`__version__ = "1.1.0"`)
+
+## Decisões de implementação da Entrega 3
+
+- Anexos continuam em BLOB; integridade por SHA-256 e conferência por `app.backend.verify_attachments`.
+- Envio em corpo binário com cabeçalhos, sem `multipart` (evita dependência nova).
+- Histórico: unidade, cargo, médico e descrição do CID ficam no registro; nome e CPF vêm do cadastro atual.
+- Rascunhos somente em memória, devolvidos apenas ao mesmo usuário.
+- CPF não trafega em URL: pesquisa por `POST`.
+
+## Decisões de implementação da Entrega 3.1
+
+- CID: importação pela tela desligada por padrão (`SST_CID_IMPORT_ENABLED`), sem criar perfil novo; prévia assinada; códigos manuais preservados.
+- Observações com fonte única (atestado ou CAT), exibidas na outra tela sem cópia.
+- Documentos do atestado compartilhados com a CAT por referência; arquivo repetido é recusado.
+- Preferências de tabela apenas em memória.
+- Schema 13 somente para registrar a procedência das importações do CID.
+- Prévia do CID: transferência única de todos os registros, com pesquisa e páginas de 100 no cliente; o servidor não guarda estado de prévia.

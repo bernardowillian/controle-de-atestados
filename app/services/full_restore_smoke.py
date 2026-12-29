@@ -82,6 +82,10 @@ def run_full_restore(root, password):
             "VALUES ('A00','EXEMPLO IMPORTADO','importado')"
         )
     save_manual_cid(source, "B00", "EXEMPLO MANUAL")
+    with connect(source) as db:
+        db.execute(
+            "INSERT INTO cid_importacoes(ator,arquivo,sha256,total,novos,atualizados) "
+            "VALUES ('ficticio','CID10CSV.zip',?,1,1,0)", ("0" * 64,))
     day = date(2025, 1, 2)
     record = save_record(
         source,
@@ -119,6 +123,7 @@ def run_full_restore(root, password):
         "funcionarios",
         "medicos",
         "cid_catalogo",
+        "cid_importacoes",
         "atestados",
         "atestado_cids",
         "cats",

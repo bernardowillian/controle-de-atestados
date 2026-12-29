@@ -130,3 +130,11 @@ A tela deverá atender tanto à Técnica em Segurança do Trabalho quanto à res
 - Uso de dados médicos reais depende de aprovação de segurança e autorização da empresa (condição obrigatória).
 - Portas, firewall e configuração definitiva de rede precisam ser revalidados durante a implantação.
 - Retenção, LGPD e autorização de acesso a dados médicos estão pendentes de definição pela empresa.
+
+## Situação após a Entrega 3
+
+Requisitos de Atestados, CATs e Anexos implementados conforme a matriz de [ENTREGA3.md](ENTREGA3.md#2-matriz-de-equivalência-com-a-v110). Visão Geral, relatórios e backup continuam pendentes.
+
+## Entrega 3.1
+
+Os 16 itens de usabilidade (UX31-01 a UX31-16) foram aprovados pelo responsável; a matriz está em [ENTREGA3_1.md](ENTREGA3_1.md#2-matriz-dos-16-itens). Configurações foi ativado **parcialmente**, só com CID-10. A melhoria da importação de funcionários foi adiada a pedido do responsável. Entregas 3 e 3.1 encerradas em 29/12/2026, com os 16 itens e a correção da prévia do CID aprovados em Linux.

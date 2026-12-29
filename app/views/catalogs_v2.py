@@ -111,7 +111,7 @@ class CatalogView(Frame):
             self.filters.grid(row=0, column=1, sticky="e")
         self.search.bind("<KeyRelease>", lambda _: self.render_rows())
 
-        self.table_view = SmartTable(self, COLUMNS[resource])
+        self.table_view = SmartTable(self, COLUMNS[resource], table_id=resource)
         self.table_view.grid(row=3, column=0, sticky="nsew")
         self.table = self.table_view.tree
         self.status = Label(self, text="", text_color=C["muted"], wraplength=700, justify="left")
@@ -435,6 +435,20 @@ class CatalogView(Frame):
         return bool(self.busy or self.drafts or self.has_draft_in_form()
                     or (dialog is not None and dialog.winfo_exists() and dialog.has_unsaved()))
 
+    def export_drafts(self) -> dict:
+        """Para preservar o preenchimento quando a sessão expira."""
+        drafts = dict(self.drafts)
+        if self.form is not None and (self.busy or self.has_draft_in_form()):
+            drafts.pop(self.selected, None)
+            drafts[self.selected] = {
+                "values": self.typed(), "baseline": self.baseline, "version": self.version,
+                "unknown": self.unknown or (self.busy and self.is_dirty())}
+        return drafts
+
+    def import_drafts(self, drafts: dict):
+        self.drafts.update(drafts)
+        self.sync_actions()
+
     def _stash(self):
         if self.form is None:
             return
@@ -486,7 +500,12 @@ class CatalogView(Frame):
         if self.busy or self.has_draft_in_form():
             self.editor.open()
         elif self.drafts:
-            self.show_record(next(reversed(self.drafts)))
+            key = next(reversed(self.drafts))
+            if self.revision is None or self.loading:
+                # Primeiro a situação atual do servidor, depois o rascunho.
+                self.refresh(then=lambda: self.show_record(key))
+            else:
+                self.show_record(key)
 
     def close_editor(self):
         if self.editor.winfo_exists():

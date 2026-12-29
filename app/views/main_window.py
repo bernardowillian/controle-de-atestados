@@ -25,8 +25,11 @@ from app.services.startup_log import log_event
 from app.theme import APP_NAME, COLORS as C, FONT, FONTS, SIZES
 from app.views import dialogs
 from app.views.account_v2 import AccountView, friendly_error
+from app.views.atestados_v2 import AtestadosView
 from app.views.catalogs_v2 import CatalogView
+from app.views.cats_v2 import CatsView
 from app.views.login_v2 import LoginView
+from app.views.settings_v2 import SettingsView
 from app.views.native_widgets import (
     Frame as NativeFrame,
     Label as NativeLabel,
@@ -62,6 +65,7 @@ CATALOG_MODULES = {
     "Cargos": "cargos",
     "Médicos": "medicos",
 }
+DOCUMENT_MODULES = {"Atestados": AtestadosView, "Controle de CAT": CatsView}
 
 
 class MainWindow(ctk.CTk):
@@ -87,6 +91,8 @@ class MainWindow(ctk.CTk):
         self._health_after_id = None
         self._health_inflight = False
         self.catalog_views: dict = {}
+        self._retained: dict | None = None  # rascunhos de uma sessão expirada
+        self.table_prefs: dict = {}  # colunas das tabelas; somente memória, por sessão
         self._revision_after_id = None
         self._revision_inflight = False
         self._logout_inflight = False
@@ -329,6 +335,7 @@ class MainWindow(ctk.CTk):
     def _show_login(self, message: str = "") -> None:
         self._session_epoch += 1
         self._intents = (secrets.token_bytes(32), {})
+        self.table_prefs = {}
         self._login_attempt = None
         self.authenticated = False
         self.user = None
@@ -402,6 +409,7 @@ class MainWindow(ctk.CTk):
 
     def _on_login_success(self, data: dict) -> None:
         self._session_epoch += 1
+        self.table_prefs = {}  # cada sessão começa no padrão
         self.authenticated = True
         self.user = {
             "id_usuario": data.get("id_usuario"),
@@ -412,6 +420,8 @@ class MainWindow(ctk.CTk):
             "expira_inatividade_em": data.get("expira_inatividade_em"),
             "ativo": True,
         }
+        if self._retained and self._retained["user_id"] != self.user["id_usuario"]:
+            self._retained = None  # outro usuário nunca recebe o rascunho
         if self._alive(self.login_view):
             self.login_view.destroy()
         self.login_view = None
@@ -488,6 +498,7 @@ class MainWindow(ctk.CTk):
             self.header_notice.grid(row=0, column=1, sticky="e")
         self._render_connection_state()
         self.navigate(DEFAULT_MODULE)
+        self._restore_drafts()
         self._schedule_revision()
 
     def _build_mandatory_account_change(self) -> None:
@@ -586,17 +597,10 @@ class MainWindow(ctk.CTk):
             )
             self.users_view = view
             view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
-        elif name in CATALOG_MODULES:
+        elif name in CATALOG_MODULES or name in DOCUMENT_MODULES or name == "Configurações":
             view = self.catalog_views.get(name)
             if view is None:
-                view = self.catalog_views[name] = CatalogView(
-                    self.content,
-                    self.api,
-                    self.runner,
-                    CATALOG_MODULES[name],
-                    Intents(*self._intents),
-                    on_auth_error=self._handle_auth_error_from_view,
-                )
+                view = self.catalog_views[name] = self._create_view(name)
             else:
                 view.refresh()
             view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
@@ -616,6 +620,52 @@ class MainWindow(ctk.CTk):
         log_event(
             f"navegacao_v2_{name} | {round((perf_counter() - started) * 1000)}ms"
         )
+
+    def _create_view(self, name: str):
+        options = dict(on_auth_error=self._handle_auth_error_from_view)
+        if name == "Configurações":
+            return SettingsView(self.content, self.api, self.runner, Intents(*self._intents),
+                                **options)
+        if name in DOCUMENT_MODULES:
+            return DOCUMENT_MODULES[name](
+                self.content, self.api, self.runner, Intents(*self._intents), **options)
+        return CatalogView(self.content, self.api, self.runner, CATALOG_MODULES[name],
+                           Intents(*self._intents), **options)
+
+    # -- rascunhos através da expiração da sessão ---------------------------
+    def _retain_drafts(self) -> None:
+        """Somente memória. Sem PIN nem token: apenas o que foi digitado nos módulos."""
+        if self.user is None:
+            return
+        modules = {}
+        for name, view in self.catalog_views.items():
+            if self._alive(view):
+                drafts = view.export_drafts()
+                if drafts:
+                    modules[name] = drafts
+        if modules:
+            self._retained = {"user_id": self.user["id_usuario"], "modules": modules,
+                              "intents": self._intents, "active": self._active_module}
+
+    def _restore_drafts(self) -> None:
+        retained, self._retained = self._retained, None
+        if not retained or retained["user_id"] != self.user["id_usuario"]:
+            return
+        # As chaves de idempotência continuam as mesmas para o mesmo usuário.
+        self._intents = retained["intents"]
+        for name, drafts in retained["modules"].items():
+            view = self.catalog_views[name] = self._create_view(name)
+            view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+            view.import_drafts(drafts)
+            view.grid_remove()
+        total = sum(len(d) for d in retained["modules"].values())
+        active = retained["active"]
+        self.navigate(active if active in retained["modules"] else next(iter(retained["modules"])))
+        self.after_idle(lambda: self.authenticated and dialogs.notify(
+            self, "confirm", "Rascunhos recuperados",
+            f"{total} formulário(s) não salvo(s) voltaram em: "
+            f"{', '.join(retained['modules'])}. Use Retomar formulário; a situação atual do "
+            "registro será conferida antes de salvar."))
 
     def _on_self_changed(self, account: dict) -> None:
         """A própria conta foi editada no gerenciamento de usuários."""
@@ -641,14 +691,18 @@ class MainWindow(ctk.CTk):
             return
         if isinstance(exc, PinChangeRequiredError):
             if self.authenticated:
+                self._retain_drafts()
                 self.user["trocar_pin"] = True
                 self._build_mandatory_account_change()
             return
         if isinstance(exc, SessionExpiredError):
             if not self.authenticated:
                 return
+            self._retain_drafts()
             self.api.clear_session()
-            self._show_login("Sessão expirada. Entre novamente.")
+            self._show_login(
+                "Sessão expirada. Entre novamente com a mesma conta para recuperar os rascunhos."
+                if self._retained else "Sessão expirada. Entre novamente.")
             self._connection_state = ("checking", "Verificando servidor...")
             self._render_connection_state()
             self._schedule_health(0)
@@ -732,6 +786,7 @@ class MainWindow(ctk.CTk):
             return
         self.api.clear_session()
         self._logout_inflight = False
+        self._retained = None  # saída explícita: nada é guardado
         if close_after or self._close_after_logout:
             self._finish_close()
             return

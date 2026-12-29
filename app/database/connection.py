@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS idx_atestados_funcionario ON atestados(funcionario_id
 CREATE INDEX IF NOT EXISTS idx_cats_atestado ON cats(atestado_id);
 """
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 13
 BUSY_TIMEOUT_MS = 10000
 
 
@@ -378,6 +378,45 @@ def migrate_v10_to_v11(db) -> bool:
     return _run_migration(db, 10, 11, statements)
 
 
+OPERATIONAL_TABLES = ("atestados", "atestado_cids", "cats", "anexos", "cat_anexos")
+
+
+def migrate_v11_to_v12(db) -> bool:
+    """Schema 11 -> 12: versão de atestados e CAT, e revisão das listas operacionais."""
+    statements = [
+        f"ALTER TABLE {table} ADD COLUMN versao INTEGER NOT NULL DEFAULT 1 CHECK(versao >= 1)"
+        for table in ("atestados", "cats")
+        if "versao" not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+    ]
+    statements.append("CREATE INDEX IF NOT EXISTS idx_anexos_atestado ON anexos(atestado_id)")
+    for table in OPERATIONAL_TABLES:
+        for action in ("INSERT", "UPDATE", "DELETE"):
+            statements.append(
+                f"""CREATE TRIGGER IF NOT EXISTS revisao_{table}_{action.lower()}
+                    AFTER {action} ON {table}
+                    BEGIN UPDATE revisao SET valor=valor+1 WHERE id=1; END"""
+            )
+    return _run_migration(db, 11, 12, statements)
+
+
+def migrate_v12_to_v13(db) -> bool:
+    """Schema 12 -> 13: procedência das importações do catálogo CID."""
+    return _run_migration(db, 12, 13, [
+        """CREATE TABLE IF NOT EXISTS cid_importacoes (
+            id INTEGER PRIMARY KEY,
+            criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            ator TEXT NOT NULL,
+            arquivo TEXT NOT NULL,
+            sha256 TEXT NOT NULL CHECK(length(sha256) = 64),
+            fonte TEXT NOT NULL DEFAULT '',
+            versao TEXT NOT NULL DEFAULT '',
+            total INTEGER NOT NULL,
+            novos INTEGER NOT NULL,
+            atualizados INTEGER NOT NULL
+        )""",
+    ])
+
+
 def next_record_id(db, table):
     if table not in ("unidades", "cargos", "medicos", "funcionarios", "atestados", "cats", "anexos", "cat_anexos"):
         raise ValueError("Tabela inválida.")
@@ -418,6 +457,8 @@ def initialize(path: Path):
             (8, migrate_v2_auth),
             (9, migrate_v9_to_v10),
             (10, migrate_v10_to_v11),
+            (11, migrate_v11_to_v12),
+            (12, migrate_v12_to_v13),
         )
         for expected, migration in steps:
             if _user_version(db) == expected:

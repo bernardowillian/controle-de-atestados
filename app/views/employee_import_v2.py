@@ -78,7 +78,7 @@ class EmployeeImportDialog(ctk.CTkToplevel):
             self, [("linha", "Linha", 55, 0), ("nome", "Nome", 190, 2),
                    ("unidade", "Unidade", 140, 1), ("cargo", "Cargo", 120, 1),
                    ("situacao", "Situação", 110, 0), ("motivo", "Motivo", 320, 3)],
-            height=5, empty="Gere a prévia para conferir as linhas.")
+            height=5, empty="Gere a prévia para conferir as linhas.", table_id="importacao_previa")
         self.table.grid(row=5, column=0, sticky="nsew", padx=16)
 
         pending = Frame(self)
@@ -94,7 +94,7 @@ class EmployeeImportDialog(ctk.CTkToplevel):
         self.pending = SmartTable(
             pending, [("tipo", "Tipo", 90, 0), ("nome", "Nome na planilha", 280, 1),
                       ("decisao", "Decisão", 280, 1)], height=3 if height >= 700 else 2,
-            empty="Nenhuma pendência.")
+            empty="Nenhuma pendência.", table_id="importacao_pendencias")
         self.pending.grid(row=2, column=0, sticky="ew")
         choices = Frame(pending)
         choices.grid(row=4, column=0, sticky="w", pady=4)

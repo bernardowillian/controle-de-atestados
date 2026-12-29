@@ -346,3 +346,11 @@ Não é uma oitava entrega. Consolida a Entrega 2 antes da Entrega 3: correçõe
 - Os 149 testes da v1.1.0 são referência de regressão.
 - Testes de regras de negócio puro (`app/services/dates.py`, `text_rules.py`, `atestados.py`, `cadastros.py`, etc.) são preservados e adaptados para rodar contra o backend.
 - Novos testes são acrescentados para: autenticação multiusuário, concorrência, idempotência, endpoints de API, backup/restauração no servidor, sessões e tokens.
+
+## Situação da Entrega 3
+
+**Encerrada** em 29/12/2026, com homologação manual em Linux aprovada ([ENTREGA3.md](ENTREGA3.md)). A Entrega 4 não foi iniciada.
+
+## Situação da Entrega 3.1
+
+Refinamento da Entrega 3. **Encerrada** em 29/12/2026, com homologação manual em Linux aprovada ([ENTREGA3_1.md](ENTREGA3_1.md#17-encerramento-e-aprovação)), e versionada junto com a Entrega 3. A Entrega 4 não foi iniciada e aguarda autorização.

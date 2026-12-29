@@ -121,3 +121,20 @@ O PIN atual do responsável é exigido para criar usuário, alterar login, ativa
 Realizar a recuperação com o serviço parado e cópias protegidas. O código não coordena restauração online. Snapshots com contas, sessões, tentativas ou idempotência exigem criptografia na criação e na leitura. O formato atual usa scrypt, AES-CTR e HMAC. A senha aceita 6 a 256 caracteres. Usar uma senha longa, aleatória e independente dos PINs.
 
 A validação confere versão, estrutura, integridade, referências e hashes dos anexos. Uma base com contas recusa imagem sem conta ativa. A cópia de segurança anterior usa a mesma senha. O procedimento prepara a imagem temporária com evento de restauração, revogação de todas as sessões ainda ativas e exclusão da idempotência antes de publicar via SQLite backup. Preserva contas, histórico de auditoria, tentativas e dados operacionais do snapshot. Reautenticar e reconciliar operações pendentes antes de reenviar. A leitura de formatos antigos e o modo sem senha para bases sem material de autenticação servem à regressão. A v2 começará vazia, sem fluxo operacional de importação da v1.
+
+## Entrega 3
+
+- Sessão revalidada na transação; leituras de detalhe, visualização e download auditadas sem conteúdo.
+- Anexos: extensão e assinatura conferidas, nomes restritos, 10 MiB por arquivo, SHA-256.
+- CPF fora de URLs (`POST .../pesquisa`); `GET /funcionarios` recusa busca numérica.
+- Rascunhos de sessão expirada só em memória, sem PIN nem token, apenas para o mesmo usuário.
+- Limites: sem criptografia própria dos anexos; todas as contas ativas veem os mesmos dados.
+
+## Entrega 3.1
+
+- Importação do CID: exige sessão e chave administrativa no servidor; limites de tamanho; o ZIP é lido em memória, sem extrair para disco; auditada com autor e SHA-256. Com a chave ligada, qualquer conta ativa importa.
+- Leituras de CATs e do atestado de origem nos detalhes são auditadas.
+- Preferências de tabela não contêm dados de registros e são descartadas ao sair.
+- A prévia do CID não grava e não fica guardada no servidor; na estação, é descartada ao sair ou perder a sessão.
+- Antes de produção: confirmar a procedência e a integridade do ZIP do CID e definir quem pode importar (Entrega 5).
+- Sem novos níveis de acesso, sem mudança na política de PIN nem no TLS.

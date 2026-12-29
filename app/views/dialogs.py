@@ -44,6 +44,16 @@ def _window(parent, kind, title, message):
     return window, card
 
 
+def center_over(parent, window, width, height):
+    """Define o tamanho e posiciona a janela sobre o aplicativo."""
+    top = parent.winfo_toplevel().master or parent.winfo_toplevel()
+    top = top.winfo_toplevel()
+    x = max(0, min(top.winfo_rootx() + (top.winfo_width() - width) // 2,
+                   window.winfo_screenwidth() - width))
+    y = max(0, top.winfo_rooty() + (top.winfo_height() - height) // 3)
+    window.geometry(f"{width}x{height}+{x}+{y}")
+
+
 def _present(parent, window, target):
     """Centraliza sobre o pai, mostra em modo modal e espera fechar."""
     top = parent.winfo_toplevel()

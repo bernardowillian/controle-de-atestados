@@ -1,5 +1,6 @@
 """Local CID-10 dictionary from the official DATASUS V2008 CSV archive."""
 import csv
+import hashlib
 import io
 import re
 import zipfile
@@ -69,14 +70,176 @@ def read_archive(source):
         raise ValueError("Tabela CID incompleta. Utilize o ZIP completo do DATASUS.")
     return result
 
+TABLES = (("CID-10-CATEGORIAS.CSV", "CAT"), ("CID-10-SUBCATEGORIAS.CSV", "SUBCAT"))
+MIN_CODES = 10000
+SAMPLE = 100
+
+
+def analyze_archive(data: bytes) -> dict:
+    """Lê o ZIP sem interromper na primeira linha ruim, para a prévia informar todas."""
+    if len(data) > MAX_ARCHIVE:
+        raise RuleError("Arquivo CID excede o limite de 8 MiB.")
+    rows, origins, invalid, duplicates = {}, {}, [], []
+    total = 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for name, key in TABLES:
+                matches = [i for i in archive.infolist()
+                           if Path(i.filename.replace("\\", "/")).name.upper() == name]
+                if len(matches) != 1 or matches[0].file_size > MAX_CSV:
+                    raise RuleError("ZIP deve conter as tabelas CID-10-CATEGORIAS.CSV e "
+                                    "CID-10-SUBCATEGORIAS.CSV.")
+                with archive.open(matches[0]) as stream:
+                    raw = stream.read(MAX_CSV + 1)
+                if len(raw) > MAX_CSV:
+                    raise RuleError("Tabela CID muito grande.")
+                try:
+                    text = raw.decode("utf-8-sig")
+                    encoding = "UTF-8"
+                except UnicodeDecodeError:
+                    text = raw.decode("latin-1")
+                    encoding = "ISO-8859-1"
+                reader = csv.DictReader(io.StringIO(text), delimiter=";")
+                fields = {search_key(k): k for k in reader.fieldnames or ()}
+                if key not in fields or "DESCRICAO" not in fields:
+                    raise RuleError("Cabeçalho da tabela DATASUS incompatível em " + name + ".")
+                for line, row in enumerate(reader, start=2):
+                    total += 1
+                    raw_code = (row.get(fields[key]) or "").strip()
+                    description = normalize_text(row.get(fields["DESCRICAO"]) or "")
+                    if not description and "DESCRABREV" in fields:
+                        description = normalize_text(row.get(fields["DESCRABREV"]) or "")
+                    reason = ""
+                    try:
+                        code = format_code(raw_code)
+                    except ValueError:
+                        reason = "código inválido"
+                    else:
+                        if not description:
+                            reason = "sem descrição"
+                        elif len(description) > 1000:
+                            reason = "descrição muito longa"
+                        elif code in rows:
+                            duplicates.append({"codigo": code, "arquivo": name, "linha": line,
+                                               "descricao": description})
+                            continue
+                    if reason:
+                        invalid.append({"arquivo": name, "linha": line, "motivo": reason,
+                                        "codigo": raw_code[:40], "descricao": description[:1000]})
+                    else:
+                        rows[code] = description
+                        origins[code] = (name, line)
+    except (zipfile.BadZipFile, KeyError, csv.Error, TypeError, NotImplementedError,
+            RuntimeError) as exc:
+        if isinstance(exc, RuleError):
+            raise
+        raise RuleError("Arquivo CID10CSV.zip inválido.") from exc
+    if len(rows) < MIN_CODES:
+        raise RuleError("Tabela CID incompleta. Utilize o ZIP completo do DATASUS.")
+    return {"linhas": total, "validos": rows, "origens": origins, "invalidos": invalid,
+            "duplicados": duplicates,
+            "codificacao": encoding, "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def plan_import_in(db, analysis: dict) -> dict:
+    """Compara o arquivo com o catálogo atual, sem gravar. A assinatura cobre os dois."""
+    current = {r["codigo"]: (r["descricao"], r["origem"]) for r in
+               db.execute("SELECT codigo,descricao,origem FROM cid_catalogo ORDER BY codigo")}
+    new, changed, manual, same = [], [], [], []
+    for code, description in analysis["validos"].items():
+        found = current.get(code)
+        if found is None:
+            new.append(code)
+        elif found[1] == "manual":
+            manual.append({"codigo": code, "atual": found[0], "arquivo": description})
+        elif found[0] != description:
+            changed.append({"codigo": code, "atual": found[0], "arquivo": description})
+        else:
+            same.append(code)
+    digest = hashlib.sha256(analysis["sha256"].encode())
+    for code, (description, origin) in current.items():
+        digest.update(f"{code}\x1f{description}\x1f{origin}\x1e".encode())
+    absent = [code for code, (_, origin) in current.items()
+              if origin == "importado" and code not in analysis["validos"]]
+    return {"new": new, "changed": changed, "manual": manual, "same": same, "absent": absent,
+            "current": current, "assinatura": digest.hexdigest()}
+
+
+def preview_records(analysis: dict, plan: dict) -> list:
+    """Todos os registros classificados, em linhas compactas e ordenadas por código.
+
+    [situação, código, descrição no arquivo, descrição no catálogo, tabela, linha, detalhe]
+    """
+    current, origins = plan["current"], analysis["origens"]
+    situations = dict.fromkeys(plan["new"], "novo")
+    situations.update(dict.fromkeys(plan["same"], "existente"))
+    situations.update((item["codigo"], "divergente") for item in plan["changed"])
+    situations.update((item["codigo"], "manual") for item in plan["manual"])
+    records = [[situations[code], code, description, current.get(code, ("",))[0],
+                *origins[code], ""] for code, description in analysis["validos"].items()]
+    for item in analysis["duplicados"]:
+        code = item["codigo"]
+        table, line = origins[code]
+        detail = f"Vale a linha {'sub.' if 'SUBCATEGORIAS' in table else 'cat.'} {line}"
+        if item["descricao"] != analysis["validos"][code]:
+            detail += ", com outra descrição"
+        records.append(["duplicado", code, item["descricao"], current.get(code, ("",))[0],
+                        item["arquivo"], item["linha"], detail])
+    records += [["ausente", code, "", current[code][0], "", 0, ""] for code in plan["absent"]]
+    records.sort(key=lambda r: (r[1], r[0] == "duplicado", r[5]))
+    records += [["invalido", item["codigo"], item["descricao"], "", item["arquivo"],
+                 item["linha"], item["motivo"]] for item in analysis["invalidos"]]
+    return records
+
+
+def summary(analysis: dict, plan: dict) -> dict:
+    return {
+        "linhas": analysis["linhas"], "validos": len(analysis["validos"]),
+        "invalidos": len(analysis["invalidos"]), "duplicados": len(analysis["duplicados"]),
+        "novos": len(plan["new"]), "existentes": len(plan["same"]) + len(plan["changed"]) + len(plan["manual"]),
+        "divergentes": len(plan["changed"]), "conflitos_manuais": len(plan["manual"]),
+        "ausentes_no_arquivo": len(plan["absent"]), "codificacao": analysis["codificacao"],
+        "exemplos_invalidos": analysis["invalidos"][:SAMPLE],
+        "exemplos_divergentes": plan["changed"][:SAMPLE],
+        "exemplos_manuais": plan["manual"][:SAMPLE],
+        "assinatura": plan["assinatura"],
+    }
+
+
+def apply_import_in(db, analysis: dict, plan: dict, *, filename: str, source: str = "",
+                    version: str = "") -> dict:
+    """Códigos manuais, ausentes do arquivo e descrições já vinculadas a atestados ficam intactos."""
+    valid = analysis["validos"]
+    db.executemany("INSERT INTO cid_catalogo(codigo,descricao,origem) VALUES (?,?,'importado')",
+                   ((code, valid[code]) for code in plan["new"]))
+    db.executemany("UPDATE cid_catalogo SET descricao=? WHERE codigo=? AND origem='importado'",
+                   ((item["arquivo"], item["codigo"]) for item in plan["changed"]))
+    db.execute("""INSERT INTO cid_importacoes(ator,arquivo,sha256,fonte,versao,total,novos,atualizados)
+        VALUES (audit_actor(),?,?,?,?,?,?,?)""", (filename, analysis["sha256"], source.strip(),
+                                                  version.strip(), len(valid), len(plan["new"]),
+                                                  len(plan["changed"])))
+    db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_importado','cid_catalogo')")
+    return {"total": len(valid), "novos": len(plan["new"]), "atualizados": len(plan["changed"]),
+            "manuais_preservados": len(plan["manual"]), "invalidos": len(analysis["invalidos"]),
+            "duplicados": len(analysis["duplicados"])}
+
+
+def catalog_status_in(db) -> dict:
+    counts = dict(db.execute("SELECT origem,count(*) FROM cid_catalogo GROUP BY origem").fetchall())
+    last = db.execute("""SELECT criado_em,arquivo,sha256,fonte,versao,total,novos,atualizados
+        FROM cid_importacoes ORDER BY id DESC LIMIT 1""").fetchone()
+    return {"importados": counts.get("importado", 0), "manuais": counts.get("manual", 0),
+            "ultima_importacao": dict(last) if last else None}
+
+
 def import_catalog(path,source):
+    """Carga pela administração técnica (linha de comando)."""
     rows=read_archive(source)
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
-        db.executemany("""INSERT INTO cid_catalogo(codigo,descricao,origem) VALUES (?,?,'importado')
-            ON CONFLICT(codigo) DO UPDATE SET descricao=excluded.descricao,origem='importado'
-            WHERE cid_catalogo.origem='importado'""",rows.items())
-        db.execute("INSERT INTO auditoria(ator,acao,entidade) VALUES (audit_actor(),'cid_importado','cid_catalogo')")
+        analysis = {"validos": rows, "invalidos": [], "duplicados": [],
+                    "sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest()}
+        apply_import_in(db, analysis, plan_import_in(db, analysis), filename=Path(source).name)
     return len(rows)
 
 def manual_code(value):

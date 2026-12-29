@@ -19,6 +19,7 @@ from app.backend.routes import audit as audit_routes
 from app.backend.routes import auth as auth_routes
 from app.backend.routes import catalogs as catalog_routes
 from app.backend.routes import health as health_routes
+from app.backend.routes import records as record_routes
 from app.backend.routes import users as user_routes
 from app.backend.limits import BodyLimitMiddleware
 from app.database.connection import connect, initialize
@@ -214,5 +215,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(user_routes.router, prefix="/api/v1")
     app.include_router(audit_routes.router, prefix="/api/v1")
     app.include_router(catalog_routes.router, prefix="/api/v1")
+    app.include_router(record_routes.router, prefix="/api/v1")
     app.add_middleware(BodyLimitMiddleware)
     return app

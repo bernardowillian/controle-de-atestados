@@ -35,6 +35,11 @@ class Intents:
         retained = self._store.get(slot)
         return retained is not None and retained[0] != self._digest(content)
 
+    def repeats(self, slot: tuple, content) -> bool:
+        """Este é o mesmo conteúdo de um envio ainda sem resposta definitiva."""
+        retained = self._store.get(slot)
+        return retained is not None and retained[0] == self._digest(content)
+
     def key(self, slot: tuple, content) -> str:
         digest = self._digest(content)
         retained = self._store.get(slot)

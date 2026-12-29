@@ -10,6 +10,7 @@
 - A suíte passou em três execuções consecutivas com 226 testes cada. As repetições de estabilidade somaram 200 casos sem falhas. Consulte a [validação](VALIDACAO_ENTREGA1.md).
 - **Entrega 2 implementada** com schema v11 e **encerrada** com homologação manual aprovada pelo responsável em 28/12/2026. Consulte a [Entrega 2](ENTREGA2.md).
 - **Entrega 2.1** (complementar: interface, experiência e correções de auditoria) **encerrada** e homologada na mesma data, sem mudança de schema (326 testes). Consulte a [Entrega 2.1](ENTREGA2_1.md).
+- **Entregas 3 e 3.1 encerradas** com homologação manual em Linux aprovada em 29/12/2026, schema v13 (408 testes). Consulte a [Entrega 3.1](ENTREGA3_1.md#17-encerramento-e-aprovação).
 - Windows e rede corporativa seguem sem homologação. O uso de dados reais continua proibido.
 
 ## Objetivo desta pasta
@@ -53,4 +54,12 @@ As demais entregas (cadastros, atestados, CATs, relatórios, Visão Geral, backu
 
 ## Próximo passo
 
-A Entrega 3 depende de orientação do responsável. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).
+Entregas 3 e 3.1 encerradas; aguardar orientação do responsável. A Entrega 4 não foi iniciada. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).
+
+## Entrega 3
+
+[ENTREGA3.md](ENTREGA3.md): atestados, CATs, anexos, rascunhos e schema 12. Encerrada: homologação manual em Linux aprovada em 29/12/2026.
+
+## Entrega 3.1
+
+[ENTREGA3_1.md](ENTREGA3_1.md): usabilidade, CID-10, seletores, anexos integrados, personalização de tabelas e schema 13. Encerrada: homologação manual em Linux aprovada em 29/12/2026, junto com a Entrega 3.

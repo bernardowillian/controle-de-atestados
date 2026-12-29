@@ -1,4 +1,5 @@
 """Unidades, cargos, médicos, funcionários, CID, importação e revisão."""
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Response
@@ -7,9 +8,11 @@ from app.backend import catalog_service, import_service
 from app.backend.auth_service import Authenticated
 from app.backend.config import Settings
 from app.backend.dependencies import get_settings, passive_user, ready_user
+from app.backend.errors import invalid_request
 from app.backend.schemas import (
-    CatalogRequest, CatalogUpdateRequest, DoctorRequest, DoctorUpdateRequest,
-    EmployeeRequest, EmployeeUpdateRequest, ImportConfirmRequest, ImportRequest,
+    CatalogRequest, CatalogUpdateRequest, CidImportConfirmRequest, CidImportRequest,
+    DoctorRequest, DoctorUpdateRequest,
+    EmployeeRequest, EmployeeSearchRequest, EmployeeUpdateRequest, ImportConfirmRequest, ImportRequest,
     ManualCidRequest, VersionRequest,
 )
 
@@ -70,8 +73,18 @@ def list_employees(
     situacao: Literal["ativo", "inativo"] | None = None,
     busca: Annotated[str, Query(max_length=200)] = "",
 ) -> dict:
+    if re.fullmatch(r"(?=(?:\D*\d){3})[0-9.\-\s]+", busca):
+        # Sequência numérica pode ser um CPF: não deve trafegar na URL.
+        raise invalid_request("Pesquise números pelo endpoint funcionarios/pesquisa.")
     return catalog_service.list_employees(
         settings, session, unit_id=unidade_id, role_id=cargo_id, status=situacao, query=busca)
+
+
+@router.post("/funcionarios/pesquisa")
+def search_employees(payload: EmployeeSearchRequest, settings: Config, session: User) -> dict:
+    return catalog_service.list_employees(
+        settings, session, unit_id=payload.unidade_id, role_id=payload.cargo_id,
+        status=payload.situacao, query=payload.busca)
 
 
 @router.post("/funcionarios/import/previa")
@@ -126,4 +139,21 @@ def search_cid(
 def manual_cid(payload: ManualCidRequest, response: Response, key: Key,
                settings: Config, session: User) -> dict:
     return _reply(response, catalog_service.add_manual_cid(
+        settings, session, payload.model_dump(), key))
+
+
+@router.get("/cid/status")
+def cid_status(settings: Config, session: User) -> dict:
+    return catalog_service.cid_status(settings, session)
+
+
+@router.post("/cid/import/previa")
+def cid_import_preview(payload: CidImportRequest, settings: Config, session: User) -> dict:
+    return catalog_service.preview_cid_import(settings, session, payload.model_dump())
+
+
+@router.post("/cid/import")
+def cid_import(payload: CidImportConfirmRequest, response: Response, key: Key,
+               settings: Config, session: User) -> dict:
+    return _reply(response, catalog_service.apply_cid_import(
         settings, session, payload.model_dump(), key))

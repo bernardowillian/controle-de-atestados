@@ -1,9 +1,14 @@
 """Cadastros pela API: leituras em snapshot autorizado, mutações em transação única."""
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
+
+from app.backend.errors import ApiError
 from app.backend.auth_service import Authenticated, authorized_read, run_session_mutation
 from app.services import cadastros, cid, medicos
-from app.services.errors import NotFoundError
+from app.services.errors import NotFoundError, RuleError
 from app.services.rules import format_cpf
 from app.services.text_rules import search_key
 
@@ -148,3 +153,48 @@ def add_manual_cid(config, session, data: dict, key):
         return 201, {"codigo": cid.save_manual_cid_in(db, data["codigo"], data["descricao"])}
 
     return _mutate(config, session, "POST", "/api/v1/cid/manual", data, key, apply)
+
+
+# -- catálogo CID ----------------------------------------------------------
+def cid_status(config, session) -> dict:
+    with authorized_read(config, session) as db:
+        status = cid.catalog_status_in(db)
+        status["revisao"] = _revision(db)
+    status["importacao_habilitada"] = bool(config.cid_import_enabled)
+    return status
+
+
+def _cid_analysis(config, data: dict) -> dict:
+    if not config.cid_import_enabled:
+        raise ApiError(403, "importacao_desabilitada",
+                       "A importação do CID está desativada neste servidor. Solicite à "
+                       "administração técnica.")
+    try:
+        raw = base64.b64decode(data["conteudo"].encode("ascii"), validate=True)
+    except (UnicodeError, binascii.Error, ValueError):
+        raise RuleError("Arquivo CID inválido.") from None
+    return cid.analyze_archive(raw)
+
+
+def preview_cid_import(config, session, data: dict) -> dict:
+    analysis = _cid_analysis(config, data)
+    with authorized_read(config, session) as db:
+        plan = cid.plan_import_in(db, analysis)
+    return {**cid.summary(analysis, plan), "registros": cid.preview_records(analysis, plan)}
+
+
+def apply_cid_import(config, session, data: dict, key):
+    analysis = _cid_analysis(config, data)
+    # A chave de idempotência cobre o arquivo pelo hash, não pelos bytes.
+    payload = {"sha256": analysis["sha256"], "arquivo": data["arquivo"], "fonte": data["fonte"],
+               "versao": data["versao"], "assinatura": data["assinatura"]}
+
+    def apply(db):
+        plan = cid.plan_import_in(db, analysis)
+        if plan["assinatura"] != data["assinatura"]:
+            raise ApiError(409, "previa_desatualizada",
+                           "O catálogo ou o arquivo mudou. Gere a prévia novamente.")
+        return 200, cid.apply_import_in(db, analysis, plan, filename=data["arquivo"],
+                                        source=data["fonte"], version=data["versao"])
+
+    return _mutate(config, session, "POST", "/api/v1/cid/import", payload, key, apply)

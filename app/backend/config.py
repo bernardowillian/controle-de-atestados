@@ -91,6 +91,8 @@ class Settings:
     idempotency_retention_seconds: int = 24 * 60 * 60
     idempotency_max_records: int = 20000
     idempotency_secret: str | None = field(default=None, repr=False)
+    # Importação do CID pela tela: desligada até a administração técnica habilitar.
+    cid_import_enabled: bool = False
     tls_certfile: Path | None = None
     tls_keyfile: Path | None = None
     log_level: str = "INFO"
@@ -180,6 +182,7 @@ class Settings:
             idempotency_secret=(
                 os.environ.get("SST_IDEMPOTENCY_SECRET") or None
             ),
+            cid_import_enabled=_env_bool("SST_CID_IMPORT_ENABLED", False),
             tls_certfile=_env_path("SST_TLS_CERTFILE"),
             tls_keyfile=_env_path("SST_TLS_KEYFILE"),
             log_level=_env_text("SST_LOG_LEVEL", "INFO").upper(),

@@ -66,7 +66,7 @@ def test_cat_notes_and_attachments(sample,tmp_path):
     assert diagnose(p)["attachments"]==2
     dest=tmp_path/"copia.sstbackup"
     create_backup(p,dest,"Ab12xy")
-    assert verify_backup(p,dest,"Ab12xy")=={"version":11,"attachments":2}
+    assert verify_backup(p,dest,"Ab12xy")=={"version":13,"attachments":2}
     remove_attachment(p,cat,cat_key,owner="cat")
     assert attachment_data(p,a,at_key)[1]==data
     save_cat(p,a,"inicial","pendente",cat_id=cat,notes="")

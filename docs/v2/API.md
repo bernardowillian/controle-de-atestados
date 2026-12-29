@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend. Topologia futura por HTTPS na rede interna (Caddy reverse proxy em `10.1.10.6:8445`, backend em `127.0.0.1:8002`). As Entregas 1 e 2 implementam, em loopback, autenticação, contas, leitura da auditoria, cadastros, CID e importação de funcionários. Atestados, CATs, relatórios e backup continuam como propostas. Contratos efetivos: [Entrega 1](ENTREGA1.md#3-contratos-da-api-apiv1) e [Entrega 2](ENTREGA2.md#4-contratos-apiv1).
+API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend. Topologia futura por HTTPS na rede interna (Caddy reverse proxy em `10.1.10.6:8445`, backend em `127.0.0.1:8002`). As Entregas 1 a 3 implementam, em loopback, autenticação, contas, leitura da auditoria, cadastros, CID, importação de funcionários, atestados, CATs e anexos. Relatórios e backup continuam como propostas. Os caminhos e formatos efetivos de atestados, CATs e anexos são os de [Entrega 3](ENTREGA3.md#4-contratos-apiv1-todos-autenticados), que prevalecem sobre o inventário preliminar abaixo. Contratos efetivos: [Entrega 1](ENTREGA1.md#3-contratos-da-api-apiv1) e [Entrega 2](ENTREGA2.md#4-contratos-apiv1).
 
 ## Princípios de projeto
 
@@ -20,7 +20,7 @@ API REST versionada em `/api/v1/`, implementada com FastAPI e Uvicorn no backend
 
 ## Inventário preliminar de endpoints
 
-> Este inventário inclui propostas. Só estão implementados autenticação, contas, auditoria, revisão, cadastros, CID e importação. Atestados, CATs, relatórios, Visão Geral e backup ainda não existem.
+> Este inventário inclui propostas. Relatórios, Visão Geral e backup ainda não existem.
 
 ### Autenticação e sessão
 
@@ -187,7 +187,7 @@ O campo `versao` suporta controle de versão individual por registro editável: 
 
 ## Mecanismos de concorrência e idempotência
 
-- **Controle de versão individual** nos cadastros (Entrega 2): alteração e exclusão exigem a `versao` atual; em conflito, retorna 409. Atestados e CATs o receberão na Entrega 3.
+- **Controle de versão individual** nos cadastros (Entrega 2): alteração e exclusão exigem a `versao` atual; em conflito, retorna 409. Atestados e CATs o receberam na Entrega 3.
 - **Revisão global** (`GET /api/v1/revisao`): usada pela interface para recarregar listas; não substitui a versão do registro.
 - **Idempotência persistente:** operações reenviáveis incluem chave de idempotência armazenada no servidor; reenvio após falha de conexão não duplica registros. A idempotência não depende exclusivamente da detecção de sobreposição de atestados nem do hash de anexos.
 
@@ -208,3 +208,18 @@ O campo `versao` suporta controle de versão individual por registro editável: 
 - Auditoria existente: `app/services/audit.py` + triggers do banco
 - Backup existente: `app/services/backups.py`
 - Controle de revisão da UI: `app/views/main_window.py` (`_revision`, `view_revisions`)
+
+## Entrega 3.1 (implementado)
+
+Onde este inventário preliminar divergir, valem [ENTREGA3.md](ENTREGA3.md#4-contratos-apiv1-todos-autenticados) e o que segue. Todas as rotas exigem sessão.
+
+| Método | Endpoint | Finalidade |
+|---|---|---|
+| GET | `/api/v1/cid/status` | Totais, última importação e se a importação está habilitada |
+| POST | `/api/v1/cid/import/previa` | `{arquivo, conteudo (base64), fonte, versao}`; não grava. Devolve totais, `assinatura`, amostras e `registros` |
+| POST | `/api/v1/cid/import` | Os mesmos campos e `assinatura`; exige `Idempotency-Key` |
+
+- `registros` da prévia: uma lista por registro, `[situacao, codigo, descricao_no_arquivo, descricao_no_catalogo, tabela, linha, detalhe]`; `situacao` é `novo`, `existente`, `divergente`, `manual`, `duplicado`, `invalido` ou `ausente`. Ordem por código, inválidos ao final. Vem inteira (cerca de 1,6 MiB com o catálogo atual), na mesma leitura que gera a `assinatura`; o servidor não guarda a prévia, e pesquisa e páginas ficam no cliente.
+- Erros: 403 `importacao_desabilitada`, 409 `previa_desatualizada`, 409 `anexo_compartilhado`.
+- `POST /api/v1/atestados/pesquisa` aceita `cat`; a lista traz `cat_situacao` (`nao_vinculada`, `pendente`, `emitida`).
+- `GET /api/v1/atestados/{id}` traz `cats`; `GET /api/v1/cats/{id}` traz `atestado` com observações e anexos.

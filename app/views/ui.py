@@ -184,44 +184,275 @@ class SmartTable(Frame):
     `columns`: (id, título, largura mínima, peso). Colunas de peso zero não recebem a sobra.
     Nenhuma coluna fica menor que o título. O ajuste por conteúdo é medido uma única vez,
     na primeira carga com dados.
+
+    Com `table_id` o operador escolhe colunas, ordem e larguras. A escolha fica somente em
+    memória, em `table_prefs` da janela principal, que é trocado a cada sessão.
+
+    `badges`: coluna -> {texto da célula: (fundo, texto)}. O Treeview não colore uma célula
+    isolada, então a marca é um rótulo sobreposto que repete o texto (símbolo e palavra).
     """
 
     MAX_CONTENT = 320
+    DRAG_THRESHOLD = 8
 
-    def __init__(self, master, columns, height=8, empty="Nenhum registro encontrado."):
+    def __init__(self, master, columns, height=8, empty="Nenhum registro encontrado.",
+                 table_id=None, badges=None, measure=True):
         super().__init__(master, fg_color=C["surface"], border_width=1, border_color=C["border"])
         self.columns = [tuple(c) for c in columns]
+        self.table_id = table_id
+        self.badges = badges or {}
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
-        ids = [c[0] for c in self.columns]
-        self.tree = ttk.Treeview(self, columns=ids, show="headings", height=height,
+        self.ids = [c[0] for c in self.columns]
+        self.titles = {c[0]: c[1] for c in self.columns}
+        self.tree = ttk.Treeview(self, columns=self.ids, show="headings", height=height,
                                  selectmode="browse", style="Gaucha.Treeview")
-        self.minimum = {}
+        self.minimum, self.floor = {}, {}
         heading = tkfont.Font(root=self, font=font_spec(self, FONTS["body_bold"]))
         for key, title, width, _weight in self.columns:
-            self.minimum[key] = max(pixels(self, width), heading.measure(title) + pixels(self, 24))
+            self.floor[key] = heading.measure(title) + pixels(self, 24)
+            self.minimum[key] = max(pixels(self, width), self.floor[key])
             self.tree.heading(key, text=title, anchor="w")
-            self.tree.column(key, width=self.minimum[key], minwidth=self.minimum[key],
+            self.tree.column(key, width=self.minimum[key], minwidth=self.floor[key],
                              anchor="w", stretch=False)
         self.tree.grid(row=0, column=0, sticky="nsew")
+        self._badge_labels: list = []
+        self._badge_job = None
         vertical = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         vertical.grid(row=0, column=1, sticky="ns")
-        horizontal = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
-        horizontal.grid(row=1, column=0, sticky="ew")
-        self.tree.configure(yscrollcommand=vertical.set,
-                            xscrollcommand=lambda a, b: self._horizontal(horizontal, a, b))
+        bottom = Frame(self, fg_color=C["surface"])
+        bottom.grid(row=1, column=0, columnspan=2, sticky="ew")
+        bottom.grid_columnconfigure(0, weight=1)
+        horizontal = ttk.Scrollbar(bottom, orient="horizontal", command=self.tree.xview)
+        horizontal.grid(row=0, column=0, sticky="ew")
+
+        def scrolled_y(first, last):
+            vertical.set(first, last)
+            self._schedule_badges()
+
+        def scrolled_x(first, last):
+            self._horizontal(horizontal, first, last)
+            self._schedule_badges()
+
+        self.tree.configure(yscrollcommand=scrolled_y, xscrollcommand=scrolled_x)
         self.tree.tag_configure("even", background=C["surface"])
         self.tree.tag_configure("odd", background=C["stripe"])
         self.tree.tag_configure("muted", foreground=C["muted"])
         self.tree.tag_configure("attention", foreground=C["danger"])
         self.empty = Label(self, text=empty, text_color=C["muted"], fg_color=C["surface"])
         self._width = 0
-        self._measured = False
+        self._measured = not measure
+        self._resizing = self._drag = self._marker = None
+        self.columns_dialog = None
         self.tree.bind("<Configure>", self._configure, add="+")
         for sequence in ("<Shift-Button-4>", "<Shift-Button-5>", "<Shift-MouseWheel>"):
             self.tree.bind(sequence, self._wheel_x)
+        if self.badges:
+            self.tree.bind("<<TreeviewSelect>>", lambda _: self._schedule_badges(), add="+")
+        self.columns_button = None
+        if table_id is not None:
+            self.columns_button = ActionButton(bottom, "Colunas", self.open_columns,
+                                               kind="neutral", icon="columns")
+            self.columns_button.configure(pady=0, font=font_spec(self, FONTS["small"]))
+            self.columns_button.grid(row=0, column=1, sticky="e", padx=1, pady=1)
+            self.tree.bind("<ButtonPress-1>", self._press, add="+")
+            self.tree.bind("<B1-Motion>", self._motion, add="+")
+            self.tree.bind("<ButtonRelease-1>", self._release, add="+")
+            self.tree.bind("<Button-3>", self._context, add="+")
+            self._apply_prefs()
         self._show_empty()
 
+    # -- preferências da sessão ------------------------------------------------
+    def _store(self):
+        root = self._root()
+        store = getattr(root, "table_prefs", None)
+        if store is None:
+            store = root.table_prefs = {}
+        return store
+
+    def _prefs(self):
+        return self._store().setdefault(
+            self.table_id, {"order": list(self.ids), "hidden": set(), "widths": {}})
+
+    def column_order(self) -> list:
+        """Todas as colunas, na ordem escolhida (inclusive as ocultas)."""
+        if self.table_id is None:
+            return list(self.ids)
+        order = [c for c in self._prefs()["order"] if c in self.ids]
+        return order + [c for c in self.ids if c not in order]
+
+    def visible_columns(self) -> list:
+        hidden = self._prefs()["hidden"] if self.table_id is not None else set()
+        return [c for c in self.column_order() if c not in hidden]
+
+    def _apply_prefs(self):
+        self.tree.configure(displaycolumns=self.visible_columns())
+        self.fit()
+
+    def set_column_visible(self, key, visible) -> bool:
+        hidden = self._prefs()["hidden"]
+        if visible:
+            hidden.discard(key)
+        elif self.visible_columns() == [key]:
+            return False  # sempre resta ao menos uma coluna
+        else:
+            hidden.add(key)
+        self._apply_prefs()
+        return True
+
+    def move_column(self, key, position):
+        """`position`: índice em `column_order()` onde a coluna passa a ficar."""
+        order = self.column_order()
+        order.remove(key)
+        order.insert(max(0, min(position, len(order))), key)
+        self._prefs()["order"] = order
+        self._apply_prefs()
+
+    def set_column_width(self, key, width):
+        width = max(self.floor[key], int(width))
+        self._prefs()["widths"][key] = width
+        self.tree.column(key, width=width)
+        self._schedule_badges()
+
+    def reset_columns(self):
+        self._store().pop(self.table_id, None)
+        self._apply_prefs()
+        self.tree.xview_moveto(0)
+
+    def open_columns(self):
+        if self.columns_dialog is None or not self.columns_dialog.winfo_exists():
+            from app.views.columns_dialog import ColumnsDialog
+            self.columns_dialog = ColumnsDialog(self)
+        self.columns_dialog.lift()
+
+    # -- mouse: mover e redimensionar ------------------------------------------
+    def _column_at(self, x):
+        token = self.tree.identify_column(x)
+        visible = self.visible_columns()
+        index = int(token[1:]) - 1 if token and token != "#0" else -1
+        return visible[index] if 0 <= index < len(visible) else None
+
+    def _press(self, event):
+        region = self.tree.identify_region(event.x, event.y)
+        self._drag = self._resizing = None
+        if region == "separator":
+            self._resizing = {c: int(self.tree.column(c, "width")) for c in self.visible_columns()}
+        elif region == "heading":
+            key = self._column_at(event.x)
+            if key:
+                self._drag = {"key": key, "x": event.x, "moving": False}
+
+    def _motion(self, event):
+        if self._resizing is not None:
+            self._schedule_badges()
+        elif self._drag is not None:
+            if abs(event.x - self._drag["x"]) < self.DRAG_THRESHOLD and not self._drag["moving"]:
+                return None
+            self._drag["moving"] = True
+            self.tree.configure(cursor="fleur")
+            target = self._column_at(event.x)
+            if target:
+                if self._marker is None:
+                    self._marker = tk.Frame(self.tree, bg=C["accent"], width=pixels(self, 3))
+                self._marker.place(x=self._column_left(target, event.x), y=0,
+                                   height=pixels(self, SIZES["row"]))
+            return "break"
+        return None
+
+    def _column_left(self, key, x):
+        while x > 0 and self._column_at(x - 4) == key:
+            x -= 4
+        return max(0, x - 2)
+
+    def _release(self, event):
+        resizing, drag = self._resizing, self._drag
+        self._resizing = self._drag = None
+        if self._marker is not None:
+            self._marker.place_forget()
+        self.tree.configure(cursor="")
+        if resizing is not None:
+            for key, width in resizing.items():
+                current = int(self.tree.column(key, "width"))
+                if current != width:
+                    self._prefs()["widths"][key] = current
+            self._schedule_badges()
+        elif drag is not None and drag["moving"]:
+            target = self._column_at(max(1, min(event.x, self.tree.winfo_width() - 2)))
+            if target and target != drag["key"]:
+                self.move_column(drag["key"], self.column_order().index(target))
+            return "break"
+        return None
+
+    def _context(self, event):
+        if self.tree.identify_region(event.x, event.y) in ("heading", "separator"):
+            self.open_columns()
+            return "break"
+        return None
+
+    # -- marcas de situação ----------------------------------------------------
+    def _schedule_badges(self):
+        if self.badges and self._badge_job is None:
+            self._badge_job = self.after_idle(self._paint_badges)
+
+    def _paint_badges(self):
+        self._badge_job = None
+        used = 0
+        selected = set(self.tree.selection())
+        visible = self.visible_columns()
+        height = self.tree.winfo_height()
+        for key, styles in self.badges.items():
+            if key not in visible:
+                continue
+            index = self.ids.index(key)
+            for iid in self.tree.get_children():
+                box = self.tree.bbox(iid, key)
+                if not box:
+                    continue
+                x, y, width, row_height = box
+                if y >= height:
+                    continue
+                text = str(self.tree.item(iid, "values")[index])
+                if text not in styles:
+                    continue
+                if used == len(self._badge_labels):
+                    self._badge_labels.append(self._new_badge())
+                label = self._badge_labels[used]
+                used += 1
+                background, foreground = styles[text]
+                label.iid = iid
+                label.configure(text=text, bg=background, fg=foreground,
+                                highlightbackground=C["selection"] if iid in selected else background)
+                label.place(x=x + 2, y=y + 2, width=max(1, width - 6), height=max(1, row_height - 4))
+        for label in self._badge_labels[used:]:
+            label.iid = None
+            label.place_forget()
+
+    def _new_badge(self):
+        label = tk.Label(self.tree, anchor="w", bd=0, padx=4, highlightthickness=2,
+                         font=font_spec(self, FONTS["small"]))
+
+        def forward(sequence):
+            def handler(event):
+                if label.iid and self.tree.exists(label.iid):
+                    if sequence != "<Return>":
+                        self.tree.selection_set(label.iid)
+                        self.tree.focus(label.iid)
+                        self.tree.focus_set()
+                    if sequence == "<Double-1>":
+                        self.tree.event_generate(sequence, x=label.winfo_x() + event.x,
+                                                 y=label.winfo_y() + event.y)
+                return "break"
+            return handler
+
+        label.bind("<Button-1>", forward("<Button-1>"))
+        label.bind("<Double-1>", forward("<Double-1>"))
+        for sequence, step in (("<Button-4>", -3), ("<Button-5>", 3)):
+            label.bind(sequence, lambda _e, s=step: self.tree.yview_scroll(s, "units"))
+        label.bind("<MouseWheel>", lambda e: self.tree.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+        label.iid = None
+        return label
+
+    # -- largura ----------------------------------------------------------------
     @staticmethod
     def _horizontal(bar, first, last):
         if float(first) <= 0 and float(last) >= 1:
@@ -239,15 +470,25 @@ class SmartTable(Frame):
         if event.width != self._width:
             self._width = event.width
             self.fit()
+        self._schedule_badges()
 
     def fit(self):
+        """Distribui a sobra entre as colunas sem largura escolhida pelo operador."""
+        manual = self._prefs()["widths"] if self.table_id is not None else {}
+        visible = self.visible_columns()
+        for key in visible:
+            if key in manual:
+                self.tree.column(key, width=manual[key])
         if self._width <= 1:
             return
         available = self._width - 4  # borda interna de 2 px de cada lado da Treeview
-        spare = max(0, available - sum(self.minimum.values()))
-        weights = sum(c[3] for c in self.columns) or 1
-        for key, _title, _width, weight in self.columns:
-            self.tree.column(key, width=self.minimum[key] + spare * weight // weights)
+        spare = max(0, available - sum(manual.get(k, self.minimum[k]) for k in visible))
+        weights = {c[0]: c[3] for c in self.columns}
+        total = sum(weights[k] for k in visible if k not in manual) or 1
+        for key in visible:
+            if key not in manual:
+                self.tree.column(key, width=self.minimum[key] + spare * weights[key] // total)
+        self._schedule_badges()
 
     def _measure(self, rows):
         font = tkfont.Font(root=self, font=font_spec(self, FONTS["body"]))
@@ -255,7 +496,6 @@ class SmartTable(Frame):
         for index, (key, *_) in enumerate(self.columns):
             longest = max((str(values[index]) for _, values in rows[:200]), key=len, default="")
             self.minimum[key] = max(self.minimum[key], min(limit, font.measure(longest) + padding))
-            self.tree.column(key, minwidth=self.minimum[key])
         self.fit()
 
     def _show_empty(self):
@@ -283,6 +523,13 @@ class SmartTable(Frame):
             self._measured = True
             self._measure(rows)
         self._show_empty()
+        self._schedule_badges()
+
+    def destroy(self):
+        if self._badge_job is not None:
+            self.after_cancel(self._badge_job)
+            self._badge_job = None
+        super().destroy()
 
 
 class FormModal(EditorModal):

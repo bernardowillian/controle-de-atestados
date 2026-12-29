@@ -59,6 +59,8 @@ Todos têm foco visível, acionamento por Enter, estado desabilitado e `loading(
 
 Declarar colunas como `(id, título, largura mínima, peso)`. Peso zero não recebe sobra. A coluna nunca fica menor que o título; o conteúdo é medido uma vez, na primeira carga. `populate(linhas, tags)` aplica o zebrado; usar `muted` para inativo e `attention` para pendência. Informar o texto de estado vazio.
 
+Na Entrega 3.1: o botão **Colunas** abre a personalização (mostrar, mover, redefinir), e o cabeçalho pode ser arrastado; o que o usuário ajusta vale só na sessão. Situações usam marca e texto além da cor (`○ Não vinculada`, pendente em laranja, emitida em verde). Para escolher um registro em lista grande, usar `RecordSelector`, não lista suspensa. Conteúdo vindo de outro registro aparece em caixa de leitura sem borda. Listas grandes em tabela são paginadas (100 por página), com pesquisa, filtro, total e texto próprio para cada estado vazio. Padrão aprovado pelo responsável em 29/12/2026.
+
 ## Formulários
 
 - `FormModal`: largura conforme a complexidade (760 para funcionário, 500 para os demais), altura pelo conteúdo, ações no rodapé, rolagem só quando necessária.

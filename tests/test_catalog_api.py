@@ -150,7 +150,10 @@ def test_employee_validation_filters_dependencies_and_safe_delete(api):
     assert ids(unidade_id=unit) == [person]
     assert ids(cargo_id=role) == [person, inactive]
     assert ids(situacao="inativo") == [inactive]
-    assert ids(busca=fake_cpf(2)) == [inactive]
+    # CPF não trafega na URL: o GET recusa e a pesquisa vai no corpo.
+    assert api.call("GET", "/funcionarios", params={"busca": fake_cpf(2)}).status_code == 400
+    found = api.call("POST", "/funcionarios/pesquisa", {"busca": fake_cpf(2)}, key="")
+    assert [r["id"] for r in found.json()["itens"]] == [inactive]
     assert ids(busca="M-1") == [person]
     assert ids(busca="ficticia 2") == [inactive]
     assert ids(busca="inexistente") == []
@@ -270,7 +273,7 @@ def test_technical_logs_carry_no_personal_data_or_tokens(api, caplog):
     unit, role = _base(api)
     with caplog.at_level(logging.DEBUG, logger="controle_atestados.backend"):
         person = api.create("funcionarios", **_employee(unit, role))
-        api.get("/funcionarios", busca=fake_cpf(1))
+        api.call("POST", "/funcionarios/pesquisa", {"busca": fake_cpf(1)}, key="")
         api.call("POST", "/funcionarios", _employee(unit, role))  # CPF duplicado
         api.call("PUT", f"/funcionarios/{person}", dict(_employee(unit, role), versao=9))
         api.call("POST", "/funcionarios/import/previa", {"linhas": [
@@ -441,7 +444,7 @@ def test_migration_v10_to_v11_preserves_data_and_restores_v10_backup(api, tmp_pa
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(initialize, [path] * 4))
     with connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 11
+        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 13
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert db.execute("PRAGMA foreign_key_check").fetchone() is None
         assert migrate_v10_to_v11(db) is False
