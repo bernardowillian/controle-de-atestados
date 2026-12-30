@@ -26,6 +26,14 @@ class TlsError(ClientError):
     pass
 
 
+class IncompatibleServerError(ClientError):
+    """Versão incompatível, ou o endereço não é o servidor do sistema."""
+
+
+class EnvironmentMismatchError(ClientError):
+    """O servidor pertence a outro ambiente; nenhuma credencial é enviada."""
+
+
 class AuthenticationError(ClientError):
     pass
 

@@ -1,4 +1,5 @@
 """Entrega 5 na interface: Backup e Configurações contra o backend HTTPS real."""
+import sys
 import threading
 import time
 
@@ -173,6 +174,9 @@ def test_destination_failures_leave_no_file_and_release_the_server(window, backe
     assert _query(backend, "SELECT estado FROM backups") == [("cancelado",)]
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="o modo 0o500 não impede gravação no Windows; negação por ACL fica "
+                           "para a homologação física")
 def test_destination_without_permission_never_asks_the_server(window, backend, monkeypatch,
                                                               tmp_path):
     view = _open(window)

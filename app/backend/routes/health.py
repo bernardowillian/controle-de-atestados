@@ -11,20 +11,28 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from app.compat import API_CONTRACT, SERVICE
+
 router = APIRouter(tags=["servico"])
 logger = logging.getLogger("controle_atestados.saude")
 MIN_FREE_BYTES = 256 * 1024 * 1024
-_OK = {"status": "ok", "servico": "controle-de-atestados", "versao_api": "v1"}
+_OK = {"status": "ok", "servico": SERVICE, "versao_api": "v1", "contrato": API_CONTRACT}
+
+
+def _body(request: Request) -> dict:
+    """O rótulo do ambiente é o único dado de configuração exposto sem autenticação: o
+    cliente precisa dele antes de enviar credenciais."""
+    return {**_OK, "ambiente": request.app.state.settings.environment}
 
 
 @router.get("/")
-def api_root() -> dict:
-    return dict(_OK)
+def api_root(request: Request) -> dict:
+    return _body(request)
 
 
 @router.get("/health")
-def health() -> dict:
-    return dict(_OK)
+def health(request: Request) -> dict:
+    return _body(request)
 
 
 def problem(settings) -> str | None:
@@ -50,6 +58,6 @@ def problem(settings) -> str | None:
 def ready(request: Request):
     reason = problem(request.app.state.settings)
     if reason is None:
-        return dict(_OK)
+        return _body(request)
     logger.warning("nao_pronto | %s", reason)
-    return JSONResponse(status_code=503, content={**_OK, "status": "indisponivel"})
+    return JSONResponse(status_code=503, content={**_body(request), "status": "indisponivel"})

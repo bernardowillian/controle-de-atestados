@@ -1,5 +1,6 @@
 """Entrega 5: backup pela API, formato cifrado e restauração técnica. Dados sintéticos."""
 from datetime import datetime, timezone
+import os
 import struct
 import threading
 import time
@@ -156,7 +157,8 @@ def test_key_tool_creates_protected_keys_once(tmp_path):
     identifier = backup_admin.create_keys(tmp_path / "chaves", PASSPHRASE)
     private = tmp_path / "chaves" / backup_admin.PRIVATE_NAME
     assert b"ENCRYPTED PRIVATE KEY" in private.read_bytes()
-    assert private.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":  # no Windows a proteção é por ACL, sem bits de modo
+        assert private.stat().st_mode & 0o777 == 0o600
     public = sstbackup.load_public_key(tmp_path / "chaves" / backup_admin.PUBLIC_NAME)
     assert sstbackup.key_id(public) == identifier
     with pytest.raises(sstbackup.BackupFormatError):

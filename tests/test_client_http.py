@@ -29,6 +29,7 @@ from app.client.errors import (
     TlsError,
 )
 from app.client.http import ApiClient
+from app.compat import API_CONTRACT, SERVICE
 from app.database.connection import connect
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,11 @@ def client_config(server_url, ca_bundle, **overrides):
     return ClientConfig(**values).validated()
 
 
+# O cliente confere a identidade do servidor antes de enviar o PIN.
+IDENTITY = {"status": "ok", "servico": SERVICE, "contrato": API_CONTRACT,
+            "ambiente": "desenvolvimento"}
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -103,6 +109,8 @@ class _Handler(BaseHTTPRequestHandler):
                     "mensagem": "Erro interno do servidor.",
                 }
             }
+        elif self.path == "/api/v1/health":
+            payload = IDENTITY
         elif self.path == "/api/v1/auth/login":
             payload = {
                 "token": "token-opaco-de-teste",
@@ -469,7 +477,7 @@ def test_delayed_response_cannot_replace_new_session(monkeypatch, operation, sta
                 return httpx.Response(200, json={"token": kwargs["json"]["username"]})
             if path.endswith("/health"):
                 assert "Authorization" not in headers
-                return httpx.Response(200, json={"status": "ok"})
+                return httpx.Response(200, json=IDENTITY)
             assert headers["Authorization"] == "Bearer antiga"
             started.set()
             assert release.wait(5)
@@ -493,6 +501,8 @@ def test_queued_operation_cannot_use_future_credentials(monkeypatch):
 
     with ApiClient(ClientConfig()) as api:
         def send(method, path, **kwargs):
+            if path.endswith("/health"):
+                return httpx.Response(200, json=IDENTITY)
             assert path.endswith("/login")
             return httpx.Response(200, json={"token": kwargs["json"]["username"]})
         monkeypatch.setattr(api, "_send", send)

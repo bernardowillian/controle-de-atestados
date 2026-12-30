@@ -7,7 +7,7 @@ ctk = pytest.importorskip("customtkinter")
 
 from app.client.errors import ServerTimeoutError, TransferCancelled
 from app.database.connection import connect
-from app.views import main_window
+from app.views import attachments_v2, main_window
 from app.views.cid_picker_v2 import CidPicker
 from app.views.doctor_dialog_v2 import DoctorDialog
 import catalog_support  # noqa: F401  (inclui scripts/ no caminho)
@@ -205,6 +205,19 @@ def _highlight(panel, name):
     panel.update()
 
 
+def _find_button(widget, text):
+    for child in widget.winfo_children():
+        try:
+            if child.cget("text") == text:
+                return child
+        except Exception:
+            pass
+        found = _find_button(child, text)
+        if found is not None:
+            return found
+    return None
+
+
 def test_integrated_attachments_save_view_download_retry_remove(window, ui_backend, other,
                                                                quiet_dialogs, monkeypatch,
                                                                tmp_path):
@@ -247,10 +260,20 @@ def test_integrated_attachments_save_view_download_retry_remove(window, ui_backe
     _idle(window, view)
     _pump(window, lambda: len(panel.items) == 2 and not panel.pending)
 
+    opened = []
+    monkeypatch.setattr(attachments_v2, "open_copy",
+                        lambda name, data, environment: opened.append((name, data)))
     _highlight(panel, "foto.png")
     panel.buttons["view"].invoke()
     _pump(window, lambda: getattr(panel, "viewer", None) is not None, description="imagem")
+    assert not opened  # a imagem continua no visualizador interno
+    _find_button(panel.viewer, "Abrir no aplicativo").invoke()
+    _pump(window, lambda: "Aberto no aplicativo" in panel.message.cget("text"))
     panel.viewer.destroy()
+    _highlight(panel, "laudo.pdf")
+    panel.buttons["view"].invoke()
+    _pump(window, lambda: len(opened) == 2 and not panel.downloading, description="pdf externo")
+    assert opened == [("foto.png", PNG), ("laudo.pdf", PDF)]
     pdf = next(a for a in panel.items if a["nome_original"] == "laudo.pdf")
     destination = tmp_path / "copia.pdf"
     panel.save_attachment("saved", pdf, destination)

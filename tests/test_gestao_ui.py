@@ -6,6 +6,7 @@ from openpyxl import load_workbook
 
 ctk = pytest.importorskip("customtkinter")
 
+from app.views import reports_v2
 from app.client.errors import ServerTimeoutError
 from app.views.filters import ALL
 from app.views.gestao_common import ListDialog
@@ -275,6 +276,16 @@ def test_export_standard_and_visible_columns(window, ui_backend, data, tmp_path,
     _pump(window, lambda: not dialog.busy, description="pdf")
     assert target.read_bytes().startswith(b"%PDF")
     assert not list(tmp_path.glob("*.parcial"))
+
+    opened = []
+    monkeypatch.setattr(reports_v2, "open_path", opened.append)
+    dialog.open_button.invoke()
+    _pump(window, lambda: "aberto no aplicativo" in dialog.message.cget("text"))
+    assert opened == [str(target)]
+    dialog.update()
+    for button in (dialog.export_button, dialog.open_button, dialog.cancel_button):
+        right = button.winfo_rootx() + button.winfo_width()
+        assert button.winfo_viewable() and right <= dialog.winfo_rootx() + dialog.winfo_width()
 
 
 def test_export_cancel_write_error_stale_and_communication(window, ui_backend, data, other,

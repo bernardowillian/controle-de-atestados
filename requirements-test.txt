@@ -1,0 +1,6 @@
+# Testes: mesmas versões do servidor e do cliente.
+-c requirements-client.txt
+-c deploy/requirements-server.txt
+-r requirements-dev.txt
+pytest==9.2.0
+tzdata

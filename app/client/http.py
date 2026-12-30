@@ -11,10 +11,13 @@ import httpx
 
 from app import __version__
 from app.client.config import ClientConfig
+from app.compat import API_CONTRACT, SERVICE
 from app.client.errors import (
     ApiError,
     AuthenticationError,
     ClientClosedError,
+    EnvironmentMismatchError,
+    IncompatibleServerError,
     PinChangeRequiredError,
     ServerTimeoutError,
     ServerUnavailableError,
@@ -273,7 +276,25 @@ class ApiClient:
         return data
 
     def health(self) -> dict:
-        return self._request("GET", "/api/v1/health", require_auth=False)
+        """Disponibilidade e identidade do servidor; recusa o incompatível."""
+        data = self._request("GET", "/api/v1/health", require_auth=False)
+        if data.get("servico") != SERVICE:
+            raise IncompatibleServerError(
+                "O endereço configurado não é o servidor do Controle de Atestados.")
+        contract = data.get("contrato")
+        if contract != API_CONTRACT:
+            newer = isinstance(contract, int) and contract > API_CONTRACT
+            raise IncompatibleServerError(
+                "Esta versão do aplicativo é antiga para o servidor. Instale a versão atual."
+                if newer else
+                "O servidor está desatualizado para este aplicativo. Avise a administração.")
+        environment = data.get("ambiente")
+        expected = self.config.ambiente
+        # Sem ambiente configurado (código-fonte), produção continua vetada.
+        if environment != expected if expected else environment == "producao":
+            raise EnvironmentMismatchError(
+                "O servidor pertence a outro ambiente. A conexão foi bloqueada.")
+        return data
 
     def login(self, username: str, pin: str) -> dict:
         # Um novo login nunca reutiliza token anterior e invalida respostas
@@ -282,6 +303,7 @@ class ApiClient:
             self._token = None
             self._session_generation += 1
             attempt_generation = self._session_generation
+        self.health()  # ambiente e contrato conferidos antes de o PIN sair da estação
         data = self._request(
             "POST",
             "/api/v1/auth/login",

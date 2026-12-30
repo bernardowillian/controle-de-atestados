@@ -12,6 +12,8 @@ from app.client.config import ClientConfig
 from app.client.errors import (
     AuthenticationError,
     ClientConfigError,
+    EnvironmentMismatchError,
+    IncompatibleServerError,
     PinChangeRequiredError,
     ServerTimeoutError,
     SessionExpiredError,
@@ -19,8 +21,8 @@ from app.client.errors import (
 )
 from app.client.http import ApiClient
 from app.client.intents import Intents
+from app.client.opener import cleanup as cleanup_temporary
 from app.client.worker import BackgroundRunner
-from app.paths import is_production
 from app.services import preference_rules
 from app.services.startup_log import log_event
 from app.theme import APP_NAME, COLORS as C, FONT, FONTS, SIZES
@@ -114,7 +116,7 @@ class MainWindow(ctk.CTk):
         self._last_successful_health = None
 
         try:
-            self.config = (config or ClientConfig.from_env()).validated()
+            self.config = (config or ClientConfig.load()).validated()
             self.api = api or ApiClient(self.config)
         except ClientConfigError:
             self._closing = True
@@ -125,7 +127,9 @@ class MainWindow(ctk.CTk):
             self,
             max_workers=self.config.worker_threads,
         )
-        self.title(APP_NAME)
+        self.environment = self.config.ambiente or "desenvolvimento"
+        self.app_name = APP_NAME + (" [HOMOLOGAÇÃO]" if self.environment == "homologacao" else "")
+        self.title(self.app_name)
         style_ttk(self)
         self.protocol("WM_DELETE_WINDOW", self.close_session)
         self.bind("<F11>", self._toggle_fullscreen_event, add="+")
@@ -200,6 +204,7 @@ class MainWindow(ctk.CTk):
                 api.close()
             except Exception:
                 pass
+        cleanup_temporary(getattr(self, "environment", None))
         self._clear_root()
         self._destroy_interpreter()
 
@@ -272,6 +277,10 @@ class MainWindow(ctk.CTk):
     def _connection_from_error(exc: BaseException) -> tuple[str, str]:
         if isinstance(exc, TlsError):
             return ("tls", "Conexão TLS não confiável")
+        if isinstance(exc, EnvironmentMismatchError):
+            return ("tls", "Servidor de outro ambiente")
+        if isinstance(exc, IncompatibleServerError):
+            return ("tls", "Versão incompatível com o servidor")
         if isinstance(exc, ServerTimeoutError):
             return ("offline", "Servidor indisponível (tempo esgotado)")
         return ("offline", "Servidor indisponível")
@@ -349,6 +358,7 @@ class MainWindow(ctk.CTk):
 
     def _show_login(self, message: str = "") -> None:
         self._session_epoch += 1
+        cleanup_temporary(self.environment)  # cópias de anexos abertos em sessões anteriores
         self._intents = (secrets.token_bytes(32), {})
         self.table_prefs = {}
         self._login_attempt = None
@@ -358,7 +368,8 @@ class MainWindow(ctk.CTk):
         self._logout_inflight = False
         self._close_after_logout = False
         self._clear_root()
-        self.title("Gaúcha | Acesso ao sistema")
+        self.title("Gaúcha | Acesso ao sistema" + (
+            " [HOMOLOGAÇÃO]" if self.environment == "homologacao" else ""))
         try:
             self.resizable(False, False)
             self.minsize(400, 340)
@@ -370,6 +381,7 @@ class MainWindow(ctk.CTk):
             on_submit=self._login_submit,
             on_cancel=self.close_session,
             on_check_connection=self._check_health_now,
+            environment=self.environment,
         )
         view.pack(fill="both", expand=True)
         self.login_view = view
@@ -416,7 +428,8 @@ class MainWindow(ctk.CTk):
             message = "Usuário ou PIN inválidos."
         else:
             message = friendly_error(exc)
-        if isinstance(exc, (TlsError, ServerTimeoutError)):
+        if isinstance(exc, (TlsError, ServerTimeoutError, EnvironmentMismatchError,
+                            IncompatibleServerError)):
             self._connection_state = self._connection_from_error(exc)
             self._render_connection_state()
         log_event("login_recusado")
@@ -443,7 +456,7 @@ class MainWindow(ctk.CTk):
             self.login_view.destroy()
         self.login_view = None
         log_event("login_autorizado")
-        self.title(f"{APP_NAME} • {self.user['nome']}")
+        self.title(f"{self.app_name} • {self.user['nome']}")
         self.resizable(True, True)
         screen_w, screen_h = self.winfo_screenwidth(), self.winfo_screenheight()
         width, height = min(pixels(self, 1280), screen_w), min(pixels(self, 800), screen_h - 48)
@@ -507,11 +520,12 @@ class MainWindow(ctk.CTk):
         self.header_title.grid(row=0, column=0, sticky="w", pady=(4, 2))
         self.header_notice = NativeLabel(
             self.header,
-            text="AMBIENTE DE DESENVOLVIMENTO • Use apenas dados fictícios.",
+            text=("AMBIENTE DE HOMOLOGAÇÃO" if self.environment == "homologacao"
+                  else "AMBIENTE DE DESENVOLVIMENTO") + " • Use apenas dados fictícios.",
             font=FONTS["small"],
             text_color=C["danger"],
         )
-        if not is_production():
+        if self.environment != "producao":
             self.header_notice.grid(row=0, column=1, sticky="e")
         self._render_connection_state()
         if self.preferences["menu_recolhido"]:
@@ -717,7 +731,7 @@ class MainWindow(ctk.CTk):
             return
         self.user.update(nome=account.get("nome", self.user["nome"]),
                          usuario=account.get("login", self.user["usuario"]))
-        self.title(f"{APP_NAME} • {self.user['nome']}")
+        self.title(f"{self.app_name} • {self.user['nome']}")
         if self._alive(getattr(self, "user_label", None)):
             self.user_label.configure(text=self._user_identification())
 

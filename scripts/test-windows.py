@@ -13,6 +13,11 @@ TK_FILES = (
     "tests/test_catalog_ui_v2.py", "tests/test_ux_v21.py", "tests/test_save_button.py",
     "tests/test_cid_selection_ui.py", "tests/test_form_fields_ui.py",
 )
+# Telas posteriores: um interpretador por arquivo evita acúmulo de raízes Tk no mesmo processo.
+TK_GROUPS = (
+    "tests/test_cid_preview_ui.py", "tests/test_delivery31_ui.py", "tests/test_delivery5_ui.py",
+    "tests/test_entrega4_1_ui.py", "tests/test_gestao_ui.py", "tests/test_records_ui_v2.py",
+)
 
 
 class CollectNavigation:
@@ -32,7 +37,8 @@ def main():
     status = pytest.main(["--collect-only", "-q", *TK_FILES], plugins=[collection])
     if status != 0 or not collection.nodes:
         return int(status) or 1
-    commands = [["--ignore=" + path for path in TK_FILES]] + [[node] for node in collection.nodes]
+    commands = [["--ignore=" + path for path in TK_FILES + TK_GROUPS]]
+    commands += [[path] for path in TK_GROUPS] + [[node] for node in collection.nodes]
     failed = []
     for args in commands:
         print("Executar: " + " ".join(args), flush=True)

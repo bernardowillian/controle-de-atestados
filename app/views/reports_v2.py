@@ -17,6 +17,7 @@ from uuid import uuid4
 import customtkinter as ctk
 
 from app.client.errors import ApiError, PinChangeRequiredError, SessionExpiredError
+from app.client.opener import OpenFailed, open_path
 from app.services.afastamento import CAT_SITUACAO, MOTIVOS, TIPOS
 from app.services.relatorio_modelos import REPORTS, columns, format_value
 from app.theme import COLORS as C, FONTS
@@ -534,11 +535,15 @@ class ExportDialog(ctk.CTkToplevel):
         self.export_button = ActionButton(actions, "Escolher local e exportar", self.export,
                                           icon="save")
         self.export_button.pack(side="left")
+        self.open_button = ActionButton(actions, "Abrir arquivo", self.open_saved, kind="edit",
+                                        icon="book")
+        self.open_button.pack(side="left", padx=(8, 0))
         self.cancel_button = ActionButton(actions, "Cancelar", self.cancel, kind="cancel",
                                           icon="cancel")
         self.cancel_button.pack(side="right", padx=(16, 0))
         self.update_idletasks()
         present(self, view, self.winfo_reqwidth(), self.winfo_reqheight() + 40)
+        self.open_button.pack_forget()  # medido acima; só aparece com um arquivo salvo
         self.export_button.focus_set()
 
     def _style(self) -> dict:
@@ -589,6 +594,7 @@ class ExportDialog(ctk.CTkToplevel):
         cancelled, lock = threading.Event(), self.lock
         self.cancelled = cancelled
         self.saved = ""
+        self.open_button.pack_forget()
         self._busy(True)
         self._say("Gerando o arquivo no servidor...")
 
@@ -613,6 +619,7 @@ class ExportDialog(ctk.CTkToplevel):
             self._say(f"Arquivo salvo em {saved} às {operational_time.now():%H:%M}.")
             self.export_button.configure(text="Exportar outro arquivo")
             self.cancel_button.configure(text="Fechar")
+            self.open_button.pack(side="left", padx=(8, 0))
 
         def failure(exc):
             if cancelled.is_set():
@@ -632,6 +639,20 @@ class ExportDialog(ctk.CTkToplevel):
                 self._say(friendly_error(exc) + " Nenhum arquivo foi gravado.", danger=True)
 
         self.view.runner.submit(operation, success, failure, owner=self.view)
+
+    def open_saved(self):
+        path = self.saved
+        if not path or self.busy:
+            return
+
+        def success(_result):
+            self._say(f"Arquivo salvo em {path} e aberto no aplicativo padrão.")
+
+        def failure(exc):
+            reason = str(exc) if isinstance(exc, OpenFailed) else "Não foi possível abrir."
+            self._say(f"{reason} O arquivo continua salvo em {path}.", danger=True)
+
+        self.view.runner.submit(lambda: open_path(path), success, failure, owner=self)
 
     def cancel(self):
         with self.lock:

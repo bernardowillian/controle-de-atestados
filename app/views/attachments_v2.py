@@ -1,8 +1,9 @@
 """Documentos anexados dentro do formulário de atestado e de CAT.
 
-A seleção fica em memória até o Salvar: nada é gravado em arquivo temporário nem enviado
-antes disso. Cada arquivo tem sua própria chave de idempotência, mantida enquanto o
-resultado for desconhecido. "Baixar" grava apenas no destino escolhido pelo operador.
+A seleção fica em memória até o Salvar: nada é enviado antes disso. Cada arquivo tem sua
+própria chave de idempotência, mantida enquanto o resultado for desconhecido. "Baixar"
+grava no destino escolhido; abrir no aplicativo padrão usa uma cópia temporária
+(`app/client/opener.py`).
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from uuid import uuid4
 
 from app.client.errors import PinChangeRequiredError, SessionExpiredError, TransferCancelled
 from app.client.intents import unknown_outcome
+from app.client.opener import OpenFailed, open_copy
 from app.services.anexo_rules import check_file, check_size
 from app.services.errors import RuleError
 from app.theme import COLORS as C, FONTS
@@ -88,7 +90,8 @@ class AttachmentsPanel(Frame):
                 ("add", "Adicionar", self.add, "create", "new", "Adicionar um ou mais arquivos"),
                 ("paste", "Colar", self.paste, "create", "import",
                  "Anexar a imagem copiada"),
-                ("view", "Visualizar", self.preview, "edit", "book", "Visualizar a imagem"),
+                ("view", "Visualizar", self.preview, "edit", "book",
+                 "Ver a imagem ou abrir o PDF no aplicativo padrão"),
                 ("save", "Baixar", self.save_to_pc, "edit", "save", "Salvar uma cópia no PC"),
                 ("remove", "Remover", self.toggle_remove, "danger", "delete",
                  "Retirar da seleção, ou remover do servidor ao salvar"),
@@ -380,9 +383,11 @@ class AttachmentsPanel(Frame):
             return
         name = row["name"] if origin == "pending" else row["nome_original"]
         if Path(name).suffix.lower() == ".pdf":
-            self._say("A visualização interna é para imagens JPG e PNG. "
-                      + ("Abra o arquivo original no computador." if origin == "pending"
-                         else "Use Baixar para consultar o PDF."))
+            if origin == "pending":
+                self.open_externally(name, row["data"])
+            else:
+                self._download(origin, row, "visualizar",
+                               lambda data: self.open_externally(name, data))
             return
 
         def show(data):
@@ -393,12 +398,28 @@ class AttachmentsPanel(Frame):
                 self._say(str(exc), danger=True)
                 return
             self._say("")
-            self.viewer = ImagePreview(self, name, image)
+            self.viewer = ImagePreview(
+                self, name, image, on_open=lambda: self.open_externally(name, data))
 
         if origin == "pending":
             show(row["data"])
         else:
             self._download(origin, row, "visualizar", show)
+
+    def open_externally(self, name, data):
+        environment = self.view.api.config.ambiente
+
+        def success(_path):
+            self._say("Aberto no aplicativo padrão. É uma cópia temporária: alterações nela "
+                      "não são gravadas no sistema.")
+
+        def failure(exc):
+            expected = isinstance(exc, (OpenFailed, RuleError))
+            self._say(str(exc) if expected else "Não foi possível abrir o arquivo.", danger=True)
+
+        self._say("Abrindo...")
+        self.view.runner.submit(lambda: open_copy(name, data, environment), success, failure,
+                                owner=self)
 
     def save_to_pc(self):
         origin, row = self._selection()

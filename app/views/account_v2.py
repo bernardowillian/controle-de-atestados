@@ -15,6 +15,8 @@ from app.client.errors import (
     ServerUnavailableError,
     SessionExpiredError,
     TlsError,
+    EnvironmentMismatchError,
+    IncompatibleServerError,
 )
 
 
@@ -29,6 +31,8 @@ def friendly_error(exc: BaseException) -> str:
         return "Tempo limite excedido ao comunicar com o servidor."
     if isinstance(exc, TlsError):
         return "Certificado TLS do servidor não confiável."
+    if isinstance(exc, (IncompatibleServerError, EnvironmentMismatchError)):
+        return str(exc)
     if isinstance(exc, ApiError):
         if exc.status_code == 429:
             extra = f" Aguarde {exc.retry_after}s." if exc.retry_after else ""

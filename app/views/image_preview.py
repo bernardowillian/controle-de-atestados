@@ -1,4 +1,4 @@
-"""Read-only image viewer. Never extracts medical attachments to disk."""
+"""Read-only image viewer. Writes nothing; `on_open` is the caller's own action."""
 from io import BytesIO
 from tkinter import Canvas,ttk
 from PIL import Image,ImageOps,ImageTk
@@ -21,7 +21,7 @@ def decode_image(data):
         raise ValueError("Não foi possível decodificar a imagem.") from exc
 
 class ImagePreview(ctk.CTkToplevel):
-    def __init__(self,master,name,image):
+    def __init__(self,master,name,image,*,on_open=None):
         super().__init__(master)
         self.image=image
         self.photo=None
@@ -58,6 +58,9 @@ class ImagePreview(ctk.CTkToplevel):
         self.percent=Label(footer,text="")
         self.percent.pack(side="left",padx=8)
         Button(footer,text="Fechar",command=self.close,fg_color=C["muted"]).pack(side="right")
+        if on_open is not None:
+            Button(footer,text="Abrir no aplicativo",command=on_open,
+                   fg_color=C["blue"]).pack(side="right",padx=(0,6))
         self.bind("<Escape>",lambda _:self.close())
         self.update_idletasks()
         self.fit()

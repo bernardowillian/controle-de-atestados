@@ -12,7 +12,8 @@ from app.views.native_widgets import (
 
 
 class LoginView(NativeFrame):
-    def __init__(self, root, on_submit, on_cancel, on_check_connection):
+    def __init__(self, root, on_submit, on_cancel, on_check_connection,
+                 environment="desenvolvimento"):
         super().__init__(root, fg_color=C["background"], corner_radius=0)
         self.root = root
         self.on_submit = on_submit
@@ -43,7 +44,10 @@ class LoginView(NativeFrame):
         self.connection_label.pack(pady=(2, 2))
         self.info_label = NativeLabel(
             self,
-            text="* Campos obrigatórios. Use somente dados fictícios neste ambiente.",
+            text="* Campos obrigatórios." + {
+                "producao": " Acesso autorizado.",
+                "homologacao": " HOMOLOGAÇÃO: use somente dados fictícios.",
+            }.get(environment, " Use somente dados fictícios neste ambiente."),
             wraplength=360,
             text_color=C["danger"],
         )
