@@ -87,9 +87,32 @@ O texto acima é o registro histórico do Prompt 19. O Prompt 19.1 autorizou a i
 | D Abertura de documentos | Concluído no Linux; aplicativos reais do Windows pendentes |
 | E Identidade e instalador | Preparado; compilação Windows no bloco G |
 | F Testes | 621 aprovados no Ubuntu (584 anteriores + 37 novos) |
-| G, H | Em andamento |
+| G Build Windows | **Bloqueado**: nenhum runner assumiu os jobs; nada compilado |
+| H Documentação | Matriz e checkpoint atualizados; evidências do Windows pendentes |
 
 ## Retomada
 
 Ver [EMPACOTAMENTO_WINDOWS.md](EMPACOTAMENTO_WINDOWS.md). Conferir `git log`, `gh run list` e a
 última seção deste arquivo. Não abrir os bancos protegidos. Não iniciar o 19.2 sem autorização.
+
+## Commits e execuções
+
+| Item | Registro |
+|---|---|
+| `4b120c6` | requisitos, diagnóstico e matriz da Entrega 6 (linha de base) |
+| `f1aed60` | implementação do Prompt 19.1 |
+| Execução 52807921254 | 17:58 UTC; 33 min na fila sem runner; cancelada a pedido |
+| Execução 52813688544 | 18:31 UTC, commit `f1aed60`; sem runner após 17 min; deixada na fila |
+
+GitHub Actions aparecia sem incidente aberto; a causa da fila não foi identificada.
+
+## Evidências locais (não substituem o Windows)
+
+Pacote PyInstaller Linux: autoteste aprovado por HTTPS e recusa de servidor de outro ambiente.
+O ensaio revelou e levou a corrigir a falta de `PIL._tkinter_finder`. O instalador Inno Setup e
+os scripts PowerShell **nunca foram executados**.
+
+## Próxima atividade
+
+`gh run view 52813688544`. Se compilar, registrar artefato, SHA-256 e resultados, e atualizar
+INS-08, 11, 13–18 na matriz. Se falhar, corrigir só o que for do 19.1.

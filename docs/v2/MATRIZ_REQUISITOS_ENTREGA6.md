@@ -33,6 +33,11 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | E21 | Análise de importações desta sessão (cliente v2 e backend) | sessão |
 | E22 | `requirements*.txt`, `deploy/requirements-server.txt`, `pip check`, coleta do pytest | sessão |
 | E23 | `scripts/synthetic_data.py`, `gerar-planilhas-sinteticas.py`, `preparar-homologacao-entrega5.py` | código |
+| E24 | Prompt 19.1: regressão de 621 testes no Ubuntu, incluindo `test_client_config`, `test_opener`, `test_local_cleanup` | automatizado, Linux |
+| E25 | Pacote PyInstaller **Linux** local e `scripts/smoke-client.py` (HTTPS e recusa de outro ambiente) | ensaio local; não é evidência de Windows |
+| E26 | `pip-audit` 2.10.1 sobre as listas fixadas | sessão |
+| E27 | Código, instalador e workflow do Prompt 19.1 | inspeção; **não executado no Windows** |
+| E28 | `requirements-client.txt`, `-build.txt`, `-test.txt` | código |
 
 ## 6.1 — WIN
 
@@ -44,14 +49,14 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | WIN-04 | HP | E12 | Padrão homologado só no Linux | — | Comparar com capturas de referência |
 | WIN-05 | HP | E12; E2 | Janelas, menus e tabelas não vistos no Windows | — | Roteiro WIN |
 | WIN-06 | HP | E11 | Diálogos nativos substituídos nos testes | — | Abrir/salvar no Windows |
-| WIN-07 | PI | E11 | Só há visualizador interno de imagem; PDF apenas por "Baixar"; nada abre no aplicativo padrão | Decisão D2 | Confirmar interpretação e, se preciso, implementar abertura |
-| WIN-08 | PI | E11; E2 | Exporta PDF/Excel; não há ação de abrir o arquivo | Decisão D2 | Mesma decisão de WIN-07; validar no Excel |
-| WIN-09 | IV | E11 | Sem teste dirigido a caminhos com acentos e espaços no Windows | INS-40 | Teste automatizado e roteiro |
+| WIN-07 | IV | E24; E27 | Abre no aplicativo padrão (testado com lançador substituído); aplicativos reais do Windows não vistos | — | Roteiro WIN |
+| WIN-08 | IV | E24; E27 | Botão "Abrir arquivo" testado; PDF/Excel no Windows não vistos | — | Roteiro WIN |
+| WIN-09 | IV | E24 | Caminhos com acentos e espaços testados no Linux | INS-40 | Repetir no Windows |
 | WIN-10 | HP | E14 | PrivilegesRequired=lowest não exercitado com a v2 | INS-23 | Testar com conta comum |
 | WIN-11 | HP | E9 | Sem HTTPS por rede local nem CA instalada em Windows | INS-25, INS-38 | Preparar CA e testar |
 | WIN-12 | IV | E3; E11; E2 | Tratamento testado só no Linux | — | Cenários no Windows |
 | WIN-13 | HP | E12 | Depende do gerenciador de janelas do Windows | — | Roteiro WIN |
-| WIN-14 | IT | E1; E2 | Revalidar após alterações da Entrega 6 | — | Regressão Linux a cada etapa |
+| WIN-14 | IT | E24 | Regressão Linux aprovada após as mudanças | — | Repetir a cada etapa |
 
 ## 6.2 — PERF
 
@@ -84,7 +89,7 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | PERF-25 | PI | Doc oficial; E10 | Metas ainda sem medição completa | PERF-04 | Tabela meta x medido |
 | PERF-26 | NI | E10 | Sem antes/depois da E6 | PERF-01 | Fixar linha de base |
 | PERF-27 | PI | E2 (test_cid_performance) | Só o CID tem proteção de desempenho | PERF-22 | Testes de regressão relevantes |
-| PERF-28 | IT | E1; E2 | 584 coletados nesta sessão; aprovação integral é histórica | — | Suíte completa ao fim de cada etapa |
+| PERF-28 | IT | E24 | 621 aprovados no Linux (584 anteriores preservados + 37); dois testes ganharam condição de plataforma | — | Suíte completa por marco |
 | PERF-29 | IT | E15 | Nenhum banco protegido alterado | — | Usar cópias e dados sintéticos |
 | PERF-30 | NI | — | Relatório final não elaborado | PERF-25 | Relatório de capacidade |
 
@@ -134,8 +139,8 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | ROB-03 | IV | E6; E2 | Linux testado e homologado | ROB-33 | Testar somente leitura no Windows |
 | ROB-04 | HP | E6 | Remoção só simulada | Pendrive físico | Homologar |
 | ROB-05 | IT | E6; E2 | Resto .parte não é apresentado como backup | — | Regressão |
-| ROB-06 | IT | E6 | .parte, fsync e renomeação | Pendrive (FAT/exFAT) | Confirmar em mídia real |
-| ROB-07 | IT | E6; E2 | POSIX: rename após checagem tem janela teórica | — | Registrar como risco baixo |
+| ROB-06 | IV | E6 | Reclassificado: resto .parte permanece se o processo morrer; FAT/exFAT não testado | Pendrive (FAT/exFAT) | Prompt 19.2 e pendrive real |
+| ROB-07 | IV | E6; E2 | Reclassificado: no POSIX o rename pode sobrescrever na janela após a checagem | — | Prompt 19.2 |
 | ROB-08 | IV | E6 | Sem teste dirigido a acentos/espaços | WIN-09 | Testes e roteiro |
 | ROB-09 | IV | E6; E2 | Falha simulada, não de rede real | INS-43 | Testar em LAN |
 | ROB-10 | PI | E6 | Matar o app deixa .parte no destino, sem limpeza posterior; sem teste | — | Teste e tratamento |
@@ -175,26 +180,26 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | REV-04 | IV | E5; E18 | SQL com f-string usa nomes internos; revisar todos | — | Auditar |
 | REV-05 | IT | E9; E2; E18 | — | — | Regressão |
 | REV-06 | IT | E19 | — | — | Regressão |
-| REV-07 | IV | E18 | Repositório sem chaves; instalador v2 não existe | INS-15 | Inspecionar o pacote gerado |
+| REV-07 | IV | E18; E25 | Sem chaves no repositório e no pacote Linux; pacote Windows pendente | Runner Windows | Compilar e exercitar no Windows |
 | REV-08 | IV | E4; E5 | Revisão pendente | — | Auditar |
 | REV-09 | PI | SEGURANCA.md | Retenção, base legal e acesso clínico pendentes | Empresa | Registrar decisões |
 | REV-10 | IV | E18; E2 | Varredura histórica | — | Repetir varredura |
 | REV-11 | PI | E20 | POSIX restrito; ACLs Windows não verificadas | ID | Revisar no Windows e no servidor |
-| REV-12 | IV | E3 | Cliente v2 sem banco; módulos v1 ainda no código | INS-14 | Inspecionar perfil após uso |
+| REV-12 | IV | E25 | Pacote sem banco; perfil após uso real não inspecionado | INS-14 | Homologação |
 | REV-13 | IT | E2 (test_records_api); anexo_rules | — | — | Regressão |
-| REV-14 | IV | E11; E2 | Fórmulas e nomes testados; abertura ainda indefinida | WIN-07 | Revisar junto |
+| REV-14 | IV | E24 | Tipos permitidos, sem shell, nome neutro; revisão formal no 19.5 | WIN-07 | Prompt 19.5 |
 | REV-15 | IV | E3; E6 | Temporários e sessão não auditados em conjunto | — | Auditar |
 | REV-16 | IV | E13 | Revisão pendente | — | Auditar esquema |
 | REV-17 | IV | E13; E5 | Idem | — | Auditar |
 | REV-18 | IT | E2 (migrações); relatório E5 | Repetir se o esquema mudar | — | Manter |
-| REV-19 | PI | E13 (recusa schema diferente) | Cliente não verifica compatibilidade com o servidor | INS-35 | Contrato de versão |
+| REV-19 | IT | E24; E25 | Contrato e ambiente conferidos pelo cliente; esquema segue protegido no backend | INS-35 | Manter |
 | REV-20 | IV | E13; E2 | — | — | Testes de histórico |
 | REV-21 | PI | E5; E4 | Sessões, tentativas e idempotência limpas; auditoria sem retenção | Decisão D7 | Definir retenção |
 | REV-22 | IV | E21 | Revisão pendente | — | Auditar |
-| REV-23 | PI | E21 | 24 módulos fora do alcance do cliente/backend (parte usada por selftest/testes) | — | Classificar antes de remover |
+| REV-23 | PI | E25 | Pacote enxuto; código obsoleto do repositório não classificado | — | Prompt 19.5 |
 | REV-24 | IV | E3; E13 | Revisão pendente | — | Auditar |
-| REV-25 | PI | E22 | pip check ok; faixas abertas; Python 3.14 local, 3.12 no CI, 3.14.10 no servidor | INS-11 | Fixar versões |
-| REV-26 | NI | — | Sem verificação de vulnerabilidades | Autorizar ferramenta | Rodar auditor de dependências |
+| REV-25 | IV | E26; E28 | Versões fixadas e referência 3.14.10; ambiente Windows não exercitado | Runner Windows | Compilar e exercitar no Windows |
+| REV-26 | PI | E26 | Dependências Python auditadas; interpretador, Tcl/Tk e OpenSSL embutidos não cobertos | Autorizar ferramenta | Prompt 19.5 |
 | REV-27 | NI | — | Sem inventário de licenças | — | Gerar inventário |
 | REV-28 | PI | E22 | Aviso identificado: StarletteDeprecationWarning (httpx no TestClient); só testes | Decisão D5 | Avaliar httpx2 ou manter |
 | REV-29 | IT | E1; E15 | Restrição vigente | — | Manter |
@@ -205,7 +210,7 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | REV-34 | IT | E17; E2 | Montagem real é ID | — | Regressão |
 | REV-35 | IV | docs/v2 | docs/WINDOWS.md e HOMOLOGACAO.md descrevem a v1 | INS-49 | Atualizar |
 | REV-36 | PI | DIAGNOSTICO §7 | Só classificação preliminar | REV-01..34 | Consolidar |
-| REV-37 | NI | — | Nenhum crítico/alto de segurança confirmado até aqui; revisão incompleta | REV-36 | Tratar se surgir |
+| REV-37 | PI | E26 | Reclassificado: nenhum crítico/alto confirmado; revisão formal incompleta | REV-36 | Prompt 19.5 |
 | REV-38 | NI | — | Sem correções ainda | REV-37 | Teste por correção |
 | REV-39 | IT | E1; E12 | Restrição vigente | — | Manter |
 | REV-40 | NI | — | Relatório final | REV-36 | Documentar |
@@ -216,41 +221,41 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 
 | ID | Classe | Evidência | Lacuna ou validação | Dependência | Próxima ação |
 |---|---|---|---|---|---|
-| INS-01 | PI | E14 (AppId) | Detecção implícita do Inno; sem aviso ou tratamento da v1.1.0 | Decisão D1 | Definir fluxo |
-| INS-02 | IV | E14 | Desinstalador v1 existe; não homologado fisicamente | INS-40 | Testar |
+| INS-01 | IV | E27 | Detecção pela chave de desinstalação da v1; instalador não executado | Runner Windows | Compilar e exercitar no Windows |
+| INS-02 | IV | E27 | Oferta de desinstalar a v1; não exercitada com a v1 real | Runner Windows | Compilar e exercitar no Windows |
 | INS-03 | IV | E14 | Executáveis/atalhos; resíduos não conferidos | INS-40 | Testar |
-| INS-04 | NI | E14 | Sem limpeza opcional com confirmação | Decisão D1 | Implementar |
-| INS-05 | IV | E14 (teste no CI) | Execução do CI não conferida | INS-11 | Validar |
-| INS-06 | IT | E3 | Cliente v2 não lê banco v1 | — | Manter |
-| INS-07 | PI | E3 | Não há configuração persistida no cliente | INS-25 | Arquivo de configuração preservado |
-| INS-08 | PI | E14 | Instalador atual é o da 1.1.0 | INS-16 | Criar v2 |
+| INS-04 | IV | E24; E27 | Limpeza opcional com confirmação testada em Python; chamada pelo instalador não exercitada | Runner Windows | Compilar e exercitar no Windows |
+| INS-05 | IV | E24; E27 | Só arquivos conhecidos são apagáveis; teste de sentinela no CI ainda não rodou | Runner Windows | Compilar e exercitar no Windows |
+| INS-06 | IT | E24; E25 | Cliente v2 não lê banco v1 | — | Manter |
+| INS-07 | IV | E24; E27 | Ajuste técnico fora da pasta do programa; atualização real não testada | Runner Windows | Compilar e exercitar no Windows |
+| INS-08 | PI | E27 | Instalador e desinstalador v2 escritos, ainda não compilados | Runner Windows | Compilar e exercitar no Windows |
 | INS-09 | IV | E3 | — | INS-40 | Testar |
 | INS-10 | HP | — | Sem instalador v2 | INS-11 | Homologar |
-| INS-11 | PI | E14 | Workflow gera o pacote 1.1.0; nunca executado para a v2 | Commit/push (D6) | Adaptar e executar |
+| INS-11 | PI | E27 | Workflow v2 adaptado; execução sem runner disponível, nada compilado no Windows | Runner Windows | Obter execução |
 | INS-12 | IT | E1 | — | — | Manter |
-| INS-13 | IV | E14 (PyInstaller) | tzdata e recursos não verificados no executável v2 | INS-11 | Autoteste do binário |
-| INS-14 | PI | E14; E21 | Selftest arrasta módulos v1 | REV-23 | Enxugar o pacote |
-| INS-15 | IV | E14 (--exclude-module) | Conteúdo não inspecionado | INS-11 | Listar o pacote |
-| INS-16 | NI | E14 | Versão 1.1.0 fixa; sem ambiente | — | Parametrizar |
+| INS-13 | IV | E25 | Executável Linux autossuficiente passou no autoteste; Windows pendente | Runner Windows | Compilar e exercitar no Windows |
+| INS-14 | IV | E25 | Pacote Linux sem backend, banco ou v1; pacote Windows pendente | Runner Windows | Compilar e exercitar no Windows |
+| INS-15 | IV | E25 | Verificação automática de conteúdo aprovada no Linux | Runner Windows | Compilar e exercitar no Windows |
+| INS-16 | PI | E27 | AppId, nome, versão, ambiente e recurso de versão definidos; não conferidos em binário Windows | Runner Windows | Compilar e exercitar no Windows |
 | INS-17 | IV | E14 (ico) | Conferir no Windows | INS-40 | Validar |
-| INS-18 | PI | E14 | SHA-256 sim; commit não | — | Gravar commit |
-| INS-19 | PI | docs/WINDOWS.md | Procedimento da v1 | INS-11 | Reescrever |
+| INS-18 | PI | E27 | Scripts geram SHA-256 e commit; ainda não há instalador | Runner Windows | Compilar e exercitar no Windows |
+| INS-19 | IV | EMPACOTAMENTO_WINDOWS.md | Procedimento escrito, não reproduzido no Windows | Runner Windows | Compilar e exercitar no Windows |
 | INS-20 | IV | E14 | MinVersion 10, x64 | INS-40 | Validar |
 | INS-21 | IV | E14 | — | INS-40 | Validar |
-| INS-22 | PI | E14; E20 | Executável e logs no perfil; sem local de configuração | INS-25 | Definir |
+| INS-22 | IV | E24; E27 | Programa, configuração e logs no perfil; conferir no Windows | INS-25 | Roteiro |
 | INS-23 | HP | E14 | — | INS-40 | Validar |
 | INS-24 | PI | E14 | Só mensagens padrão do Inno | INS-33 | Testar restrições |
-| INS-25 | NI | E3 (config só por variável de ambiente) | Instalador não distribui URL nem CA | Endereço do servidor de homologação | Arquivo de conexão + CA pública |
-| INS-26 | NI | E3 | Padrão fixo 127.0.0.1:8445 | INS-25 | Idem |
-| INS-27 | NI | E14; login_v2 | Sem instaladores distintos; aviso "dados fictícios" fixo | INS-16 | Identificar ambiente |
-| INS-28 | NI | E3 | Cliente não confere o ambiente do servidor | INS-27 | Recusar ambiente divergente |
-| INS-29 | NI | E3 | Sem meio técnico persistente | INS-25 | Arquivo editável por técnico |
+| INS-25 | PI | E25 | Mecanismo distribui URL e CA; endereço e CA de homologação não definidos | Endereço do servidor de homologação | Prompt 19.6 |
+| INS-26 | IV | E25 | Usuário não configura nada; falta o instalador com endereço real | INS-25 | Prompt 19.6 |
+| INS-27 | IV | E24; E27 | Identidades distintas e aviso por ambiente; instaladores não compilados | Runner Windows | Compilar e exercitar no Windows |
+| INS-28 | IT | E24; E25 | Recusa antes de enviar o PIN, com HTTPS real e no pacote Linux | INS-27 | Repetir no Windows |
+| INS-29 | IV | E24 | Arquivo técnico com validação TLS obrigatória | INS-25 | Validar no Windows |
 | INS-30 | NI | — | Não há duas versões v2 | INS-08 | Testar atualização |
-| INS-31 | PI | E3 | Preferências no servidor (ok); configuração local inexistente | INS-25 | Completar |
-| INS-32 | PI | E14 (CloseApplications) | Não testado | INS-30 | Testar com app aberto |
+| INS-31 | IV | E24; E27 | Preferências no servidor; ajuste local preservado por desenho | INS-25 | Testar atualização |
+| INS-32 | IV | E27 | AppMutex e CloseApplications; não testado | INS-30 | Testar com app aberto |
 | INS-33 | NI | — | Sem cenários | INS-30 | Testar |
 | INS-34 | NI | — | Sem documento | INS-33 | Escrever |
-| INS-35 | NI | E3 | Sem verificação de compatibilidade | REV-19 | Implementar mensagem |
+| INS-35 | IV | E24 | Mensagens de versão e ambiente testadas; aparência não vista no Windows | REV-19 | Roteiro |
 | INS-36 | HP | — | Sem assinatura; alertas possíveis | INS-11 | Registrar comportamento |
 | INS-37 | IT | E14 | Sem atualizador automático | — | Manter |
 | INS-38 | NI | E17; E9 | Backend só aceita loopback; falta proxy TLS e certificado da LAN; local a definir | Decisão D8 | Preparar ambiente |
@@ -263,7 +268,7 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 | INS-45 | HP | — | — | Cintia | Agendar |
 | INS-46 | NI | — | Sem modelo de registro | INS-45 | Criar formulário |
 | INS-47 | NI | — | — | INS-46 | Classificar |
-| INS-48 | NI | — | Ainda sem sugestões (regra vigente) | INS-47 | Submeter |
+| INS-48 | IT | — | Reclassificado: regra de restrição respeitada até agora | INS-47 | Manter |
 | INS-49 | PI | docs/WINDOWS.md; docs/HOMOLOGACAO.md | Guias da v1 | INS-08 | Escrever guia v2 |
 | INS-50 | NI | — | Sem guia do funcionário | UI estável | Escrever |
 | INS-51 | PI | docs/v2/HOMOLOGACAO.md; ENTREGA5 | Sem roteiro Windows v2 | — | Escrever |
@@ -278,10 +283,14 @@ IT não significa homologado no Windows: vale para o ambiente da evidência (Lin
 
 | Frente | IT | IV | PI | NI | HP | ID | PE | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 6.1 WIN | 1 | 2 | 2 | 0 | 9 | 0 | 0 | 14 |
+| 6.1 WIN | 1 | 4 | 0 | 0 | 9 | 0 | 0 | 14 |
 | 6.2 PERF | 6 | 6 | 10 | 8 | 0 | 0 | 0 | 30 |
 | 6.3 MULTI | 10 | 16 | 2 | 4 | 0 | 0 | 0 | 32 |
-| 6.4 ROB | 17 | 9 | 6 | 1 | 2 | 0 | 0 | 35 |
-| 6.5 REV | 10 | 19 | 8 | 5 | 0 | 0 | 0 | 42 |
-| 6.6 INS | 5 | 9 | 15 | 19 | 9 | 0 | 0 | 57 |
-| **Total** | **49** | **61** | **43** | **37** | **20** | **0** | **0** | **210** |
+| 6.4 ROB | 15 | 11 | 6 | 1 | 2 | 0 | 0 | 35 |
+| 6.5 REV | 11 | 20 | 8 | 3 | 0 | 0 | 0 | 42 |
+| 6.6 INS | 7 | 21 | 10 | 10 | 9 | 0 | 0 | 57 |
+| **Total** | **50** | **78** | **36** | **26** | **20** | **0** | **0** | **210** |
+
+## Atualização do Prompt 19.1
+
+Linhas alteradas: WIN-07, WIN-08, WIN-09, WIN-14, PERF-28, ROB-06, ROB-07, INS-01, INS-02, INS-04, INS-05, INS-06, INS-07, INS-08, INS-11, INS-13, INS-14, INS-15, INS-16, INS-18, INS-19, INS-22, INS-25, INS-26, INS-27, INS-28, INS-29, INS-31, INS-32, INS-35, INS-48, REV-07, REV-12, REV-14, REV-19, REV-23, REV-25, REV-26, REV-37. A versão anterior está no commit `4b120c6`. Nenhuma classificação se apoia em execução no Windows.
