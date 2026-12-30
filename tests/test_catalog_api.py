@@ -444,7 +444,7 @@ def test_migration_v10_to_v11_preserves_data_and_restores_v10_backup(api, tmp_pa
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(initialize, [path] * 4))
     with connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 13
+        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 14
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert db.execute("PRAGMA foreign_key_check").fetchone() is None
         assert migrate_v10_to_v11(db) is False

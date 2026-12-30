@@ -242,6 +242,7 @@ def test_https_login_token_only_in_memory_logout_and_expiry(live_backend, tmp_pa
             "trocar_pin",
             "expira_em",
             "expira_inatividade_em",
+            "preferencias",
         }
         token = api._token
         assert isinstance(token, str) and len(token) >= 43

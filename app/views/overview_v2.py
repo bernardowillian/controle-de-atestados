@@ -20,6 +20,7 @@ from app.views.native_widgets import Frame, Label, pixels
 from app.views.page import (FIELD_GAP, PANEL_PAD, SECTION_GAP, Flow, ScrollPage, Section, WrapRow,
                             roomy, wrap)
 from app.views.ui import ActionButton, SmartTable
+from app.services import operational_time
 
 # grupo, título, referência temporal, [(indicador, rótulo, ícone)]
 GROUPS = (
@@ -302,7 +303,7 @@ class OverviewView(Frame):
 
     def _loaded(self, filters, result, sequence):
         self.data, self.applied = result["painel"], filters
-        self.updated_at, self.stale = datetime.now(), False
+        self.updated_at, self.stale = operational_time.now(), False
         self.filters.set_today(date.fromisoformat(self.data["hoje"]))
         if "opcoes" in result:
             self.filters.set_options(result["opcoes"])

@@ -19,6 +19,7 @@ from app.views.native_widgets import Frame, Label, pixels
 from app.views.page import FIELD_GAP, LABEL_GAP, Flow, roomy
 from app.views.record_selector import RecordSelector
 from app.views.ui import ActionButton, SmartTable, Tooltip, entry
+from app.services import operational_time
 
 EVERYONE = "Todos os funcionários"
 CONTROL = 38  # altura lógica dos campos destas telas
@@ -50,7 +51,7 @@ class ManagementFilters(Frame):
     def __init__(self, view, on_change, *, today: date | None = None, master=None, actions=None):
         super().__init__(master or view)
         self.view, self.on_change = view, on_change
-        self.today = today or date.today()
+        self.today = today or operational_time.today()
         self.employee_id = None
         self.employee_label = ""
         self.employees: list = []

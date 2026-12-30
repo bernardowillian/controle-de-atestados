@@ -18,6 +18,7 @@ from app.views.form_fields import FullClickComboBox, field_label, set_required
 from app.views.native_widgets import Frame, Label
 from app.views.record_selector import RecordSelector
 from app.views.ui import ActionButton
+from app.services import operational_time
 
 NO_DOCTOR = "Não informado"
 BY_DAYS, BY_END = "Quantidade de dias", "Data de término"
@@ -366,7 +367,7 @@ class AtestadosView(DocumentView):
     # -- valores ------------------------------------------------------------------
     def blank_values(self):
         return {"funcionario_id": None, "tipo": "medico", "motivo": "doenca_comum",
-                "afastamento": True, "modo": BY_DAYS, "inicio": date.today().strftime("%d/%m/%Y"),
+                "afastamento": True, "modo": BY_DAYS, "inicio": operational_time.today().strftime("%d/%m/%Y"),
                 "valor": "1", "minutos": "", "observacoes": "", "cids": [], "medico_id": None}
 
     def record_values(self, r):

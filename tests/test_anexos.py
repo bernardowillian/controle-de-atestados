@@ -92,5 +92,5 @@ def test_legacy_v3_backup(sample,tmp_path):
     initialize(path)
     restore_backup(path,dest)
     with connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0]==13
+        assert db.execute("PRAGMA user_version").fetchone()[0]==14
         assert db.execute("SELECT count(*) FROM atestados").fetchone()[0]==2

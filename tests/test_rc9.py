@@ -57,7 +57,7 @@ def test_catalog_and_doctor_deletion_preserves_links(sample,tmp_path):
         save_doctor(p,"Outra",doctor_id=doctor)
     dest=tmp_path/"copia.sstbackup"
     create_backup(p,dest)
-    assert verify_backup(p,dest)["version"]==13
+    assert verify_backup(p,dest)["version"]==14
     restore_backup(p,dest)
     assert list_doctors(p)[0]["excluido"]==1
 

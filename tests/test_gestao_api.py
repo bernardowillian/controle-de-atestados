@@ -8,6 +8,7 @@ from datetime import date, datetime
 import pytest
 from openpyxl import load_workbook
 
+from app.backend.routes import catalogs as catalog_routes
 from app.database.connection import connect
 from app.services import gestao
 from catalog_support import open_api
@@ -22,6 +23,8 @@ PERIOD = {"inicio": "2026-12-01", "fim": "2026-12-31"}
 def api(tmp_path, monkeypatch):
     gc.collect()
     monkeypatch.setattr(gestao, "today_operational", lambda: TODAY)
+    # A rota de revisão importa a função por nome: o relógio precisa ser fixado ali também.
+    monkeypatch.setattr(catalog_routes, "today_operational", lambda: TODAY)
     yield from open_api(tmp_path)
 
 

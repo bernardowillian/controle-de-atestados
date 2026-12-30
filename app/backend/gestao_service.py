@@ -16,6 +16,7 @@ from app.backend.errors import ApiError
 from app.database.connection import connect
 from app.services import exportacao, gestao
 from app.services.errors import ConflictError
+from app.services import operational_time
 
 # A montagem de arquivos é a parte pesada: limitada para não sufocar os salvamentos.
 _EXPORTS = threading.BoundedSemaphore(2)
@@ -80,7 +81,7 @@ def report(config, session, data: dict) -> dict:
 
 
 def _now_text() -> str:
-    return datetime.now().strftime("%d/%m/%Y %H:%M")
+    return operational_time.now().strftime("%d/%m/%Y %H:%M")
 
 
 def export(config, session, data: dict) -> tuple[bytes, str]:

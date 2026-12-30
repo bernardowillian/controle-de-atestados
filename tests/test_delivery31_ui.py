@@ -450,6 +450,7 @@ def _settings(window):
     window.request_navigation("Configurações")
     view = window.catalog_views["Configurações"]
     assert isinstance(view, SettingsView)
+    view.show("Catálogo CID-10")  # Entrega 5: o catálogo é uma aba
     section = view.cid
     _pump(window, lambda: section.status_data is not None and view.revision is not None,
           description="situação do CID")

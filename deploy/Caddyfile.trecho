@@ -1,0 +1,19 @@
+# Bloco a ACRESCENTAR no Caddy do servidor numa implantação futura. Não altera
+# opções globais nem os sites existentes.
+# SST_REDE_INTERNA deve trazer a(s) faixa(s) CIDR reais, confirmadas na
+# implantação. Sem ela, o Caddy carrega, mas recusa (403) todas as origens.
+https://10.1.10.6:8445 {
+	bind 10.1.10.6
+	tls internal
+
+	@fora_da_rede not remote_ip {$SST_REDE_INTERNA}
+	respond @fora_da_rede 403
+
+	# Anexos têm até 10 MiB. Downloads de backup são transmitidos sem limite de tempo.
+	request_body {
+		max_size 11MB
+	}
+
+	# O Caddy descarta X-Forwarded-For enviado pelo cliente e grava o endereço real.
+	reverse_proxy 127.0.0.1:8002
+}

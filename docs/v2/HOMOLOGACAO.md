@@ -115,3 +115,13 @@ Homologação **funcional** manual realizada pelo responsável em Linux, com dad
 ## Entrega 4.1
 
 **Homologação visual aprovada pelo responsável em 29/12/2026** (Linux, dados fictícios; [registro](ENTREGA4_1.md#14-encerramento-e-aprovação)). Windows continua sem homologação. Preparação e roteiro dos 29 requisitos em [ENTREGA4_1.md §12 e §13](ENTREGA4_1.md#12-preparar-a-homologação).
+
+## Entrega 5
+
+Roteiro em [ENTREGA5.md](ENTREGA5.md), em Linux e com dados fictícios. O item "cópia externa"
+acima é atendido pelo backup manual em pendrive. Windows, escalas de 125% e 150%, instalador e
+servidor real continuam pendentes.
+
+**Aprovada pelo responsável em 30/12/2026** (47/47 nos cinco checklists, mais as avaliações do
+Backup, visuais e da auditoria; [registro](ENTREGA5.md#registro-da-homologação-manual)). Não é
+homologação definitiva de produção.

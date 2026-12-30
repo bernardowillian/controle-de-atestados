@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request
 
-from app.backend import auth_service
+from app.backend import auth_service, preference_service
 from app.backend.auth_service import Authenticated
 from app.backend.config import Settings
 from app.backend.dependencies import authenticated, get_origin, get_settings
@@ -33,15 +33,18 @@ def login(
         "trocar_pin": result.user["trocar_pin"],
         "expira_em": _iso(result.expira_absoluta_em),
         "expira_inatividade_em": _iso(result.expira_inatividade_em),
+        "preferencias": preference_service.for_login(settings, result.user["id"]),
     }
 
 
 @router.post("/logout")
 def logout(
+    request: Request,
     settings: Settings = Depends(get_settings),
     session: Authenticated = Depends(authenticated),
 ) -> dict:
     auth_service.logout(settings, session)
+    request.app.state.backups.cancel_for_session(session)
     return {"status": "ok"}
 
 

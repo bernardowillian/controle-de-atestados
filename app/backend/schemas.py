@@ -239,3 +239,14 @@ class ExportRequest(ReportRequest):
     colunas: list[Annotated[str, Field(max_length=40)]] | None = Field(default=None, max_length=30)
     incluir_cpf: StrictBool = False
     assinatura: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+# -- backup e preferências ----------------------------------------------------
+class BackupConfirmRequest(_StrictModel):
+    sha256: str = Field(pattern="^[0-9a-fA-F]{64}$")
+    tamanho: int = Field(strict=True, ge=1)
+
+
+class PreferencesRequest(_StrictModel):
+    menu_recolhido: StrictBool
+    tela_inicial: str = Field(min_length=1, max_length=30)

@@ -6,6 +6,7 @@ from datetime import date, datetime
 from app.services.dates import count_days, end_date, expected_return
 from app.services.errors import RuleError
 from app.services.rules import format_cpf
+from app.services import operational_time
 
 TIPOS = {
     "medico": "Atestado médico", "odontologico": "Atestado odontológico",
@@ -87,7 +88,7 @@ def period(start, value, mode, absence=True):
 def status(row, today=None):
     if not row["afastamento"]:
         return "Sem afastamento"
-    today = today or date.today()
+    today = today or operational_time.today()
     if today < date.fromisoformat(row["inicio"]):
         return "Programado"
     if today <= date.fromisoformat(row["termino"]):

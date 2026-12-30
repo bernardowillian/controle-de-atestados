@@ -5,6 +5,7 @@ from app.services.text_rules import normalize_text
 from app.services.afastamento import (MOTIVOS, STATUS_CAT, TIPOS_CAT, cat_record_label,  # noqa: F401
                                       format_date, matching_cat_records)
 from app.services.errors import ConflictError, NotFoundError, RuleError, check_version
+from app.services import operational_time
 
 MOTIVOS_CAT = {"acidente_tipico", "acidente_trajeto", "doenca_ocupacional"}
 
@@ -37,7 +38,7 @@ def save_cat_in(db, atestado_id, kind, status, number="", issued=None, cat_id=No
     if status == "emitida":
         if not number or type(issued) is not date:
             raise RuleError("Informe o número e a data de emissão.")
-        if issued > date.today():
+        if issued > operational_time.today():
             raise RuleError("A data de emissão não pode ser futura.")
     elif number or issued is not None:
         raise RuleError("Uma CAT pendente não deve ter número ou data de emissão.")

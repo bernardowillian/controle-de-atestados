@@ -116,8 +116,18 @@ def run_full_restore(root, password):
     assert delete_catalog(source, "unidades", unit) == "retained"
     assert delete_catalog(source, "cargos", role) == "retained"
     assert delete_doctor(source, doctor) == "retained"
+    with connect(source) as db:
+        db.execute(
+            "INSERT INTO preferencias(usuario_id,menu_recolhido,tela_inicial) "
+            "SELECT min(id),1,'backup' FROM usuarios")
+        db.execute(
+            "INSERT INTO backups(operacao,usuario_id,usuario_nome,intencao,estado,criado_em,"
+            "atualizado_em,nome_arquivo) SELECT ?,min(id),'Ficticio',?,'cancelado',0,0,"
+            "'ficticio.sstbackup' FROM usuarios", ("0" * 32, "0" * 64))
     expected = rows(source)
     assert set(expected) == {
+        "backups",
+        "preferencias",
         "unidades",
         "cargos",
         "funcionarios",

@@ -27,6 +27,7 @@ from app.services.errors import NotFoundError, RuleError
 from app.services.relatorio_modelos import (NOT_INFORMED, REPORTS, UNIDENTIFIED, columns,
                                             format_date)
 from app.services.text_rules import search_key
+from app.services import operational_time
 
 ONE_DAY = timedelta(days=1)
 RETURN_DAYS = 7
@@ -44,7 +45,7 @@ GROUP_NOTE = ("Os grupos não são aditivos: um funcionário com documentos sobr
 
 def today_operational() -> date:
     """Data operacional: a do servidor."""
-    return date.today()
+    return operational_time.today()
 
 
 @dataclass(frozen=True)

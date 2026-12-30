@@ -20,25 +20,25 @@ def private_directory(path):
         os.close(fd)
 
 def private_file(path,create=False):
-    """Create database files with private mode, or restrict existing owned files."""
+    """Create database files with private mode, or restrict existing owned files.
+
+    Nunca abre um arquivo que já existe: no Linux, qualquer close() num descritor do
+    banco descarta todos os bloqueios POSIX que o processo tem sobre ele, inclusive os
+    do SQLite em outra thread, e um segundo processo poderia apagar o WAL em uso.
+    """
     path = Path(path)
     if os.name != "posix":
         return
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     if create:
         try:
-            fd = os.open(path,os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,0o600)
+            os.mknod(path,stat.S_IFREG | 0o600)  # cria sem abrir
         except FileExistsError:
-            fd = os.open(path,flags)
-    else:
-        fd = os.open(path,flags)
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
-            raise PermissionError("Arquivo interno não é um arquivo regular exclusivo do usuário.")
-        os.fchmod(fd,0o600)
-    finally:
-        os.close(fd)
+            pass
+    info = os.lstat(path)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
+        raise PermissionError("Arquivo interno não é um arquivo regular exclusivo do usuário.")
+    if stat.S_IMODE(info.st_mode) != 0o600:
+        os.chmod(path,0o600)
 
 def prepare_storage(path):
     path = Path(path)

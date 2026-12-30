@@ -562,6 +562,79 @@ class ApiClient:
         return self._request("POST", "/api/v1/relatorios/exportar", json=filters, binary=True,
                              timeout=self._long_timeout())
 
+    # -- backup, preferências e sistema --------------------------------------------
+    def system_info(self) -> dict:
+        return self._request("GET", "/api/v1/sistema")
+
+    def preferences(self) -> dict:
+        return self._request("GET", "/api/v1/preferencias")
+
+    def save_preferences(self, data: dict) -> dict:
+        return self._request("PUT", "/api/v1/preferencias", json=data)
+
+    def backup_history(self, page: int = 1, *, automatic: bool = False) -> dict:
+        return self._request("GET", "/api/v1/backups", params={"pagina": int(page)},
+                             extra_headers={"X-Consulta-Automatica": "1"} if automatic else None)
+
+    def request_backup(self, *, idempotency_key: str) -> dict:
+        return self._request("POST", "/api/v1/backups", idempotency_key=idempotency_key)
+
+    def backup_status(self, operation: str) -> dict:
+        return self._request("GET", f"/api/v1/backups/{operation}")
+
+    def cancel_backup(self, operation: str) -> dict:
+        return self._request("POST", f"/api/v1/backups/{operation}/cancelar")
+
+    def confirm_backup(self, operation: str, sha256: str, size: int) -> dict:
+        return self._request("POST", f"/api/v1/backups/{operation}/confirmar",
+                             json={"sha256": sha256, "tamanho": size})
+
+    def download_backup(self, operation: str, write, *, cancel=None) -> None:
+        """Entrega o arquivo em blocos a `write`, sem acumulá-lo na memória."""
+        with self._lock:
+            if self._closed:
+                raise ClientClosedError("Cliente encerrado.")
+            if not self._token:
+                raise SessionExpiredError("Sessão expirada. Entre novamente.")
+            generation = self._session_generation
+            if self._scheduled_generation.get() not in (None, generation):
+                raise SessionExpiredError("Sessão substituída.")
+            headers = self._headers()
+            self._inflight += 1
+        try:
+            timeout = httpx.Timeout(connect=self.config.connect_timeout,
+                                    read=max(60.0, self.config.read_timeout),
+                                    write=self.config.write_timeout,
+                                    pool=self.config.pool_timeout)
+            with self._client.stream("GET", f"/api/v1/backups/{operation}/conteudo",
+                                     headers=headers, timeout=timeout) as response:
+                if response.status_code == 401:
+                    self.clear_session(generation)
+                    raise SessionExpiredError("Sessão expirada. Entre novamente.")
+                if response.status_code != 200:
+                    response.read()
+                    code, message, _ = self._error_payload(
+                        response, "Não foi possível transferir o backup.")
+                    raise ApiError(response.status_code, code, message)
+                for chunk in response.iter_bytes(256 * 1024):
+                    if cancel is not None and cancel.is_set():
+                        raise TransferCancelled("Backup cancelado.")
+                    if self.session_generation != generation:
+                        raise SessionExpiredError("Sessão substituída.")
+                    write(chunk)
+        except httpx.TimeoutException as exc:
+            raise ServerTimeoutError("A transferência excedeu o tempo limite.") from exc
+        except httpx.HTTPError as exc:
+            if _is_tls_error(exc):
+                raise TlsError("Certificado TLS do servidor não confiável.") from exc
+            raise ServerUnavailableError("A conexão caiu durante a transferência.") from exc
+        finally:
+            with self._lock:
+                self._inflight -= 1
+                close_transport = self._closed and not self._inflight
+            if close_transport:
+                self._client.close()
+
     def _long_timeout(self):
         return httpx.Timeout(connect=self.config.connect_timeout,
                              read=max(90.0, self.config.read_timeout),

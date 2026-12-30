@@ -146,3 +146,7 @@ Os 23 requisitos (VG-01 a VG-11 e REL-01 a REL-12) foram aprovados pelo respons�
 ## Entrega 4.1
 
 Após a homologação **funcional** da Entrega 4, o responsável não aprovou o visual da Visão geral e dos Relatórios. Os 29 requisitos UX4-01 a UX4-29 foram aprovados integralmente em 29/12/2026; a matriz está em [ENTREGA4_1.md](ENTREGA4_1.md#8-requisitos). Não mudam regras de negócio, contratos de API, exportações nem schema. Implementados, testados e **homologados** em 29/12/2026.
+
+## Entrega 5
+
+Os 90 requisitos (INF, BKP, CFG, SEG, MON, REC, INT e VAL) e sua situação estão na matriz de [ENTREGA5.md](ENTREGA5.md#matriz-de-rastreabilidade-90-requisitos). Implementada em 29 e 30/12/2026; homologação manual em Linux aprovada em 30/12/2026, com situação individual por requisito (nem todos homologados). SEG-01 a SEG-04 valem na redação definitiva: armazenamento convencional, com permissões do Linux, sem criptografia do banco, do disco ou de volume; criptografia obrigatória nos arquivos de backup e HTTPS. Ficam superadas as propostas anteriores de backup automático, criptografia de HD, volume criptografado, alteração de partições e nuvem.

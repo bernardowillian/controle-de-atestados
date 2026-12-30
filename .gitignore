@@ -40,7 +40,7 @@ dist/
 
 # Certificados e chaves de desenvolvimento (nunca versionar)
 certificados/
-certificados-dev/
+certificados-dev*/
 *.key
 *.pem
 *.crt

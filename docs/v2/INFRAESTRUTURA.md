@@ -1,5 +1,12 @@
 # Infraestrutura — Controle de Atestados 2.0
 
+> **Revisão da Entrega 5 (29–30/12/2026).** A organização definitiva está em
+> [IMPLANTACAO_SERVIDOR.md](IMPLANTACAO_SERVIDOR.md). Substituem o texto abaixo: armazenamento
+> convencional (o estudo de **volume criptografado**, partições e criptografia de disco foi
+> **descartado**); pastas `dados/` e `chaves/` no HD (não há `backups/`, `logs/` nem `tmp/`
+> próprios: o backup vai para o pendrive, os logs são do Docker/journal e o temporário fica em
+> `dados/tmp-backup`); backup **manual**, sem automação nem nuvem. Nada foi implantado.
+
 ## Servidor existente da empresa
 
 | Item | Especificação |

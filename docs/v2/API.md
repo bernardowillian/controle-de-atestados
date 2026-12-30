@@ -229,3 +229,28 @@ Onde este inventário preliminar divergir, valem [ENTREGA3.md](ENTREGA3.md#4-con
 - `GET /api/v1/gestao/opcoes`; `POST /api/v1/visao-geral`, `/visao-geral/calendario`, `/visao-geral/detalhes`, `/relatorios`, `/relatorios/exportar`.
 - `GET /api/v1/revisao` passou a devolver também `hoje`.
 - Contratos, erros e limites em [ENTREGA4.md §4](ENTREGA4.md#4-endpoints). Substituem o inventário preliminar de Visão Geral e relatórios acima.
+
+## Entrega 5 (implementado)
+
+Todas exigem sessão, salvo a saúde. Substituem o inventário preliminar de backup acima;
+**não há rota de restauração.**
+
+| Método | Endpoint | Finalidade |
+|---|---|---|
+| GET | `/api/v1/health` | Processo e API |
+| GET | `/api/v1/health/ready` | Banco, marcador e espaço; 200 ou 503, sem detalhes; não grava |
+| GET | `/api/v1/sistema` | Versão, versão da API, ambiente e fuso |
+| GET, PUT | `/api/v1/preferencias` | `{menu_recolhido, tela_inicial}` do próprio usuário |
+| GET | `/api/v1/backups?pagina=` | Histórico (20 por página), último concluído e situação; sem renovar sessão |
+| POST | `/api/v1/backups` | Solicita (202); exige `Idempotency-Key` |
+| GET | `/api/v1/backups/{operacao}` | Estado e progresso (só o dono) |
+| GET | `/api/v1/backups/{operacao}/conteudo` | Arquivo cifrado, com `Content-Length` e `X-Arquivo-SHA256` |
+| POST | `/api/v1/backups/{operacao}/cancelar` | Cancela e apaga temporários |
+| POST | `/api/v1/backups/{operacao}/confirmar` | `{sha256, tamanho}`; idempotente |
+
+Estados: `solicitado`, `preparando`, `gerado`, `transferindo`, `concluido`, `falhou`,
+`cancelado`, `expirado`. Erros: 404 `backup_nao_encontrado`; 409 `backup_em_andamento`,
+`backup_indisponivel`, `backup_concluido`, `confirmacao_recusada`; 503
+`chave_backup_indisponivel`; 507 `espaco_insuficiente`. A importação do CID continua recusada
+(403 `importacao_desabilitada`) sem `SST_CID_IMPORT_ENABLED=1`. O login passa a devolver
+`preferencias`.

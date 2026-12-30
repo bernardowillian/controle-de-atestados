@@ -1,6 +1,7 @@
-"""Configurações. Nesta etapa há somente a seção do dicionário CID-10.
+"""Configurações: Geral, Preferências, Catálogo CID-10 e Sobre o sistema.
 
-Novas seções entram em `SECTIONS`; o módulo não está migrado por completo.
+Só preferências individuais e o catálogo são alteráveis; o restante é consulta.
+Nada de caminhos, segredos, chaves ou configuração de infraestrutura.
 """
 from __future__ import annotations
 
@@ -9,14 +10,18 @@ from pathlib import Path
 from tkinter import filedialog
 
 from app.client.errors import PinChangeRequiredError, SessionExpiredError
+from app import __version__
 from app.client.intents import unknown_outcome
-from app.theme import COLORS as C, FONTS
+from app.services import preference_rules
+from app.theme import APP_NAME, COLORS as C, FONTS
 from app.views import dialogs
 from app.views.account_v2 import friendly_error
 from app.views.cid_preview import CidPreview, prepare
-from app.views.form_fields import field_label
+from app.views.form_fields import FullClickComboBox, field_label
 from app.views.native_widgets import Frame, Label
+from app.views.page import ScrollPage, Section, roomy, wrap
 from app.views.ui import ActionButton, entry
+from app.services import operational_time
 
 # Abaixo do limite de 2 MiB do corpo, já contado o base64.
 MAX_UPLOAD = 1_400_000
@@ -26,7 +31,7 @@ def local_time(value):
     """O servidor grava em UTC."""
     from datetime import datetime, timezone
     parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    return parsed.astimezone().strftime("%d/%m/%Y %H:%M")
+    return parsed.astimezone(operational_time.ZONE).strftime("%d/%m/%Y %H:%M")
 
 
 class CidSection(Frame):
@@ -68,6 +73,8 @@ class CidSection(Frame):
         self.refresh_button = ActionButton(bar, "Atualizar", self.refresh, kind="aux",
                                            icon="refresh")
         self.refresh_button.pack(side="right")
+        self.permission = Label(bar, text="", text_color=C["muted"])
+        self.permission.pack(side="left", padx=(12, 0))
 
         source = Frame(self, fg_color=C["surface"], border_width=1, border_color=C["border"])
         source.grid(row=1, column=0, sticky="ew", pady=(0, 8))
@@ -133,6 +140,9 @@ class CidSection(Frame):
             }
             for key, value in texts.items():
                 self.values[key].configure(text=str(value))
+            self.permission.configure(
+                text="Importação pela tela: " +
+                     ("habilitada" if data["importacao_habilitada"] else "desabilitada"))
             if not data["importacao_habilitada"]:
                 self.say("A importação está desativada neste servidor. A administração técnica "
                          "pode habilitá-la (SST_CID_IMPORT_ENABLED=1) ou carregar o arquivo pela "
@@ -298,51 +308,308 @@ class CidSection(Frame):
         self.say(text, danger=True)
 
 
-SECTIONS = (("Dicionário CID-10", CidSection),)
+def _rows(section, items):
+    """Pares rótulo/valor somente para consulta. Devolve os rótulos de valor."""
+    body = section.body
+    body.grid_columnconfigure(0, weight=0)
+    body.grid_columnconfigure(1, weight=1)
+    values = {}
+    for row, (key, title, value) in enumerate(items):
+        Label(body, text=title, text_color=C["muted"]).grid(
+            row=row, column=0, sticky="nw", padx=(0, 24), pady=5)
+        values[key] = wrap(Label(body, text=value, font=FONTS["body_bold"], anchor="w",
+                                 justify="left"))
+        values[key].grid(row=row, column=1, sticky="ew", pady=5)
+    return values
+
+
+class _Page(Frame):
+    """Aba de rolagem única, usada pelas abas que não têm tabela própria."""
+
+    def __init__(self, master, view):
+        super().__init__(master, fg_color=C["background"])
+        self.view = view
+        self.api, self.runner = view.api, view.runner
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+        self.scroller = ScrollPage(self)
+        self.scroller.grid(row=0, column=0, sticky="nsew")
+        self.body = self.scroller.body
+
+    def failed(self, exc):
+        if isinstance(exc, (SessionExpiredError, PinChangeRequiredError)):
+            if self.view.on_auth_error:
+                self.view.on_auth_error(exc)
+            return None
+        return friendly_error(exc)
+
+    def has_unsaved(self):
+        return False
+
+    def refresh(self):
+        pass
+
+
+class GeneralSection(_Page):
+    def __init__(self, master, view):
+        super().__init__(master, view)
+        section = Section(self.body, "Informações gerais")
+        section.grid(row=0, column=0, sticky="ew")
+        self.values = _rows(section, (
+            ("empresa", "Empresa", "Gaúcha Alimentação Coletiva"),
+            ("departamento", "Departamento", "Segurança do Trabalho"),
+            ("fuso", "Fuso horário operacional", "Horário de Brasília"),
+            ("conexao", "Situação da conexão", "Verificando..."),
+            ("https", "Segurança HTTPS", "Não confirmada"),
+            ("ambiente", "Ambiente de execução", "Consultando...")))
+        self._tick = None
+        self.follow()
+        self.refresh()
+
+    def follow(self):
+        """Acompanha o indicador da janela; só afirma o que foi confirmado."""
+        window = self.view.window
+        state, text = getattr(window, "_connection_state", ("checking", "Verificando..."))
+        connected = state == "connected"
+        self.values["conexao"].configure(
+            text=("● " if connected else "▲ ") + text,
+            text_color=C["primary"] if connected else C["danger"])
+        secure = self.api.config.server_url.startswith("https://")
+        if not secure:
+            https = "▲ Sem HTTPS (somente testes locais)"
+        elif connected:
+            https = "● HTTPS com certificado validado"
+        elif state == "tls":
+            https = "▲ Certificado não confiável"
+        else:
+            https = "Não confirmada"
+        self.values["https"].configure(text=https)
+        self._tick = self.after(1000, self.follow)
+
+    def refresh(self):
+        def success(data):
+            self.values["ambiente"].configure(text=ENVIRONMENTS.get(data["ambiente"], "—"))
+
+        def failure(exc):
+            if self.failed(exc):
+                self.values["ambiente"].configure(text="Não disponível")
+
+        self.runner.submit(lambda api=self.api: api.system_info(), success, failure, owner=self)
+
+    def destroy(self):
+        if self._tick is not None:
+            self.after_cancel(self._tick)
+            self._tick = None
+        super().destroy()
+
+
+class PreferencesSection(_Page):
+    MENU = {"Expandido": False, "Recolhido": True}
+
+    def __init__(self, master, view):
+        super().__init__(master, view)
+        section = Section(self.body, "Preferências desta conta",
+                          subtitle="Valem a partir do próximo acesso, para o seu usuário.")
+        section.grid(row=0, column=0, sticky="ew")
+        body = section.body
+        body.grid_columnconfigure(0, weight=0)
+        body.grid_columnconfigure(1, weight=1)
+        field_label(body, "Menu lateral ao iniciar").grid(row=0, column=0, sticky="w",
+                                                          padx=(0, 16), pady=7)
+        self.menu = FullClickComboBox(body, values=list(self.MENU), state="readonly", width=260,
+                                      command=lambda _: self.sync())
+        self.menu.grid(row=0, column=1, sticky="w", pady=7)
+        field_label(body, "Tela inicial após entrar").grid(row=1, column=0, sticky="w",
+                                                           padx=(0, 16), pady=7)
+        self.screen = FullClickComboBox(body, values=list(preference_rules.SCREENS.values()),
+                                        state="readonly", width=260,
+                                        command=lambda _: self.sync())
+        self.screen.grid(row=1, column=1, sticky="w", pady=7)
+        bar = Frame(body)
+        bar.grid(row=2, column=0, columnspan=2, sticky="w", pady=(14, 0))
+        self.save_button = ActionButton(bar, "Salvar preferências", self.save, icon="save")
+        self.save_button.pack(side="left", padx=(0, 10))
+        self.default_button = ActionButton(bar, "Restaurar padrões", self.restore, kind="aux",
+                                           icon="refresh")
+        self.default_button.pack(side="left")
+        roomy(self.save_button, self.default_button)
+        self.message = wrap(Label(body, text="", anchor="w", justify="left"))
+        self.message.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.saved = None
+        self.busy = False
+        self.fill(getattr(view.window, "preferences", preference_rules.DEFAULTS))
+        self.saved = None
+        self.sync()
+        self.refresh()
+
+    def chosen(self) -> dict:
+        by_title = {title: key for key, title in preference_rules.SCREENS.items()}
+        return {"menu_recolhido": self.MENU[self.menu.get()],
+                "tela_inicial": by_title[self.screen.get()]}
+
+    def fill(self, data):
+        data = preference_rules.normalize(data)
+        self.menu.set("Recolhido" if data["menu_recolhido"] else "Expandido")
+        self.screen.set(preference_rules.SCREENS[data["tela_inicial"]])
+
+    def has_unsaved(self):
+        return self.busy or (self.saved is not None and self.chosen() != self.saved)
+
+    def sync(self):
+        ready = not self.busy and self.saved is not None
+        self.save_button.configure(
+            state="normal" if ready and self.chosen() != self.saved else "disabled")
+        self.default_button.configure(state="normal" if ready else "disabled")
+
+    def say(self, text, danger=False):
+        self.message.configure(text=text, text_color=C["danger"] if danger else C["primary"])
+
+    def refresh(self):
+        if self.busy or (self.saved is not None and self.chosen() != self.saved):
+            return  # não apaga uma escolha ainda não salva
+
+        def success(data):
+            self.fill(data)
+            self.saved = self.chosen()
+            self.sync()
+
+        def failure(exc):
+            text = self.failed(exc)
+            if text:
+                self.say(f"Não foi possível carregar as preferências. {text}", True)
+
+        self.runner.submit(lambda api=self.api: api.preferences(), success, failure, owner=self)
+
+    def save(self, data=None, done="Preferências salvas."):
+        if self.busy or self.saved is None:
+            return
+        data = data or self.chosen()
+        self.busy = True
+        self.sync()
+
+        def success(result):
+            self.busy = False
+            self.fill(result)
+            self.saved = self.chosen()
+            if self.view.window is not None:
+                self.view.window.preferences = preference_rules.normalize(result)
+            self.say(done)
+            self.sync()
+
+        def failure(exc):
+            self.busy = False
+            self.sync()
+            text = self.failed(exc)
+            if text:
+                self.say(f"Não foi possível salvar. {text}", True)
+
+        self.runner.submit(lambda api=self.api: api.save_preferences(data), success, failure,
+                           owner=self)
+
+    def restore(self):
+        self.save(dict(preference_rules.DEFAULTS), "Padrões restaurados.")
+
+
+class AboutSection(_Page):
+    def __init__(self, master, view):
+        super().__init__(master, view)
+        section = Section(self.body, "Sobre o sistema")
+        section.grid(row=0, column=0, sticky="ew")
+        self.values = _rows(section, (
+            ("nome", "Aplicativo", APP_NAME),
+            ("instituicao", "Instituição", "Gaúcha Alimentação Coletiva • Segurança do Trabalho"),
+            ("cliente", "Versão deste aplicativo", __version__),
+            ("servidor", "Versão do servidor", "Consultando..."),
+            ("ambiente", "Ambiente", "Consultando..."),
+            ("compatibilidade", "Compatibilidade", "Consultando..."),
+            ("desenvolvimento", "Desenvolvimento", "Bernardo Willian"),
+            ("distribuicao", "Distribuição", "Uso interno")))
+        self.refresh()
+
+    def refresh(self):
+        def success(data):
+            version = data["versao"]
+            compatible = version.split(".")[:2] == __version__.split(".")[:2]
+            self.values["servidor"].configure(text=version)
+            self.values["ambiente"].configure(text=ENVIRONMENTS.get(data["ambiente"], "—"))
+            self.values["compatibilidade"].configure(
+                text="● Compatível com o servidor" if compatible
+                else "▲ Versões diferentes: avise a administração técnica",
+                text_color=C["primary"] if compatible else C["danger"])
+
+        def failure(exc):
+            if self.failed(exc):
+                for key in ("servidor", "ambiente", "compatibilidade"):
+                    self.values[key].configure(text="Não disponível")
+
+        self.runner.submit(lambda api=self.api: api.system_info(), success, failure, owner=self)
+
+
+ENVIRONMENTS = {"desenvolvimento": "Desenvolvimento", "homologacao": "Homologação",
+                "producao": "Produção"}
+CID_TAB = "Catálogo CID-10"
+SECTIONS = (("Geral", GeneralSection, "settings"), ("Preferências", PreferencesSection, "users"),
+            (CID_TAB, CidSection, "book"), ("Sobre o sistema", AboutSection, "overview"))
 
 
 class SettingsView(Frame):
-    def __init__(self, master, api, runner, intents, *, on_auth_error=None):
+    def __init__(self, master, api, runner, intents, *, on_auth_error=None, window=None):
         super().__init__(master, fg_color=C["background"])
         self.api, self.runner, self.intents = api, runner, intents
         self.on_auth_error = on_auth_error
+        self.window = window
         self.revision = None
+        self.active = None
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1)
-        Label(self, text="Ativação parcial: somente o dicionário CID-10. As demais configurações "
-                         "serão migradas em entregas futuras.", text_color=C["muted"]).grid(
-            row=0, column=0, sticky="w", pady=(0, 6))
+        self.grid_rowconfigure(1, weight=1)
         tabs = Frame(self)
-        tabs.grid(row=1, column=0, sticky="w", pady=(0, 6))
+        tabs.grid(row=0, column=0, sticky="w", pady=(0, 14))
         self.section_buttons, self.sections = {}, {}
-        for name, factory in SECTIONS:
-            button = ActionButton(tabs, name, lambda n=name: self.show(n), kind="edit",
-                                  icon="book")
-            button.pack(side="left", padx=(0, 6))
+        for name, _factory, icon_name in SECTIONS:
+            button = ActionButton(tabs, name, lambda n=name: self.show(n), kind="neutral",
+                                  icon=icon_name)
+            button.pack(side="left", padx=(0, 8))
             self.section_buttons[name] = button
         self.show(SECTIONS[0][0])
+
+    def _section(self, name):
+        if name not in self.sections:
+            factory = {n: f for n, f, _ in SECTIONS}[name]
+            self.sections[name] = factory(self, self)
+        return self.sections[name]
 
     def show(self, name):
         for other in self.sections.values():
             other.grid_remove()
-        if name not in self.sections:
-            self.sections[name] = dict(SECTIONS)[name](self, self)
-        self.sections[name].grid(row=2, column=0, sticky="nsew")
+        self.active = name
+        for other, button in self.section_buttons.items():
+            button.set_style("edit" if other == name else "neutral")
+        self._section(name).grid(row=1, column=0, sticky="nsew")
 
     @property
     def cid(self):
-        return self.sections["Dicionário CID-10"]
+        section = self._section(CID_TAB)
+        if self.active != CID_TAB:
+            section.grid_remove()
+        return section
 
     # -- contrato comum dos módulos ------------------------------------------
     def refresh(self):
-        self.cid.refresh()
+        for section in self.sections.values():
+            section.refresh()
 
     def check_revision(self, value):
-        if self.revision is not None and value != self.revision and not self.cid.busy:
-            self.refresh()
+        section = self.sections.get(CID_TAB)
+        if section is None:
+            return
+        if self.revision is not None and value != self.revision and not section.busy:
+            section.refresh()
 
     def has_unsaved(self):
-        return self.cid.has_unsaved()
+        preferences = self.sections.get("Preferências")
+        section = self.sections.get(CID_TAB)
+        return bool((preferences and preferences.has_unsaved())
+                    or (section and section.has_unsaved()))
 
     def export_drafts(self):
         return {}

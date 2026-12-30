@@ -6,6 +6,7 @@ from app.database.connection import connect
 from app.services.atestados import AFASTAMENTO_SQL, monthly_days
 from app.services.calendario import calendar_weeks  # noqa: F401  (usado pela tela local)
 from app.services.dashboard import summary
+from app.services import operational_time
 
 def month_bounds(year, month):
     return date(year,month,1),date(year,month,monthrange(year,month)[1])
@@ -26,7 +27,7 @@ def upcoming_returns(path,today=None):
     """Expected returns after the union of continuous recorded leave periods.
     Overlapping and adjacent certificates do not create a premature return.
     """
-    today=today or date.today()
+    today=today or operational_time.today()
     horizon=today+timedelta(days=7)
     minimum=(today-timedelta(days=1)).isoformat()
     grouped=defaultdict(list)
@@ -60,7 +61,7 @@ def upcoming_returns(path,today=None):
     return sorted(results,key=lambda r:(r["retorno"],r["nome"],r["funcionario_id"]))
 
 def overview(path,today=None):
-    today=today or date.today()
+    today=today or operational_time.today()
     result=summary(path,today)
     result["dias_mes"]=monthly_days(path,today)
     result["retornos"]=upcoming_returns(path,today)

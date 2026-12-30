@@ -21,11 +21,13 @@ from app.client.http import ApiClient
 from app.client.intents import Intents
 from app.client.worker import BackgroundRunner
 from app.paths import is_production
+from app.services import preference_rules
 from app.services.startup_log import log_event
 from app.theme import APP_NAME, COLORS as C, FONT, FONTS, SIZES
 from app.views import dialogs
 from app.views.account_v2 import AccountView, friendly_error
 from app.views.atestados_v2 import AtestadosView
+from app.views.backup_v2 import BackupView
 from app.views.catalogs_v2 import CatalogView
 from app.views.cats_v2 import CatsView
 from app.views.login_v2 import LoginView
@@ -54,7 +56,7 @@ NAV = (
     "Configurações",
     "Usuários",
 )
-DEFAULT_MODULE = "Usuários"
+DEFAULT_MODULE = "Visão geral"
 NAV_ICONS = {
     "Visão geral": "overview", "Funcionários": "employees", "Unidades": "units", "Cargos": "roles",
     "Médicos": "doctors", "Atestados": "certificates", "Controle de CAT": "cat",
@@ -69,6 +71,7 @@ CATALOG_MODULES = {
 }
 DOCUMENT_MODULES = {"Atestados": AtestadosView, "Controle de CAT": CatsView}
 MANAGEMENT_MODULES = {"Visão geral": OverviewView, "Relatórios": ReportsView}
+SYSTEM_MODULES = ("Backup", "Configurações")
 RECORD_MODULES = {"atestados": "Atestados", "cats": "Controle de CAT"}
 
 
@@ -96,7 +99,9 @@ class MainWindow(ctk.CTk):
         self._health_inflight = False
         self.catalog_views: dict = {}
         self._retained: dict | None = None  # rascunhos de uma sessão expirada
+        self._pending_backups: dict = {}  # cópias salvas sem registro, por conta
         self.table_prefs: dict = {}  # colunas das tabelas; somente memória, por sessão
+        self.preferences = preference_rules.normalize(None)
         self._revision_after_id = None
         self._revision_inflight = False
         self._logout_inflight = False
@@ -420,6 +425,8 @@ class MainWindow(ctk.CTk):
     def _on_login_success(self, data: dict) -> None:
         self._session_epoch += 1
         self.table_prefs = {}  # cada sessão começa no padrão
+        # Preferências são da conta: vêm do servidor a cada autenticação.
+        self.preferences = preference_rules.normalize(data.get("preferencias"))
         self.authenticated = True
         self.user = {
             "id_usuario": data.get("id_usuario"),
@@ -507,7 +514,10 @@ class MainWindow(ctk.CTk):
         if not is_production():
             self.header_notice.grid(row=0, column=1, sticky="e")
         self._render_connection_state()
-        self.navigate(DEFAULT_MODULE)
+        if self.preferences["menu_recolhido"]:
+            self.toggle_sidebar()
+        self.navigate(preference_rules.SCREENS.get(self.preferences["tela_inicial"],
+                                                   DEFAULT_MODULE))
         self._restore_drafts()
         self._schedule_revision()
 
@@ -608,7 +618,7 @@ class MainWindow(ctk.CTk):
             self.users_view = view
             view.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
         elif (name in CATALOG_MODULES or name in DOCUMENT_MODULES or name in MANAGEMENT_MODULES
-              or name == "Configurações"):
+              or name in SYSTEM_MODULES):
             view = self.catalog_views.get(name)
             if view is None:
                 view = self.catalog_views[name] = self._create_view(name)
@@ -636,7 +646,11 @@ class MainWindow(ctk.CTk):
         options = dict(on_auth_error=self._handle_auth_error_from_view)
         if name == "Configurações":
             return SettingsView(self.content, self.api, self.runner, Intents(*self._intents),
-                                **options)
+                                window=self, **options)
+        if name == "Backup":
+            return BackupView(self.content, self.api, self.runner, Intents(*self._intents),
+                              user_id=self.user["id_usuario"], pending=self._pending_backups,
+                              **options)
         if name in MANAGEMENT_MODULES:
             return MANAGEMENT_MODULES[name](
                 self.content, self.api, self.runner, on_open_record=self.open_record, **options)
@@ -780,10 +794,19 @@ class MainWindow(ctk.CTk):
     def _may_discard(self, leave: str) -> bool:
         if not (self.authenticated and self.has_unsaved()):
             return True
-        accepted = dialogs.discard(
-            self, "Há formulários com alterações não salvas ou envios sem resposta. "
-                  f"{leave} descarta o preenchimento; o que já foi enviado não é cancelado.",
-            yes=f"Descartar e {leave.lower()}", no="Voltar ao sistema")
+        title = "Alterações não salvas"
+        pending = [v for v in (*self.catalog_views.values(), self.users_view)
+                   if self._alive(v) and v.has_unsaved()]
+        if all(isinstance(v, BackupView) for v in pending):
+            # Aqui nada foi digitado, e sair interrompe de fato a cópia.
+            message = f"Há um backup em andamento. {leave} cancela a cópia: nenhum arquivo é salvo."
+            yes, title = f"Cancelar backup e {leave.lower()}", "Backup em andamento"
+        else:
+            message = ("Há formulários com alterações não salvas ou envios sem resposta. "
+                       f"{leave} descarta o preenchimento; o que já foi enviado não é cancelado.")
+            yes = f"Descartar e {leave.lower()}"
+        accepted = dialogs.discard(self, message, yes=yes, no="Voltar ao sistema",
+                                   title=title)
         return accepted and not self._closing
 
     def logout(self) -> None:
@@ -817,11 +840,13 @@ class MainWindow(ctk.CTk):
         self.api.clear_session()
         self._logout_inflight = False
         self._retained = None  # saída explícita: nada é guardado
+        leaving = (self.user or {}).get("id_usuario")
         if close_after or self._close_after_logout:
             self._finish_close()
             return
         log_event("logout_realizado")
         self._show_login("Sessão encerrada com segurança.")
+        self._pending_backups.pop(leaving, None)  # depois de as telas serem destruídas
         self._close_after_logout = False
         self._schedule_health(0)
 

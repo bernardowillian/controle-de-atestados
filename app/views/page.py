@@ -75,9 +75,29 @@ class ScrollPage(Frame):
                        "<KeyRelease-ISO_Left_Tab>": self._tabbed}.get(sequence, self._wheel)
             self._commands[sequence] = self.bind_class(self._tag, sequence, handler)
         self._tagged = None
+        self._remapping = None
+        self.bind("<Map>", self._shown, add="+")
+        # A própria página também pode não ser mapeada: o quadro que a contém avisa.
+        master.bind("<Configure>", self._shown, add="+")
         self.attach()
 
     # -- geometria ---------------------------------------------------------------
+    def _shown(self, _event=None):
+        if self._remapping is None and self.winfo_exists():
+            self._remapping = self.after_idle(self._ensure_viewport)
+
+    def _ensure_viewport(self):
+        """Página criada com a janela já aberta (abas das Configurações): o Tk pode exibir o
+        quadro sem calcular a área rolável, que ficaria com 1×1 e a página em branco."""
+        self._remapping = None
+        if not self.winfo_ismapped():
+            if self.winfo_manager() == "grid" and self.master.winfo_ismapped():
+                self.grid_remove()
+                self.grid()  # o <Map> resultante volta aqui para conferir a área rolável
+        elif not self.canvas.winfo_ismapped():
+            self.canvas.grid_remove()
+            self.canvas.grid()
+
     def _viewport(self, event):
         self.canvas.itemconfigure(self._window, width=event.width)
         self._content()
@@ -191,6 +211,9 @@ class ScrollPage(Frame):
             self.move_to(self.offset() + moved)
 
     def destroy(self):
+        if self._remapping is not None:
+            self.after_cancel(self._remapping)
+            self._remapping = None
         root = self._root()  # é na raiz que o tkinter registra vínculos de classe
         for sequence, command in self._commands.items():
             self.unbind_class(self._tag, sequence)

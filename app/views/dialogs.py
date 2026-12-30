@@ -155,8 +155,9 @@ def confirm(parent, title, message, *, yes="Confirmar", no="Cancelar", danger=Fa
         cancel=False))
 
 
-def discard(parent, message, *, yes="Descartar alterações", no="Continuar editando"):
-    return bool(show(parent, "warning", "Alterações não salvas", message,
+def discard(parent, message, *, yes="Descartar alterações", no="Continuar editando",
+            title="Alterações não salvas"):
+    return bool(show(parent, "warning", title, message,
                      [(no, False, "neutral"), (yes, True, "danger", "delete")], cancel=False))
 
 

@@ -1,0 +1,21 @@
+[Unit]
+Description=Controle de Atestados (backend)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/armazenamento2
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/controle-de-atestados/ambiente
+WorkingDirectory=/opt/controle-de-atestados
+ExecStart=/opt/controle-de-atestados/deploy/supervisor.sh
+Restart=always
+RestartSec=15
+TimeoutStopSec=60
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

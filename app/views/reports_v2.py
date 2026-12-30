@@ -30,6 +30,7 @@ from app.views.native_widgets import Frame, Label, font_spec, pixels
 from app.views.page import (FIELD_GAP, LABEL_GAP, SECTION_GAP, Flow, MetricGrid, ScrollPage,
                             Section, roomy, wrap)
 from app.views.ui import ActionButton, SmartTable
+from app.services import operational_time
 
 PAGE = 100
 EXTRA = (  # filtro, rótulo, {texto: valor}
@@ -609,7 +610,7 @@ class ExportDialog(ctk.CTkToplevel):
             if cancelled.is_set() or not saved:
                 return
             self._busy(False)
-            self._say(f"Arquivo salvo em {saved} às {datetime.now():%H:%M}.")
+            self._say(f"Arquivo salvo em {saved} às {operational_time.now():%H:%M}.")
             self.export_button.configure(text="Exportar outro arquivo")
             self.cancel_button.configure(text="Fechar")
 

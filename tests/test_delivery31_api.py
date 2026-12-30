@@ -350,7 +350,7 @@ def test_full_backup_restores_records_shared_documents_and_cid(api, archive, tmp
     backup = tmp_path / "completo.sstbackup"
     create_backup(api.settings.database_path, backup, PASSWORD)
     assert verify_backup(api.settings.database_path, backup, PASSWORD) == {
-        "version": 13, "attachments": 3}
+        "version": 14, "attachments": 3}
     with connect(api.settings.database_path) as db:
         db.execute("DELETE FROM cat_anexos")
         db.execute("DELETE FROM anexos")

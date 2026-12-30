@@ -1,0 +1,13 @@
+# Só o código do backend entra na imagem; dados, chaves e certificados nunca.
+**
+!app/**
+!deploy/requirements-server.txt
+**/__pycache__
+**/*.py[cod]
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.pem
+**/*.key
+**/*.secret
+**/*.sstbackup

@@ -96,6 +96,14 @@ class Settings:
     tls_certfile: Path | None = None
     tls_keyfile: Path | None = None
     log_level: str = "INFO"
+    environment: str = "desenvolvimento"
+    # Produção: o banco precisa existir (provisionamento é um comando à parte) e,
+    # quando informado, o marcador do disco precisa estar presente.
+    require_existing_database: bool = False
+    storage_marker: Path | None = None
+    backup_public_key: Path | None = None
+    backup_tmp_dir: Path | None = None
+    backup_ttl_seconds: int = 10 * 60
 
     def validated(self) -> "Settings":
         if self.session_absolute_seconds < 60:
@@ -144,6 +152,10 @@ class Settings:
             raise ValueError("Bloqueio máximo menor que o bloqueio base.")
         if (self.tls_certfile is None) != (self.tls_keyfile is None):
             raise ValueError("Informe certificado e chave TLS em conjunto.")
+        if self.environment not in ("desenvolvimento", "homologacao", "producao"):
+            raise ValueError("Ambiente inválido (desenvolvimento, homologacao ou producao).")
+        if self.backup_ttl_seconds < 1:
+            raise ValueError("Configuração inválida: backup_ttl_seconds.")
         if self.port < 1 or self.port > 65535:
             raise ValueError("Porta inválida.")
         return self
@@ -186,5 +198,11 @@ class Settings:
             tls_certfile=_env_path("SST_TLS_CERTFILE"),
             tls_keyfile=_env_path("SST_TLS_KEYFILE"),
             log_level=_env_text("SST_LOG_LEVEL", "INFO").upper(),
+            environment=_env_text("SST_ENVIRONMENT", "desenvolvimento").lower(),
+            require_existing_database=_env_bool("SST_REQUIRE_EXISTING_DATABASE", False),
+            storage_marker=_env_path("SST_STORAGE_MARKER"),
+            backup_public_key=_env_path("SST_BACKUP_PUBLIC_KEY"),
+            backup_tmp_dir=_env_path("SST_BACKUP_TMP_DIR"),
+            backup_ttl_seconds=_env_int("SST_BACKUP_TTL_SECONDS", 10 * 60),
         )
         return settings.validated()

@@ -116,3 +116,11 @@ Componentes: `ScrollPage` (uma única rolagem, sem vínculos globais), `Section`
 | Menu lateral | Comportamento existente preservado |
 
 **Diretriz permanente:** não usar compactação excessiva para tentar encaixar todas as informações na área visível do monitor. Preservar o conforto visual, a hierarquia das informações e a organização por seções.
+
+## Backup e Configurações (Entrega 5)
+
+Seguem os mesmos componentes e margens da 4.1: faixa de indicadores, um bloco principal com um
+único botão verde e orientação curta, histórico em tabela com paginação. Percentual somente
+quando há medida (criptografia, transferência, verificação); nas demais etapas, barra
+indeterminada. Configurações usa quatro abas com área rolável própria; uma aba criada oculta
+precisa confirmar o mapeamento da área rolável (`ScrollPage`).

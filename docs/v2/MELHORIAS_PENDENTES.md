@@ -74,3 +74,21 @@ Organização das pendências por entrega. **Não autoriza implementar nenhum it
 **Entrega 7 — release e implantação:** instalador definitivo; versionamento de release; publicação; implantação; homologação operacional; autorização para dados reais.
 
 **Melhorias futuras ainda não autorizadas:** importação de funcionários; assistente de unificação de unidades; ampliação da recuperação de rascunhos; decisão sobre troca obrigatória de PIN no primeiro acesso; agrupamento opcional no calendário; fonte Unicode no PDF; navegação das faixas por teclado; demais itens das tabelas acima.
+
+## Entrega 5 (30/12/2026)
+
+Situação das pendências de infraestrutura, backup e certificados registradas acima: tratadas na [Entrega 5](ENTREGA5.md). "Backup automatizado" e "criptografia dos dados armazenados" foram **superados** pela decisão de backup manual e armazenamento convencional. **Nada abaixo foi implementado.**
+
+| Item | Motivo | Quando |
+|------|--------|--------|
+| Gerar e guardar a chave de recuperação de produção | Só foram usadas chaves descartáveis. | Antes da implantação |
+| Confirmar procedência do CID-10 por canal autenticado | O DATASUS respondeu só em HTTP. | Antes de dados reais |
+| Confirmar faixa da rede interna, porta 8445 e montagem de `/armazenamento2` | Dependem do servidor real. | Na implantação |
+| Homologar no Windows: janela de salvamento, pendrive, Abrir pasta, escalas | Não há ambiente nesta etapa. | Entrega 6 |
+| Restringir quem importa o CID e quem gera backup | Qualquer conta ativa pode; não há papéis. | A decidir |
+| Reduzir o impacto do backup em consultas sob banco grande | Ver medições no relatório. | Entrega 6 |
+| Distinguir, no histórico, cancelamento por falha no destino | Hoje aparece como "Cancelado". | A decidir |
+| Teste automatizado que detecte aba sem repintura | Só o roteiro de capturas detectou o caso. | A decidir |
+
+A lista consolidada, por entrega, após a homologação da Entrega 5 está no
+[CHECKPOINT_ENTREGA5.md](CHECKPOINT_ENTREGA5.md#pendências).

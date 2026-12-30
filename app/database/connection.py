@@ -59,16 +59,32 @@ CREATE INDEX IF NOT EXISTS idx_atestados_funcionario ON atestados(funcionario_id
 CREATE INDEX IF NOT EXISTS idx_cats_atestado ON cats(atestado_id);
 """
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 BUSY_TIMEOUT_MS = 10000
+
+# Bancos que nunca podem ser criados implicitamente (armazenamento de produção):
+# se o disco sumir, a conexão falha em vez de gerar um banco vazio em outro lugar.
+_EXISTING_ONLY: set[str] = set()
+
+
+def require_existing(path: Path, required: bool = True) -> None:
+    key = str(Path(path).absolute())
+    (_EXISTING_ONLY.add if required else _EXISTING_ONLY.discard)(key)
 
 
 @contextmanager
 def connect(path: Path):
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    private_file(path, create=True)
-    db = sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000)
+    if str(path.absolute()) in _EXISTING_ONLY:
+        if not path.is_file():
+            raise sqlite3.OperationalError("Banco de dados operacional ausente.")
+        private_file(path)
+        db = sqlite3.connect(path.absolute().as_uri() + "?mode=rw", uri=True,
+                             timeout=BUSY_TIMEOUT_MS / 1000)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        private_file(path, create=True)
+        db = sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000)
     db.row_factory = sqlite3.Row
     db.create_function("audit_actor", 0, actor.get)
     try:
@@ -417,6 +433,38 @@ def migrate_v12_to_v13(db) -> bool:
     ])
 
 
+def migrate_v13_to_v14(db) -> bool:
+    """Schema 13 -> 14: histórico de backups e preferências individuais."""
+    return _run_migration(db, 13, 14, [
+        """CREATE TABLE IF NOT EXISTS backups (
+            id INTEGER PRIMARY KEY,
+            operacao TEXT NOT NULL UNIQUE CHECK(length(operacao) = 32),
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+            usuario_nome TEXT NOT NULL,
+            intencao TEXT NOT NULL CHECK(length(intencao) = 64),
+            estado TEXT NOT NULL CHECK(estado IN ('solicitado','preparando','gerado',
+                'transferindo','concluido','falhou','cancelado','expirado')),
+            criado_em REAL NOT NULL,
+            atualizado_em REAL NOT NULL,
+            concluido_em REAL,
+            nome_arquivo TEXT NOT NULL,
+            tamanho INTEGER,
+            sha256 TEXT,
+            chave_id TEXT,
+            erro TEXT,
+            UNIQUE(usuario_id, intencao)
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_backups_estado ON backups(estado)",
+        "CREATE INDEX IF NOT EXISTS idx_backups_concluido ON backups(concluido_em)",
+        """CREATE TABLE IF NOT EXISTS preferencias (
+            usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id),
+            menu_recolhido INTEGER NOT NULL DEFAULT 0 CHECK(menu_recolhido IN (0,1)),
+            tela_inicial TEXT NOT NULL,
+            atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""",
+    ])
+
+
 def next_record_id(db, table):
     if table not in ("unidades", "cargos", "medicos", "funcionarios", "atestados", "cats", "anexos", "cat_anexos"):
         raise ValueError("Tabela inválida.")
@@ -459,6 +507,7 @@ def initialize(path: Path):
             (10, migrate_v10_to_v11),
             (11, migrate_v11_to_v12),
             (12, migrate_v12_to_v13),
+            (13, migrate_v13_to_v14),
         )
         for expected, migration in steps:
             if _user_version(db) == expected:

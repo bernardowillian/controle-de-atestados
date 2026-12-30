@@ -508,6 +508,7 @@ def test_api_http_error_standard_logs_and_audit_without_secrets(tmp_path, caplog
             "trocar_pin",
             "expira_em",
             "expira_inatividade_em",
+            "preferencias",
         }
         assert body["id_usuario"] == 1 and body["usuario"] == "CINTIA"
         assert body["trocar_pin"] is False

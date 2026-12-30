@@ -124,3 +124,14 @@ Atestados, CATs e anexos seguem o mesmo caminho tela → `ApiClient` → rotas �
 ## Entrega 4.1 (implementada)
 
 - Somente apresentação: `app/views/page.py` reúne a página rolável e os painéis. API, regras, sessões, auditoria e schema inalterados.
+
+## Entrega 5 (implementada, sem implantação)
+
+- **Backup:** `services/sstbackup.py` (formato 3), `backend/backup_snapshot.py` (instantâneo pela
+  API do SQLite e validação), `backend/backup_service.py` (uma operação por vez, vinculada à
+  sessão que a pediu), `client/backup_flow.py` e `views/backup_v2.py`; ferramenta técnica
+  `backend/backup_admin.py`. Substitui, na v2, o `services/backups.py` citado acima.
+- **Schema 14:** tabelas `backups` (histórico e estado) e `preferencias` (por usuário).
+- **Sistema:** `backend/routes/system.py`, `preference_service.py`, `recovery.py`,
+  `health.py` (`/health/ready`), `services/operational_time.py` (America/Sao_Paulo).
+- **Implantação:** `deploy/`, descrita em [IMPLANTACAO_SERVIDOR.md](IMPLANTACAO_SERVIDOR.md).

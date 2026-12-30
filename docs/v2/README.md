@@ -12,6 +12,7 @@
 - **Entrega 2.1** (complementar: interface, experiência e correções de auditoria) **encerrada** e homologada na mesma data, sem mudança de schema (326 testes). Consulte a [Entrega 2.1](ENTREGA2_1.md).
 - **Entregas 3 e 3.1 encerradas** com homologação manual em Linux aprovada em 29/12/2026, schema v13 (408 testes). Consulte a [Entrega 3.1](ENTREGA3_1.md#17-encerramento-e-aprovação).
 - **Entregas 4 e 4.1 encerradas** com homologação manual em Linux em 29/12/2026, schema v13 (519 testes). Consulte o [CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md).
+- **Entrega 5 encerrada** com homologação manual em Linux em 30/12/2026, schema v14 (584 testes). Consulte o [CHECKPOINT_ENTREGA5.md](CHECKPOINT_ENTREGA5.md).
 - Windows e rede corporativa seguem sem homologação. O uso de dados reais continua proibido.
 
 ## Objetivo desta pasta
@@ -37,6 +38,9 @@ Agrupar a documentação oficial da evolução da aplicação desktop local (`Co
 | `INFRAESTRUTURA.md` | Especificações do servidor Ubuntu 22.04, distribuição de diretórios (SSD/HD), portas e Caddy. |
 | `SEGURANCA.md` | Autenticação, sessões, backups, auditoria, proteção de dados médicos e riscos residuais. |
 | `API.md` | Inventário preliminar de endpoints REST versionados em `/api/v1/`, contratos e tratamentos. |
+| `ENTREGA5.md`, `RELATORIO_ENTREGA5.md` | Infraestrutura, backup, configurações e recuperação: matriz, roteiro e execução. |
+| `CHECKPOINT_ENTREGA5.md` | Estado do projeto ao encerrar a Entrega 5; ponto de retomada. |
+| `IMPLANTACAO_SERVIDOR.md`, `BACKUP_RESTAURACAO.md`, `RECUPERACAO_ADMINISTRATIVA.md` | Operação técnica. |
 | `HOMOLOGACAO.md` | Metas preliminares de desempenho, critérios de homologação Windows e restrições de dados reais. |
 
 ## Relação com a v1.1.0
@@ -58,7 +62,7 @@ As demais entregas (cadastros, atestados, CATs, relatórios, Visão Geral, backu
 
 ## Próximo passo
 
-As **Entregas 4 e 4.1** foram homologadas e versionadas juntas ([CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md)). A **Entrega 5** aguarda definição de escopo e autorização; não foi iniciada. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).
+As **Entregas 4 e 4.1** foram homologadas e versionadas juntas ([CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md)). A **[Entrega 5](ENTREGA5.md)** foi homologada manualmente em Linux em 30/12/2026 ([CHECKPOINT_ENTREGA5.md](CHECKPOINT_ENTREGA5.md)) e não foi implantada. A Entrega 6 não foi iniciada. Antes de construir telas novas, consultar [PADRAO_VISUAL.md](PADRAO_VISUAL.md) e [MELHORIAS_PENDENTES.md](MELHORIAS_PENDENTES.md).
 
 ## Entrega 3
 

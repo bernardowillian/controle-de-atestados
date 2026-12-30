@@ -95,9 +95,10 @@ def run_login_flow(path):
                     panel.submit()
                     _pump(
                         window,
-                        lambda: window.authenticated and window.users_view is not None,
+                        lambda: window.authenticated,
                         description="painel após autenticação",
                     )
+                    window.request_navigation("Usuários")
                     assert window.state() == "normal" and window.winfo_viewable()
                     assert window.content.winfo_viewable()
                     assert "Usuários" in window.buttons and "Visão geral" in window.buttons

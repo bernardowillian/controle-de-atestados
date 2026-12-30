@@ -1,0 +1,59 @@
+# Backend único, somente em loopback; o acesso da rede interna passa pelo Caddy.
+# Reinício e supervisão são do systemd (controle-de-atestados.service).
+name: ${COMPOSE_PROJECT_NAME:-controle-de-atestados}
+
+services:
+  backend:
+    image: controle-de-atestados:${SST_VERSAO:?informe SST_VERSAO}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    user: "${SST_UID:?informe SST_UID}:${SST_GID:?informe SST_GID}"
+    network_mode: host
+    restart: "no"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SST_LIMITE_MEMORIA:-1g}
+    memswap_limit: ${SST_LIMITE_MEMORIA:-1g}
+    cpus: ${SST_LIMITE_CPUS:-2}
+    pids_limit: 200
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    stop_grace_period: 30s
+    environment:
+      TZ: America/Sao_Paulo
+      SST_ENVIRONMENT: ${SST_AMBIENTE:-producao}
+      SST_HOST: 127.0.0.1
+      SST_PORT: ${SST_PORT:-8002}
+      SST_DATABASE_PATH: /dados/controle.db
+      SST_REQUIRE_EXISTING_DATABASE: "1"
+      SST_STORAGE_MARKER: /dados/.armazenamento
+      SST_BACKUP_PUBLIC_KEY: /chaves/chave-backup-publica.pem
+      SST_TRUST_PROXY_HEADERS: "1"
+      SST_TRUSTED_PROXIES: 127.0.0.1,::1
+      SST_CID_IMPORT_ENABLED: ${SST_CID_IMPORT_ENABLED:-0}
+    volumes:
+      # create_host_path: false impede que um disco não montado vire pasta vazia.
+      - type: bind
+        source: ${SST_ARMAZENAMENTO:?informe SST_ARMAZENAMENTO}/dados
+        target: /dados
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SST_ARMAZENAMENTO:?informe SST_ARMAZENAMENTO}/chaves
+        target: /chaves
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      # Vida do processo. A prontidão (/health/ready) é acompanhada pelo supervisor.
+      test: ["CMD", "python", "-c", "import os,urllib.request as u; u.urlopen('http://127.0.0.1:'+os.environ['SST_PORT']+'/api/v1/health', timeout=5)"]
+      interval: ${SST_SAUDE_INTERVALO:-30s}
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: ${SST_LOG_TAMANHO:-10m}
+        max-file: "${SST_LOG_ARQUIVOS:-5}"

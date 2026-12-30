@@ -215,6 +215,11 @@ Não é uma oitava entrega. Consolida a Entrega 2 antes da Entrega 3: correçõe
 
 ## Entrega 5 — Infraestrutura, segurança de armazenamento, automação de backups e implantação
 
+> **Superado.** O escopo aprovado da Entrega 5 passou a ser: infraestrutura preparada e testada
+> em isolamento, backup **manual** criptografado, configurações, recuperação administrativa e
+> armazenamento convencional, **sem** automação de backup, criptografia de armazenamento ou
+> implantação. Ver [ENTREGA5.md](ENTREGA5.md). O texto original fica como registro.
+
 **Objetivo:** Consolidar infraestrutura, automação de backups, criptografia de armazenamento e implantação no servidor. Homologação das proteções de segurança.
 
 ### Escopo
@@ -362,3 +367,9 @@ Não é uma oitava entrega. Consolida a Entrega 2 antes da Entrega 3: correçõe
 ## Situação da Entrega 3.1
 
 Refinamento da Entrega 3. **Encerrada** em 29/12/2026, com homologação manual em Linux aprovada ([ENTREGA3_1.md](ENTREGA3_1.md#17-encerramento-e-aprovação)), e versionada junto com a Entrega 3. A Entrega 4 não foi iniciada e aguarda autorização.
+
+## Situação em 30/12/2026
+
+Entregas 1 a 5 concluídas e homologadas em Linux. Entrega 6 (Windows, desempenho e falhas reais)
+não iniciada; Entrega 7 (release e implantação) não iniciada. Pendências no
+[checkpoint](CHECKPOINT_ENTREGA5.md#pendências).

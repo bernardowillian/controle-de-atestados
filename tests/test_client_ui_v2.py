@@ -16,6 +16,7 @@ from app.backend.local_server import LocalUvicornServer
 from app.backend.main import create_app
 from app.backend.user_service import create_first_account
 from app.client.config import ClientConfig
+from app.views.backup_v2 import BackupView
 from app.client.worker import BackgroundRunner
 from app.database.connection import connect
 from app.views import main_window
@@ -52,6 +53,11 @@ def ui_backend(cert_set, tmp_path):
         log_level="CRITICAL",
     ).validated()
     create_first_account(settings, "Operadora Teste", "operadora teste", "083619")
+    # Os fluxos existentes partem de Usuários; a tela inicial é preferência da conta
+    # (o padrão, Visão geral, é verificado nos testes da Entrega 5).
+    with connect(settings.database_path) as db:
+        db.execute("INSERT INTO preferencias(usuario_id,menu_recolhido,tela_inicial) "
+                   "VALUES (1,0,'usuarios')")
     server = LocalUvicornServer(
         create_app(settings),
         certfile=cert_set["cert"],
@@ -362,20 +368,9 @@ def test_users_modals_create_edit_reset_deactivate_and_own_pin(ui_backend, monke
         assert actors == {"usuario:1:OPERADORA TESTE"}
         modal.destroy()
         # Demais módulos não migrados ficam explicitamente indisponíveis.
+        # Entrega 5: todos os itens do menu têm módulo (Backup era o último pendente).
         window.request_navigation("Backup")
-        texts = []
-
-        def collect(widget):
-            try:
-                if "text" in widget.keys():
-                    texts.append(str(widget.cget("text")))
-            except Exception:
-                pass
-            for child in widget.winfo_children():
-                collect(child)
-
-        collect(window.content)
-        assert any("não está disponível" in text for text in texts)
+        assert isinstance(window.catalog_views["Backup"], BackupView)
     finally:
         window.destroy()
 

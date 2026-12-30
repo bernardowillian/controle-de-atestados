@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -53,6 +54,7 @@ def main(argv=None) -> int:
         level=getattr(logging, settings.log_level, logging.INFO),
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
+    os.umask(0o077)  # temporários, WAL, SHM e logs nascem restritos ao serviço
     application = create_app(settings)
     uvicorn.run(
         application,

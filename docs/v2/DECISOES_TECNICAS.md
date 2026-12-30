@@ -2,6 +2,10 @@
 
 Este documento registra as **decisões aprovadas**, as **recomendações técnicas**, as **metas preliminares**, as **pendências de validação** e as **funcionalidades futuras**. Não é código; é referência para a implementação.
 
+> **Revisão da Entrega 5.** As decisões 67 (subpastas do HD), 78 (backups automatizados) e 82
+> (estudo de volume criptografado) e a recomendação de criptografia de disco foram
+> **substituídas** pelas decisões ao final deste documento.
+
 ## Decisões aprovadas (arquitetura)
 
 1. Preservar a aplicação desktop CustomTkinter/Tk.
@@ -206,3 +210,16 @@ Este documento registra as **decisões aprovadas**, as **recomendações técnic
 - Um `Canvas` por gráfico, em vez de um só para os três.
 - Seções recolhem sem destruir os componentes: valores preservados e nenhuma consulta. Estado válido só na sessão, sem gravação em disco.
 - Nenhuma biblioteca nova.
+
+## Decisões de implementação da Entrega 5
+
+- Armazenamento convencional; sem SQLCipher, criptografia de campos, LUKS ou partições.
+- Docker Compose com `network_mode: host` e `restart: "no"`; a supervisão é só do systemd.
+- Formato `.sstbackup` 3: RSA-3072-OAEP + AES-256-GCM em blocos (construção STREAM).
+- Uma operação de backup por vez, sem fila; "concluído" depende da confirmação do cliente.
+- Operação presa a uma sessão encerrada é liberada quando outra pessoa pede o backup; o arquivo
+  já salvo continua registrável pela mesma conta.
+- Preferências centralizadas no banco, por identificador imutável do usuário: acompanham a conta
+  em qualquer computador e não se misturam entre servidores. Colunas continuam por sessão.
+- Restauração e recuperação de acesso só por comando no servidor; nenhuma rota HTTP.
+- Fuso operacional `America/Sao_Paulo`; auditoria e sessões continuam em UTC.

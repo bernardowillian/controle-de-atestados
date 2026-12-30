@@ -21,7 +21,7 @@ def test_schema_v13_wal_foreign_keys_and_busy_timeout(tmp_path):
     path = tmp_path / "dados" / "controle.db"
     initialize(path)
     with connect(path) as db:
-        assert SCHEMA_VERSION == 13
+        assert SCHEMA_VERSION == 14
         assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
         assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1

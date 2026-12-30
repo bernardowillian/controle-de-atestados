@@ -20,6 +20,7 @@ from app.views.account_v2 import friendly_error
 from app.views.form_fields import field_label, required_hint
 from app.views.native_widgets import Frame, Label
 from app.views.ui import STATUS_TEXT, ActionButton, FormModal, SmartTable, entry, watch
+from app.services import operational_time
 
 COLUMNS = [("nome", "Nome", 180, 3), ("login", "Login", 130, 2), ("situacao", "Situação", 100, 0),
            ("troca", "Troca de PIN", 105, 0), ("criado", "Criada em", 125, 0),
@@ -33,7 +34,7 @@ def local_time(value):
         stamp = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
     except (TypeError, ValueError):
         return value or ""
-    return stamp.astimezone().strftime("%d/%m/%Y %H:%M")
+    return stamp.astimezone(operational_time.ZONE).strftime("%d/%m/%Y %H:%M")
 
 
 class _AccountDialog(FormModal):

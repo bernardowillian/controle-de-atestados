@@ -1,0 +1,10 @@
+# Copiar para /etc/controle-de-atestados/ambiente (root:root, 0644). Sem segredos.
+SST_VERSAO=2.0.0.dev1
+# UID e GID do usuário de sistema dedicado (id controle-atestados).
+SST_UID=
+SST_GID=
+SST_ARMAZENAMENTO=/armazenamento2/controle-de-atestados
+SST_PONTO_MONTAGEM=/armazenamento2
+# UUID do sistema de arquivos (findmnt -no UUID /armazenamento2). Vazio: não confere.
+SST_UUID_ESPERADO=
+SST_PORT=8002

@@ -1,5 +1,10 @@
 # Segurança — Controle de Atestados 2.0
 
+> **Revisão da Entrega 5.** Valem a seção "Entrega 5" ao final e
+> [BACKUP_RESTAURACAO.md](BACKUP_RESTAURACAO.md). Estão **superadas** as propostas de backup
+> automatizado, cópia externa programada, volume ou disco criptografado, alteração de partições
+> e armazenamento em nuvem.
+
 ## Autenticação e contas (decisões aprovadas)
 
 - Contas individuais para Cintia, RH e eventuais estagiárias, cadastradas diretamente na versão 2.0.
@@ -152,3 +157,36 @@ A validação confere versão, estrutura, integridade, referências e hashes dos
 ## Encerramento das Entregas 4 e 4.1
 
 Alterações de origem não comprovada nos bancos de homologação seguem como item de investigação (infraestrutura e segurança, Entrega 5). Não há falha de segurança comprovada. Fatos e hipóteses em [CHECKPOINT_ENTREGA4_1.md](CHECKPOINT_ENTREGA4_1.md#ocorrências-nos-bancos).
+
+## Entrega 5
+
+- **Armazenamento convencional** (SQLite e arquivos com permissões Linux, padrão do ERP
+  Contratos, sem permissões abertas): pasta de dados 700, arquivos 600, processo com `umask 077`,
+  contêiner sem root, sem capacidades e com raiz somente leitura. Não há criptografia do banco,
+  disco ou volume.
+- **Criptografia obrigatória** apenas nos arquivos de backup (chave pública no servidor, privada
+  fora dele) e no HTTPS. Chaves de backup, TLS e idempotência são distintas.
+- **Temporários:** instantâneo em claro só durante a cifragem; apagados ao concluir, cancelar,
+  expirar e na inicialização. Apagamento físico irrecuperável não é garantido.
+- **Backup:** operação e download só para quem pediu (outra conta recebe 404); sem URL pública
+  nem token em URL; sessão revalidada durante a transferência.
+- **Recuperação de acesso:** [RECUPERACAO_ADMINISTRATIVA.md](RECUPERACAO_ADMINISTRATIVA.md).
+- **Certificados de desenvolvimento:** novos em `certificados-dev-entrega5/` (CA nova, pois a
+  anterior vence em 20/01/2027 junto com o servidor); fora do Git.
+- **Riscos residuais:** acesso físico ao disco; administrador do sistema ou membro do grupo
+  `docker`; perda da chave privada ou da frase torna os backups irrecuperáveis; o pendrive sai da
+  empresa apenas com conteúdo cifrado, mas sua perda reduz as cópias disponíveis.
+
+### Defeito de integridade corrigido em 30/12/2026
+
+`private_file` abria e fechava o banco só para ajustar permissões. No Linux, fechar qualquer
+descritor de um arquivo libera **todos** os bloqueios POSIX do processo sobre ele; outro processo
+podia então apagar o WAL em uso. O defeito existia também no checkpoint `49ed3ce` e foi
+reproduzido com dois processos. A função passou a usar `mknod`, `lstat` e `chmod`, sem abrir
+arquivos existentes, e há teste de regressão. Não há prova de que ele explique as gravações
+históricas.
+
+### Rastreabilidade da recuperação administrativa
+
+A auditoria registra o ator `cli:recuperacao`, sem identificar nominalmente o operador do
+terminal. Limitação conhecida, registrada na homologação de 30/12/2026 e não alterada.

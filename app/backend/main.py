@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.backend import auth_service, idempotency
+from app.backend.backup_service import BackupManager
 from app.backend.config import Settings
 from app.backend.errors import ApiError
 from app.backend.routes import audit as audit_routes
@@ -21,9 +22,10 @@ from app.backend.routes import catalogs as catalog_routes
 from app.backend.routes import health as health_routes
 from app.backend.routes import management as management_routes
 from app.backend.routes import records as record_routes
+from app.backend.routes import system as system_routes
 from app.backend.routes import users as user_routes
 from app.backend.limits import BodyLimitMiddleware
-from app.database.connection import connect, initialize
+from app.database.connection import connect, initialize, require_existing
 from app.services.errors import RuleError
 
 logger = logging.getLogger("controle_atestados.backend")
@@ -36,12 +38,24 @@ def _apply_common_headers(response, request_id: str) -> None:
     response.headers.setdefault("Referrer-Policy", "no-referrer")
 
 
+def check_storage(settings: Settings) -> None:
+    """Em produção a inicialização normal nunca cria o banco nem os diretórios."""
+    if settings.storage_marker is not None and not settings.storage_marker.is_file():
+        logger.error("armazenamento_indisponivel")
+        raise RuntimeError("Armazenamento esperado indisponível: marcador ausente.")
+    require_existing(settings.database_path, settings.require_existing_database)
+    if settings.require_existing_database and not settings.database_path.is_file():
+        logger.error("banco_ausente")
+        raise RuntimeError("Banco operacional ausente. O provisionamento é um passo explícito.")
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     effective = (settings or Settings.from_env()).validated()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         started = time.perf_counter()
+        check_storage(effective)
         initialize(effective.database_path)
         with connect(effective.database_path) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -49,6 +63,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             auth_service.cleanup_sessions(db, now)
             auth_service.cleanup_attempts(db, effective, now)
             idempotency.cleanup(db, effective, now)
+        application.state.backups = BackupManager(effective)
+        application.state.backups.startup()
         logger.info(
             "backend_iniciado | %.1fms",
             (time.perf_counter() - started) * 1000,
@@ -56,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            application.state.backups.close()
             logger.info("backend_encerrado")
 
     app = FastAPI(
@@ -218,5 +235,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_routes.router, prefix="/api/v1")
     app.include_router(record_routes.router, prefix="/api/v1")
     app.include_router(management_routes.router, prefix="/api/v1")
+    app.include_router(system_routes.router, prefix="/api/v1")
     app.add_middleware(BodyLimitMiddleware)
     return app

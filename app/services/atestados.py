@@ -8,6 +8,7 @@ from app.services.errors import ConflictError, NotFoundError, RuleError, check_v
 from app.services.text_rules import normalize_text, normalize_name
 from app.services.cid import manual_code
 from app.services.dates import count_days
+from app.services import operational_time
 
 AFASTAMENTO_SQL = "COALESCE(afastamento, tipo NOT IN ('comparecimento','acompanhamento')) = 1"
 
@@ -146,7 +147,7 @@ def save_record_in(db, employee_id, start, end, kind, reason, absence=True, minu
 
 def monthly_days(path, today=None):
     """Soma a união dos intervalos por funcionário no mês, inclusive datas futuras registradas."""
-    today = today or date.today()
+    today = today or operational_time.today()
     first = today.replace(day=1)
     last = (date(today.year + 1, 1, 1) if today.month == 12 else
             date(today.year, today.month + 1, 1)) - timedelta(days=1)
