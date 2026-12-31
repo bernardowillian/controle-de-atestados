@@ -6,7 +6,7 @@ import time
 import pytest
 
 from app.views import dialogs
-from app.client.errors import ApiError
+from app.client.errors import ApiError, SessionExpiredError
 from app.client import backup_flow
 from app.database.connection import connect
 from app.views import backup_v2, main_window
@@ -260,6 +260,20 @@ def test_pending_copy_is_dropped_on_explicit_logout(window, backend, monkeypatch
     _pump(window, lambda: window.login_view is not None and not window.authenticated,
           description="saída")
     assert window._pending_backups == {}
+
+
+def test_late_401_during_explicit_logout_does_not_keep_the_pending_copy(window, backend,
+                                                                      monkeypatch, tmp_path):
+    """Uma consulta concorrente recebe 401 antes de a resposta do logout ser processada."""
+    _expire_during_confirmation(window, backend, monkeypatch, tmp_path / "salvo.sstbackup")
+    _enter(window)
+    _open(window)
+    window.logout()
+    window._handle_auth_error_from_view(SessionExpiredError("Sessão expirada."))
+    _pump(window, lambda: window.login_view is not None and not window.authenticated,
+          description="saída")
+    assert window._pending_backups == {} and window._retained is None
+    assert "encerrada com segurança" in window.login_view.info_label.cget("text")
 
 
 def test_momentarily_busy_database_does_not_lose_the_backup(window, backend, monkeypatch,

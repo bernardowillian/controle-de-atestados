@@ -360,7 +360,7 @@ def test_timeout_unavailable_and_no_automatic_retry():
     config = ClientConfig(
         server_url=f"http://127.0.0.1:{unused_port}",
         allow_http_loopback=True,
-        connect_timeout=0.5,
+        connect_timeout=5.0,  # no Windows a recusa de conexão demora ~2 s
     ).validated()
     with ApiClient(config) as api:
         with pytest.raises(ServerUnavailableError):

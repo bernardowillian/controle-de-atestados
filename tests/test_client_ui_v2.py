@@ -73,7 +73,8 @@ def _window_config(server, ca_bundle, **overrides):
     values = dict(
         server_url=server.base_url,
         ca_bundle=ca_bundle,
-        connect_timeout=2.0,
+        # No Windows a recusa de conexão demora ~2 s; menos que isso viraria "tempo esgotado".
+        connect_timeout=5.0,
         read_timeout=8.0,
         write_timeout=8.0,
         pool_timeout=2.0,

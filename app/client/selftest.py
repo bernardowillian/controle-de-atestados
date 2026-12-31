@@ -50,7 +50,9 @@ def run(server_config=None):
     window = MainWindow(config=ClientConfig())
     window.after_cancel(window._health_after_id)
     window._health_after_id = None
-    window.after_idle(window.close_session)
+    # Só depois de exibida: no Windows o mainloop do CustomTkinter processa eventos pendentes
+    # antes disso, e fechar ali destruiria a janela no meio da própria inicialização.
+    window.after(1000, window.close_session)
     assert window.login_view is not None
     window.mainloop()
     assert window._closing

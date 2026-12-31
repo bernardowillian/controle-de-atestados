@@ -747,6 +747,10 @@ class MainWindow(ctk.CTk):
         if getattr(exc, "stale", False):
             # Resposta de uma sessão antiga não pode derrubar a sessão atual.
             return
+        if self._logout_inflight and isinstance(exc, SessionExpiredError):
+            # A saída foi pedida: o 401 de uma consulta concorrente não a transforma em
+            # expiração, que guardaria rascunhos. O retorno do logout conclui.
+            return
         if isinstance(exc, PinChangeRequiredError):
             if self.authenticated:
                 self._retain_drafts()
