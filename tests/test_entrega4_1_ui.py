@@ -3,6 +3,7 @@
 Usa a janela real e eventos reais (roda, teclado, cliques em botões); a geometria é lida dos
 widgets desenhados, não de atributos de configuração.
 """
+import sys
 import tkinter as tk
 from datetime import date, timedelta
 from tkinter import font as tkfont
@@ -52,7 +53,10 @@ def size(window, width, height):
 
 def wheel(window, widget, notches, down=True):
     for _ in range(notches):
-        widget.event_generate("<Button-5>" if down else "<Button-4>")
+        if sys.platform == "win32":  # no Windows a roda é <MouseWheel>; Button-4/5 são do X11
+            widget.event_generate("<MouseWheel>", delta=-120 if down else 120)
+        else:
+            widget.event_generate("<Button-5>" if down else "<Button-4>")
     settle(window)
 
 
