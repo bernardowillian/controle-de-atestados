@@ -87,8 +87,8 @@ O texto acima é o registro histórico do Prompt 19. O Prompt 19.1 autorizou a i
 | D Abertura de documentos | Concluído no Linux; aplicativos reais do Windows pendentes |
 | E Identidade e instalador | Preparado; compilação Windows no bloco G |
 | F Testes | 621 aprovados no Ubuntu (584 anteriores + 37 novos) |
-| G Build Windows | **Bloqueado**: nenhum runner assumiu os jobs; nada compilado |
-| H Documentação | Matriz e checkpoint atualizados; evidências do Windows pendentes |
+| G Build Windows | **Concluído** em 31/12 (execução 52952588939) |
+| H Documentação | Concluída |
 
 ## Retomada
 
@@ -112,7 +112,27 @@ Pacote PyInstaller Linux: autoteste aprovado por HTTPS e recusa de servidor de o
 O ensaio revelou e levou a corrigir a falta de `PIL._tkinter_finder`. O instalador Inno Setup e
 os scripts PowerShell **nunca foram executados**.
 
+## Encerramento do Prompt 19.1 (31/12/2026)
+
+| Execução | Commit | Resultado |
+|---|---|---|
+| 52813688544 | `f1aed60` | runner só após ~3h30; falhas no autoteste e em testes |
+| 52950470668 | `597fb82` | compilação aprovada; 2 testes de rolagem falharam |
+| 52952588939 | `96956ff` | **aprovada**: testes e compilação |
+
+- Instalador: `GauchaControle2-Setup-2.0.0.dev1-homologacao-experimental-x64.exe`
+- SHA-256: `c6130c495f7458487572bf79456b51f51ce3efae794fe73b4bca0ae6245e2a5e`
+- Artefato `GauchaControle2-experimental-Windows-x64`, disponível até 14/01/2027
+- `windows-2022`, Python 3.14.10, PyInstaller 6.22.3, Inno Setup 6.7.1
+
+Correções descobertas pelo Windows: um 401 concorrente podia transformar o logout em sessão
+expirada, mantendo rascunhos (defeito anterior, corrigido e testado); o autoteste fechava a
+janela durante a inicialização; testes com premissas do Linux (recusa de conexão, roda do
+mouse, resolução).
+
+Pendente: homologação física, endereço e CA de homologação, instalador de produção.
+Aviso do Actions: `actions/checkout@v4` e `setup-python@v5` usam Node 20, em descontinuação.
+
 ## Próxima atividade
 
-`gh run view 52813688544`. Se compilar, registrar artefato, SHA-256 e resultados, e atualizar
-INS-08, 11, 13–18 na matriz. Se falhar, corrigir só o que for do 19.1.
+Análise do relatório e autorização para o Prompt 19.2.

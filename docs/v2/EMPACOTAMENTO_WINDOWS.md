@@ -18,6 +18,8 @@ o usa. Para manter a v1, use `main`, `maintenance/1.x` ou a tag `v1.1.0`.
 
 ## Compilar
 
+Primeira compilação aprovada em 31/12/2026 (execução 52952588939, commit `96956ff`).
+
 No GitHub: **Actions → Compilar Windows → Run workflow**, ramo `develop/v2`; ou
 
 ```bash
